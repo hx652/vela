@@ -539,4 +539,250 @@ func TestGetLineSlicingSecurityAndStaleness(t *testing.T) {
 	if _, err := svc.Get(ctx, "docs/missing.md", 0, 0); !errors.Is(err, httpapi.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for missing file, got %v", err)
 	}
+
+	// Additional OpenRoot cases: backslashes, file-as-dir, internal symlink, dangling symlinks.
+	if err := os.Symlink("docs/note.md", filepath.Join(root, "alias.md")); err != nil {
+		t.Fatalf("symlink internal: %v", err)
+	}
+	if err := os.Symlink("../outside-missing.md", filepath.Join(root, "dangling-escape.md")); err != nil {
+		t.Fatalf("symlink dangling escape: %v", err)
+	}
+	if err := os.Symlink("docs/missing.md", filepath.Join(root, "dangling-local.md")); err != nil {
+		t.Fatalf("symlink dangling local: %v", err)
+	}
+
+	aliasRes, err := svc.Get(ctx, "alias.md", 1, 1)
+	if err != nil {
+		t.Fatalf("Get internal symlink: %v", err)
+	}
+	if aliasRes.Content != "line1" {
+		t.Fatalf("unexpected internal symlink Get content: %+v", aliasRes)
+	}
+
+	for _, tc := range []struct {
+		name string
+		path string
+	}{
+		{"backslash separator", `docs\note.md`},
+		{"backslash traversal", `..\outside.md`},
+		{"file used as directory", "empty.md/child.md"},
+		{"dangling symlink escape", "dangling-escape.md"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := svc.Get(ctx, tc.path, 0, 0); !errors.Is(err, httpapi.ErrInvalidInput) {
+				t.Fatalf("expected ErrInvalidInput for %s, got %v", tc.name, err)
+			}
+		})
+	}
+
+	if _, err := svc.Get(ctx, "dangling-local.md", 0, 0); !errors.Is(err, httpapi.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for dangling local symlink, got %v", err)
+	}
+}
+
+func TestSyncPostCommitCanceledContextAndDirtyRecovery(t *testing.T) {
+	t.Run("post-commit canceled ctx does not leave index stale", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, filepath.Join(root, "alpha.md"), "# Alpha\n\nUnique quasar token.")
+
+		svc, _ := openTestService(t, root)
+		ctx, cancel := context.WithCancel(context.Background())
+		svc.afterCommitHook = func() {
+			cancel()
+		}
+
+		res, err := svc.Sync(ctx)
+		if err != nil {
+			t.Fatalf("Sync failed despite commit succeeding before cancel: %v", err)
+		}
+		if res.Added != 1 {
+			t.Fatalf("expected Added=1, got %+v", res)
+		}
+
+		searchRes, err := svc.Search(context.Background(), model.SearchRequest{Question: "quasar"})
+		if err != nil {
+			t.Fatalf("Search failed: %v", err)
+		}
+		if len(searchRes.Hits) != 1 || searchRes.Hits[0].Path != "alpha.md" {
+			t.Fatalf("expected alpha.md in snapshot after post-commit ctx cancel, got %+v", searchRes.Hits)
+		}
+		if searchRes.SyncCoverage.Pending.Stale || searchRes.SyncCoverage.LastSyncAt == "" {
+			t.Fatalf("expected non-stale snapshot coverage with LastSyncAt, got %+v", searchRes.SyncCoverage)
+		}
+	})
+
+	t.Run("failed post-commit reload sets indexDirty and recovers on zero-change sync", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, filepath.Join(root, "beta.md"), "# Beta\n\nUnique pulsar token.")
+
+		svc, _ := openTestService(t, root)
+		var failOnce atomic.Bool
+		failOnce.Store(true)
+		svc.testBeforeReload = func() error {
+			if failOnce.Swap(false) {
+				return errors.New("simulated reload failure")
+			}
+			return nil
+		}
+
+		if _, err := svc.Sync(context.Background()); err == nil {
+			t.Fatal("expected Sync to return reload error")
+		}
+		if !svc.indexDirty.Load() {
+			t.Fatal("expected indexDirty=true after reload failure")
+		}
+
+		// No disk changes: zero-upsert/zero-delete sync must still reload and clear indexDirty.
+		res, err := svc.Sync(context.Background())
+		if err != nil {
+			t.Fatalf("recovery Sync failed: %v", err)
+		}
+		if res.Added != 0 || res.Updated != 0 || res.Deleted != 0 || res.Unchanged != 1 {
+			t.Fatalf("unexpected recovery sync result: %+v", res)
+		}
+		if svc.indexDirty.Load() {
+			t.Fatal("expected indexDirty=false after recovery sync")
+		}
+
+		searchRes, err := svc.Search(context.Background(), model.SearchRequest{Question: "pulsar"})
+		if err != nil {
+			t.Fatalf("Search after recovery failed: %v", err)
+		}
+		if len(searchRes.Hits) != 1 || searchRes.Hits[0].Path != "beta.md" {
+			t.Fatalf("expected beta.md after recovery sync, got %+v", searchRes.Hits)
+		}
+		if searchRes.SyncCoverage.Pending.Stale || searchRes.SyncCoverage.LastSyncAt == "" {
+			t.Fatalf("expected fresh SyncCoverage after recovery sync, got %+v", searchRes.SyncCoverage)
+		}
+	})
+}
+
+func TestSyncLogicalPathReverificationAndDeletionEligibility(t *testing.T) {
+	t.Run("mid-flight symlink escape with identical content is not committed", func(t *testing.T) {
+		root := t.TempDir()
+		outside := t.TempDir()
+		payload := "# Shared\n\nIdentical payload content."
+		insidePath := filepath.Join(root, "inside.md")
+		outsidePath := filepath.Join(outside, "outside.md")
+		linkPath := filepath.Join(root, "link.md")
+
+		writeFile(t, insidePath, payload)
+		writeFile(t, outsidePath, payload)
+		if err := os.Symlink("inside.md", linkPath); err != nil {
+			t.Skipf("symlinks unsupported: %v", err)
+		}
+
+		svc, _ := openTestService(t, root)
+		var hookCalls atomic.Int32
+		svc.beforeCommitHook = func() {
+			if hookCalls.Add(1) == 1 {
+				_ = os.Remove(linkPath)
+				_ = os.Symlink(outsidePath, linkPath)
+			}
+		}
+
+		res, err := svc.Sync(context.Background())
+		if err != nil {
+			t.Fatalf("Sync failed: %v", err)
+		}
+		if res.Added != 1 {
+			t.Fatalf("expected only inside.md (Added=1) committed, got %+v", res)
+		}
+		listRes, err := svc.List(context.Background(), "")
+		if err != nil {
+			t.Fatalf("List failed: %v", err)
+		}
+		if len(listRes.Items) != 1 || listRes.Items[0].Path != "inside.md" {
+			t.Fatalf("expected only inside.md in index, got %+v", listRes.Items)
+		}
+	})
+
+	t.Run("mid-flight symlink target swap with identical content triggers recheck", func(t *testing.T) {
+		root := t.TempDir()
+		payload := "# Shared\n\nIdentical target swap payload."
+		writeFile(t, filepath.Join(root, "a.md"), payload)
+		writeFile(t, filepath.Join(root, "b.md"), payload)
+		linkPath := filepath.Join(root, "link.md")
+		if err := os.Symlink("a.md", linkPath); err != nil {
+			t.Skipf("symlinks unsupported: %v", err)
+		}
+
+		svc, _ := openTestService(t, root)
+		var hookCalls atomic.Int32
+		svc.beforeCommitHook = func() {
+			if hookCalls.Add(1) == 1 {
+				_ = os.Remove(linkPath)
+				_ = os.Symlink("b.md", linkPath)
+			}
+		}
+
+		res, err := svc.Sync(context.Background())
+		if err != nil {
+			t.Fatalf("Sync failed: %v", err)
+		}
+		if hookCalls.Load() != 2 {
+			t.Fatalf("expected 2 passes due to target swap recheck, got %d", hookCalls.Load())
+		}
+		if res.Added != 3 {
+			t.Fatalf("expected Added=3 after recheck, got %+v", res)
+		}
+	})
+
+	t.Run("note replaced by directory or escaping symlink gets deleted on sync", func(t *testing.T) {
+		root := t.TempDir()
+		outside := t.TempDir()
+		outsideFile := filepath.Join(outside, "outside.md")
+		writeFile(t, outsideFile, "# Outside\n\nSecret.")
+
+		dirNote := filepath.Join(root, "replaced-dir.md")
+		symNote := filepath.Join(root, "replaced-escape.md")
+		writeFile(t, dirNote, "# Dir Note\n\nUnique dirnote-token.")
+		writeFile(t, symNote, "# Sym Note\n\nUnique symnote-token.")
+
+		svc, _ := openTestService(t, root)
+		ctx := context.Background()
+		if _, err := svc.Sync(ctx); err != nil {
+			t.Fatalf("initial Sync: %v", err)
+		}
+
+		// Replace replaced-dir.md with a directory, and replaced-escape.md with an escaping symlink.
+		if err := os.Remove(dirNote); err != nil {
+			t.Fatalf("remove dirNote: %v", err)
+		}
+		if err := os.Mkdir(dirNote, 0o755); err != nil {
+			t.Fatalf("mkdir dirNote: %v", err)
+		}
+		if err := os.Remove(symNote); err != nil {
+			t.Fatalf("remove symNote: %v", err)
+		}
+		if err := os.Symlink(outsideFile, symNote); err != nil {
+			t.Skipf("symlinks unsupported: %v", err)
+		}
+
+		res, err := svc.Sync(ctx)
+		if err != nil {
+			t.Fatalf("Sync after replacements failed: %v", err)
+		}
+		if res.Deleted != 2 {
+			t.Fatalf("expected Deleted=2, got %+v", res)
+		}
+
+		listRes, err := svc.List(ctx, "")
+		if err != nil {
+			t.Fatalf("List failed: %v", err)
+		}
+		if len(listRes.Items) != 0 {
+			t.Fatalf("expected empty list after deletion, got %+v", listRes.Items)
+		}
+
+		for _, q := range []string{"dirnote-token", "symnote-token"} {
+			sr, err := svc.Search(ctx, model.SearchRequest{Question: q})
+			if err != nil {
+				t.Fatalf("Search %q failed: %v", q, err)
+			}
+			if len(sr.Hits) != 0 {
+				t.Fatalf("expected 0 hits for deleted doc token %q, got %+v", q, sr.Hits)
+			}
+		}
+	})
 }

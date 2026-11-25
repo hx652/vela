@@ -29,8 +29,8 @@ type Store struct {
 }
 
 // Open opens or creates the SQLite database at dbPath, configures WAL mode,
-// foreign keys, and busy timeout, initializes the schema if needed, and
-// validates meta.schema_version.
+// foreign keys, and busy timeout, validates an existing meta.schema_version
+// before running any DDL, and initializes the schema if needed.
 //
 // For file-backed databases, Open ensures the parent directory exists before
 // opening. Pass ":memory:" for an in-memory database. If an existing database
@@ -81,6 +81,27 @@ func initDB(db *sql.DB) error {
 		}
 	}
 
+	var hasMeta int
+	err := db.QueryRow(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'`).Scan(&hasMeta)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("store: check meta table: %w", err)
+	}
+	hasSchemaVersion := false
+	if err == nil {
+		var version string
+		verErr := db.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version)
+		switch {
+		case errors.Is(verErr, sql.ErrNoRows):
+			// meta exists without schema_version; complete schema initialization below.
+		case verErr != nil:
+			return fmt.Errorf("store: query schema_version: %w", verErr)
+		case version != schemaVersion:
+			return fmt.Errorf("%w: database has version %q, want %q; remove the database file and rebuild the index", ErrSchemaMismatch, version, schemaVersion)
+		default:
+			hasSchemaVersion = true
+		}
+	}
+
 	const ddl = `
 CREATE TABLE IF NOT EXISTS documents (
 	path         TEXT PRIMARY KEY,
@@ -120,17 +141,10 @@ CREATE TABLE IF NOT EXISTS meta (
 		return fmt.Errorf("store: initialize schema: %w", err)
 	}
 
-	var version string
-	err := db.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
+	if !hasSchemaVersion {
 		if _, err := db.Exec(`INSERT INTO meta (key, value) VALUES ('schema_version', ?)`, schemaVersion); err != nil {
 			return fmt.Errorf("store: insert schema_version: %w", err)
 		}
-	case err != nil:
-		return fmt.Errorf("store: query schema_version: %w", err)
-	case version != schemaVersion:
-		return fmt.Errorf("%w: database has version %q, want %q; remove the database file and rebuild the index", ErrSchemaMismatch, version, schemaVersion)
 	}
 
 	return nil

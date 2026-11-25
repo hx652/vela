@@ -86,6 +86,61 @@ func TestOpenSchemaMismatch(t *testing.T) {
 	}
 }
 
+func TestOpenSchemaMismatchCheckedBeforeDDL(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "future.db")
+
+	// Simulate a future database that only has meta(schema_version='2') and no v1 tables.
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("raw sql.Open failed: %v", err)
+	}
+	if _, err := rawDB.Exec(`
+		CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+		INSERT INTO meta (key, value) VALUES ('schema_version', '2');
+	`); err != nil {
+		rawDB.Close()
+		t.Fatalf("seed future meta table failed: %v", err)
+	}
+	rawDB.Close()
+
+	s, err := store.Open(dbPath)
+	if err == nil {
+		s.Close()
+		t.Fatal("expected Open to fail with ErrSchemaMismatch, got nil")
+	}
+	if !errors.Is(err, store.ErrSchemaMismatch) {
+		t.Fatalf("expected ErrSchemaMismatch, got: %v", err)
+	}
+
+	// Verify Open did NOT execute v1 DDL before rejecting the mismatched schema.
+	checkDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("reopen raw sql.Open failed: %v", err)
+	}
+	defer checkDB.Close()
+
+	rows, err := checkDB.Query(`SELECT name FROM sqlite_master WHERE type='table' ORDER BY name`)
+	if err != nil {
+		t.Fatalf("query sqlite_master failed: %v", err)
+	}
+	defer rows.Close()
+
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan table name: %v", err)
+		}
+		tables = append(tables, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate table names: %v", err)
+	}
+	if !reflect.DeepEqual(tables, []string{"meta"}) {
+		t.Fatalf("expected only [meta] table (no v1 DDL run), got %v", tables)
+	}
+}
+
 func TestApplySyncIncrementalAndCascade(t *testing.T) {
 	s, err := store.Open(":memory:")
 	if err != nil {
