@@ -166,13 +166,15 @@ func (c *Client) doJSON(ctx context.Context, method, endpoint string, query url.
 
 // runClientCommand parses CLI flags for a client subcommand ("status", "sync",
 // "list", "search", or "get"), calls the corresponding HTTP endpoint on the Vela
-// server, and writes indented JSON to stdout.
-// If defaultAddr is empty, DefaultServerAddr is used.
-func runClientCommand(cmd string, args []string, defaultAddr string, stdout io.Writer) error {
+// server using ctx, and writes indented JSON to stdout.
+// If ctx is nil, context.Background() is used. If defaultAddr is empty, DefaultServerAddr is used.
+func runClientCommand(ctx context.Context, cmd string, args []string, defaultAddr string, stdout io.Writer) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if strings.TrimSpace(defaultAddr) == "" {
 		defaultAddr = DefaultServerAddr
 	}
-	ctx := context.Background()
 
 	switch cmd {
 	case "status":

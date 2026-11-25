@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -28,8 +28,8 @@ var (
 const maxSearchBodyBytes = 1 << 20 // 1 MiB
 
 // Backend defines the transport-agnostic operations exposed over HTTP.
-// Implementations should wrap ErrInvalidInput or ErrNotFound (or os.ErrNotExist)
-// when callers supply bad input or request missing files; all other errors map to HTTP 500.
+// Implementations should wrap ErrInvalidInput or ErrNotFound when callers supply
+// bad input or request missing files; all other errors map to HTTP 500.
 type Backend interface {
 	Status(ctx context.Context) (model.StatusResponse, error)
 	List(ctx context.Context, filter string) (model.ListResponse, error)
@@ -99,7 +99,13 @@ func (h *handler) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filter := r.URL.Query().Get("path")
+	// Input validation: reject malformed query encoding.
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid query parameters: %v", err))
+		return
+	}
+	filter := q.Get("path")
 	resp, err := h.backend.List(r.Context(), filter)
 	if err != nil {
 		writeBackendError(w, err)
@@ -129,6 +135,11 @@ func (h *handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "request body too large")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "invalid JSON body: trailing data")
 		return
 	}
@@ -154,8 +165,12 @@ func (h *handler) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Input validation: require non-empty path and valid optional line bounds.
-	q := r.URL.Query()
+	// Input validation: parse query parameters, require non-empty path, and validate optional line bounds.
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid query parameters: %v", err))
+		return
+	}
 	relPath := strings.TrimSpace(q.Get("path"))
 	if relPath == "" {
 		writeError(w, http.StatusBadRequest, "path query parameter is required")
@@ -237,7 +252,7 @@ func writeBackendError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidInput):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, ErrNotFound), errors.Is(err, os.ErrNotExist):
+	case errors.Is(err, ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, err.Error())

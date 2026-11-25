@@ -163,6 +163,17 @@ func TestListEndpoint(t *testing.T) {
 	if len(got.Items) != 1 || got.Items[0].Path != "notes/design.md" {
 		t.Fatalf("unexpected items: %+v", got.Items)
 	}
+
+	t.Run("malformed query encoding returns 400", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/list?path=%ZZ", nil)
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body.String())
+		}
+		decodeErrorBody(t, rec.Body.Bytes())
+	})
 }
 
 func TestSearchEndpointSuccess(t *testing.T) {
@@ -264,6 +275,11 @@ func TestSearchEndpointValidation(t *testing.T) {
 			body:       bytes.NewReader([]byte(`{"question":"` + strings.Repeat("a", (1<<20)+64) + `"}`)),
 			wantStatus: http.StatusRequestEntityTooLarge,
 		},
+		{
+			name:       "oversized trailing whitespace exceeds 1 MiB limit",
+			body:       bytes.NewReader([]byte(`{"question":"ok"}` + strings.Repeat(" ", (1<<20)+64))),
+			wantStatus: http.StatusRequestEntityTooLarge,
+		},
 	}
 
 	for _, tc := range tests {
@@ -327,6 +343,7 @@ func TestGetEndpoint(t *testing.T) {
 
 	invalidQueries := []string{
 		"/get",
+		"/get?path=%ZZ",
 		"/get?path=%20%20",
 		"/get?path=a.md&start_line=abc",
 		"/get?path=a.md&end_line=xyz",
@@ -398,9 +415,9 @@ func TestBackendErrorMapping(t *testing.T) {
 			wantStatus: http.StatusNotFound,
 		},
 		{
-			name:       "os.ErrNotExist maps to 404",
+			name:       "os.ErrNotExist maps to 500",
 			err:        fmt.Errorf("open file: %w", os.ErrNotExist),
-			wantStatus: http.StatusNotFound,
+			wantStatus: http.StatusInternalServerError,
 		},
 		{
 			name:       "other error maps to 500",

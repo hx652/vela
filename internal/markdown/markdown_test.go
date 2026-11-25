@@ -309,3 +309,137 @@ func TestParse_EmptyRelPathReturnsError(t *testing.T) {
 		t.Fatal("expected error for empty relPath, got nil")
 	}
 }
+
+func TestParse_AdjacentParagraphAndCodeFenceBoundaries(t *testing.T) {
+	raw := []byte(strings.Join([]string{
+		"# Adjacent",
+		"Intro paragraph right before a backtick fence without a blank line.",
+		"```go",
+		"func a() {}",
+		"",
+		"func b() {}",
+		"```",
+		"Trailing paragraph right after the fence without a blank line.",
+		"~~~sh",
+		"echo hello",
+		"~~~",
+	}, "\n"))
+
+	// Each block fits within 75 runes on its own, but paragraph + fence exceeds 75 runes.
+	opts := markdown.Options{MaxChunkRunes: 75, IncludeSummaryChunk: false}
+	bundle, err := markdown.Parse("adj.md", raw, opts)
+	if err != nil {
+		t.Fatalf("Parse error: %v", err)
+	}
+	if len(bundle.Chunks) != 4 {
+		t.Fatalf("len(Chunks) = %d, want 4: %+v", len(bundle.Chunks), bundle.Chunks)
+	}
+
+	wantBounds := [][2]int{{2, 2}, {3, 7}, {8, 8}, {9, 11}}
+	for i, want := range wantBounds {
+		got := bundle.Chunks[i]
+		if got.StartLine != want[0] || got.EndLine != want[1] {
+			t.Errorf("Chunk %d bounds = %d..%d, want %d..%d (content=%q)", i, got.StartLine, got.EndLine, want[0], want[1], got.Content)
+		}
+	}
+	wantBacktickFence := "```go\nfunc a() {}\n\nfunc b() {}\n```"
+	if bundle.Chunks[1].Content != wantBacktickFence {
+		t.Errorf("backtick fence chunk = %q, want %q", bundle.Chunks[1].Content, wantBacktickFence)
+	}
+	wantTildeFence := "~~~sh\necho hello\n~~~"
+	if bundle.Chunks[3].Content != wantTildeFence {
+		t.Errorf("tilde fence chunk = %q, want %q", bundle.Chunks[3].Content, wantTildeFence)
+	}
+}
+
+func TestParse_PreservesChunkIndentation(t *testing.T) {
+	t.Run("section with leading blank lines and indented first line", func(t *testing.T) {
+		raw := []byte(strings.Join([]string{
+			"# Indented",
+			"",
+			"    indented code line 1",
+			"    indented code line 2",
+			"",
+		}, "\n"))
+
+		bundle, err := markdown.Parse("indent.md", raw, markdown.Options{MaxChunkRunes: 200})
+		if err != nil {
+			t.Fatalf("Parse error: %v", err)
+		}
+		if len(bundle.Chunks) != 1 {
+			t.Fatalf("len(Chunks) = %d, want 1", len(bundle.Chunks))
+		}
+		c := bundle.Chunks[0]
+		if c.StartLine != 3 || c.EndLine != 4 {
+			t.Errorf("bounds = %d..%d, want 3..4", c.StartLine, c.EndLine)
+		}
+		want := "    indented code line 1\n    indented code line 2"
+		if c.Content != want {
+			t.Errorf("Content = %q, want %q", c.Content, want)
+		}
+	})
+
+	t.Run("line-split fallback preserves indentation of subsequent chunks", func(t *testing.T) {
+		raw := []byte(strings.Join([]string{
+			"# Nested List",
+			"  - first nested item here",
+			"  - second nested item here",
+			"    - third deeper item here",
+		}, "\n"))
+
+		bundle, err := markdown.Parse("list.md", raw, markdown.Options{MaxChunkRunes: 35})
+		if err != nil {
+			t.Fatalf("Parse error: %v", err)
+		}
+		if len(bundle.Chunks) != 3 {
+			t.Fatalf("len(Chunks) = %d, want 3: %+v", len(bundle.Chunks), bundle.Chunks)
+		}
+		wants := []struct {
+			line    int
+			content string
+		}{
+			{2, "  - first nested item here"},
+			{3, "  - second nested item here"},
+			{4, "    - third deeper item here"},
+		}
+		for i, w := range wants {
+			c := bundle.Chunks[i]
+			if c.StartLine != w.line || c.EndLine != w.line || c.Content != w.content {
+				t.Errorf("Chunk %d = (%d..%d, %q), want (%d..%d, %q)", i, c.StartLine, c.EndLine, c.Content, w.line, w.line, w.content)
+			}
+		}
+	})
+}
+
+func TestParse_LinkEscapesAndPostDecodeAbsoluteCheck(t *testing.T) {
+	raw := []byte(strings.Join([]string{
+		"# Escaped and Encoded Links",
+		`- [parens](foo\(1\).md)`,
+		`- [space](my\ note.md)`,
+		`- [winsep](sub\doc.md)`,
+		`- [pct-abs](%2Fguide.md)`,
+		`- [pct-bslash](%5Cguide.md)`,
+		`- [esc-abs](\/guide.md)`,
+		`- [pct-drive](C%3A/guide.md)`,
+		`- [raw-drive](C:/guide.md)`,
+	}, "\n"))
+
+	bundle, err := markdown.Parse("notes/a.md", raw, markdown.DefaultOptions())
+	if err != nil {
+		t.Fatalf("Parse error: %v", err)
+	}
+
+	want := []model.Link{
+		{FromPath: "notes/a.md", ToPath: "notes/foo(1).md"},
+		{FromPath: "notes/a.md", ToPath: "notes/my note.md"},
+		{FromPath: "notes/a.md", ToPath: "notes/sub/doc.md"},
+	}
+	if len(bundle.Links) != len(want) {
+		t.Fatalf("Links = %+v, want %+v", bundle.Links, want)
+	}
+	for i := range want {
+		if bundle.Links[i] != want[i] {
+			t.Errorf("Links[%d] = %+v, want %+v", i, bundle.Links[i], want[i])
+		}
+	}
+}
