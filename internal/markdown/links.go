@@ -218,11 +218,11 @@ func findClosingParen(line string, start int) int {
 }
 
 // resolveLocalMDLink normalizes a raw Markdown link target relative to baseDir.
-// Returns ("", false) for external URLs, anchor-only links, root-absolute paths,
-// non-.md targets, or paths escaping the knowledge base root via "..".
+// Returns ("", false) for external URLs, anchor-only links, root-absolute or
+// drive-qualified paths, non-.md targets, or paths escaping the knowledge base root via "..".
 func resolveLocalMDLink(baseDir, rawTarget string) (string, bool) {
 	target := strings.TrimSpace(rawTarget)
-	if target == "" || strings.HasPrefix(target, "#") || strings.HasPrefix(target, "/") {
+	if target == "" || strings.HasPrefix(target, "#") {
 		return "", false
 	}
 	if hasURLScheme(target) {
@@ -241,10 +241,15 @@ func resolveLocalMDLink(baseDir, rawTarget string) (string, bool) {
 		return "", false
 	}
 
+	// Decode Markdown backslash escapes before URL percent-decoding and path normalization.
+	target = unescapeMarkdownDest(target)
 	if unescaped, err := url.PathUnescape(target); err == nil {
 		target = unescaped
 	}
 	target = strings.ReplaceAll(target, "\\", "/")
+	if target == "" || isAbsoluteTarget(target) {
+		return "", false
+	}
 
 	resolved := path.Clean(path.Join(baseDir, target))
 	if resolved == "." || resolved == ".." || strings.HasPrefix(resolved, "../") || strings.HasPrefix(resolved, "/") {
@@ -254,6 +259,48 @@ func resolveLocalMDLink(baseDir, rawTarget string) (string, bool) {
 		return "", false
 	}
 	return resolved, true
+}
+
+// unescapeMarkdownDest decodes backslash escapes of ASCII punctuation and spaces
+// in a Markdown link destination (e.g. \(, \), \ ).
+func unescapeMarkdownDest(s string) string {
+	if !strings.ContainsRune(s, '\\') {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) && isMarkdownEscapable(s[i+1]) {
+			b.WriteByte(s[i+1])
+			i++
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func isMarkdownEscapable(c byte) bool {
+	if c == ' ' {
+		return true
+	}
+	return (c >= '!' && c <= '/') ||
+		(c >= ':' && c <= '@') ||
+		(c >= '[' && c <= '`') ||
+		(c >= '{' && c <= '~')
+}
+
+func isAbsoluteTarget(target string) bool {
+	if strings.HasPrefix(target, "/") {
+		return true
+	}
+	if len(target) >= 2 && target[1] == ':' {
+		c := target[0]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+			return true
+		}
+	}
+	return false
 }
 
 // hasURLScheme reports whether s starts with an RFC 3986 URI scheme such as

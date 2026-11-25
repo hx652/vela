@@ -269,25 +269,15 @@ type lineBlock struct {
 
 // chunkSection turns lines[secStart:secEnd] into one or more non-empty chunks.
 func chunkSection(docPath, headingPath string, lines []string, secStart, secEnd, maxRunes int) []model.Chunk {
-	// Trim leading and trailing blank lines.
-	start := secStart
-	for start < secEnd && strings.TrimSpace(lines[start]) == "" {
-		start++
-	}
-	end := secEnd - 1
-	for end >= start && strings.TrimSpace(lines[end]) == "" {
-		end--
-	}
-	if start > end {
+	start, end, fullContent, ok := trimBlankLines(lines, secStart, secEnd-1)
+	if !ok {
 		return nil
 	}
-
-	fullContent := strings.TrimSpace(strings.Join(lines[start:end+1], "\n"))
 	if utf8.RuneCountInString(fullContent) <= maxRunes {
 		return []model.Chunk{makeChunk(docPath, headingPath, start, end, fullContent)}
 	}
 
-	// Level 2: split into atomic blocks on blank-line boundaries while keeping fenced code blocks intact.
+	// Level 2: split into atomic blocks on blank-line and code-fence boundaries while keeping fenced code blocks intact.
 	blocks := splitAtomicBlocks(lines, start, end)
 	var out []model.Chunk
 
@@ -298,16 +288,18 @@ func chunkSection(docPath, headingPath string, lines []string, secStart, secEnd,
 		if curStart < 0 {
 			return
 		}
-		content := strings.TrimSpace(strings.Join(lines[curStart:curEnd+1], "\n"))
-		if content != "" {
-			out = append(out, makeChunk(docPath, headingPath, curStart, curEnd, content))
+		if s, e, content, ok := trimBlankLines(lines, curStart, curEnd); ok {
+			out = append(out, makeChunk(docPath, headingPath, s, e, content))
 		}
 		curStart = -1
 		curEnd = -1
 	}
 
 	for _, blk := range blocks {
-		blkContent := strings.TrimSpace(strings.Join(lines[blk.startIdx:blk.endIdx+1], "\n"))
+		_, _, blkContent, ok := trimBlankLines(lines, blk.startIdx, blk.endIdx)
+		if !ok {
+			continue
+		}
 		blkRunes := utf8.RuneCountInString(blkContent)
 
 		if blkRunes > maxRunes {
@@ -322,7 +314,7 @@ func chunkSection(docPath, headingPath string, lines []string, secStart, secEnd,
 			continue
 		}
 
-		candidate := strings.TrimSpace(strings.Join(lines[curStart:blk.endIdx+1], "\n"))
+		_, _, candidate, _ := trimBlankLines(lines, curStart, blk.endIdx)
 		if utf8.RuneCountInString(candidate) <= maxRunes {
 			curEnd = blk.endIdx
 		} else {
@@ -346,16 +338,36 @@ func splitAtomicBlocks(lines []string, start, end int) []lineBlock {
 		wasInFence := fence.active
 		fence.update(line)
 
-		isBlank := !wasInFence && !fence.active && strings.TrimSpace(line) == ""
-		if isBlank {
+		switch {
+		case !wasInFence && fence.active:
+			// Fence opening line starts a dedicated atomic block.
 			if blkStart >= 0 {
 				blocks = append(blocks, lineBlock{startIdx: blkStart, endIdx: i - 1})
-				blkStart = -1
 			}
-			continue
-		}
-		if blkStart < 0 {
 			blkStart = i
+		case wasInFence && !fence.active:
+			// Fence closing line ends the fence's atomic block.
+			if blkStart < 0 {
+				blkStart = i
+			}
+			blocks = append(blocks, lineBlock{startIdx: blkStart, endIdx: i})
+			blkStart = -1
+		case wasInFence && fence.active:
+			// Inside a fenced code block: keep all lines together.
+			if blkStart < 0 {
+				blkStart = i
+			}
+		default:
+			if strings.TrimSpace(line) == "" {
+				if blkStart >= 0 {
+					blocks = append(blocks, lineBlock{startIdx: blkStart, endIdx: i - 1})
+					blkStart = -1
+				}
+				continue
+			}
+			if blkStart < 0 {
+				blkStart = i
+			}
 		}
 	}
 	if blkStart >= 0 {
@@ -373,19 +385,8 @@ func splitBlockByLines(docPath, headingPath string, lines []string, start, end, 
 		if curStart < 0 {
 			return
 		}
-		// Trim blank lines at the edges of the sub-chunk.
-		s, e := curStart, curEnd
-		for s <= e && strings.TrimSpace(lines[s]) == "" {
-			s++
-		}
-		for e >= s && strings.TrimSpace(lines[e]) == "" {
-			e--
-		}
-		if s <= e {
-			content := strings.TrimSpace(strings.Join(lines[s:e+1], "\n"))
-			if content != "" {
-				out = append(out, makeChunk(docPath, headingPath, s, e, content))
-			}
+		if s, e, content, ok := trimBlankLines(lines, curStart, curEnd); ok {
+			out = append(out, makeChunk(docPath, headingPath, s, e, content))
 		}
 		curStart = -1
 		curEnd = -1
@@ -401,7 +402,7 @@ func splitBlockByLines(docPath, headingPath string, lines []string, start, end, 
 			continue
 		}
 
-		candidate := strings.TrimSpace(strings.Join(lines[curStart:i+1], "\n"))
+		_, _, candidate, _ := trimBlankLines(lines, curStart, i)
 		if utf8.RuneCountInString(candidate) <= maxRunes {
 			curEnd = i
 		} else {
@@ -414,6 +415,21 @@ func splitBlockByLines(docPath, headingPath string, lines []string, start, end, 
 	}
 	flush()
 	return out
+}
+
+// trimBlankLines strips leading and trailing blank lines from lines[start:end+1],
+// returning the adjusted inclusive indices and joined text with line indentation preserved.
+func trimBlankLines(lines []string, start, end int) (int, int, string, bool) {
+	for start <= end && strings.TrimSpace(lines[start]) == "" {
+		start++
+	}
+	for end >= start && strings.TrimSpace(lines[end]) == "" {
+		end--
+	}
+	if start > end {
+		return 0, 0, "", false
+	}
+	return start, end, strings.Join(lines[start:end+1], "\n"), true
 }
 
 func makeChunk(docPath, headingPath string, startIdx, endIdx int, content string) model.Chunk {

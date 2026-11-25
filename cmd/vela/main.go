@@ -52,7 +52,7 @@ func runWithContext(ctx context.Context, args []string, stdout io.Writer) error 
 		return runServe(ctx, args[1:], stdout)
 	case "status", "sync", "list", "search", "get":
 		defaultAddr := envOrDefault("VELA_ADDR", DefaultServerAddr)
-		return runClientCommand(cmd, args[1:], defaultAddr, stdout)
+		return runClientCommand(ctx, cmd, args[1:], defaultAddr, stdout)
 	default:
 		printUsage(stdout)
 		return fmt.Errorf("unknown subcommand %q", cmd)

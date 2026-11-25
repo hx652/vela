@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -85,7 +85,7 @@ func TestClientRoundTrip(t *testing.T) {
 		getFn: func(ctx context.Context, relPath string, startLine, endLine int) (model.GetResult, error) {
 			capturedGetPath, capturedGetStart, capturedGetEnd = relPath, startLine, endLine
 			if relPath == "missing.md" {
-				return model.GetResult{}, fmt.Errorf("file not found: %w", os.ErrNotExist)
+				return model.GetResult{}, fmt.Errorf("file not found: %w", httpapi.ErrNotFound)
 			}
 			return model.GetResult{
 				Path:       relPath,
@@ -203,7 +203,7 @@ func TestRunClientCommand(t *testing.T) {
 
 	t.Run("status with --addr override", func(t *testing.T) {
 		var out bytes.Buffer
-		if err := runClientCommand("status", []string{"--addr", srv.URL}, "http://127.0.0.1:1", &out); err != nil {
+		if err := runClientCommand(context.Background(), "status", []string{"--addr", srv.URL}, "http://127.0.0.1:1", &out); err != nil {
 			t.Fatalf("status failed: %v", err)
 		}
 		if !strings.Contains(out.String(), "\n  \"doc_count\": 7") {
@@ -211,9 +211,9 @@ func TestRunClientCommand(t *testing.T) {
 		}
 	})
 
-	t.Run("sync with defaultAddr", func(t *testing.T) {
+	t.Run("sync with defaultAddr and nil ctx fallback", func(t *testing.T) {
 		var out bytes.Buffer
-		if err := runClientCommand("sync", nil, srv.URL, &out); err != nil {
+		if err := runClientCommand(nil, "sync", nil, srv.URL, &out); err != nil {
 			t.Fatalf("sync failed: %v", err)
 		}
 		var got model.SyncResult
@@ -227,7 +227,7 @@ func TestRunClientCommand(t *testing.T) {
 
 	t.Run("list with --path", func(t *testing.T) {
 		var out bytes.Buffer
-		if err := runClientCommand("list", []string{"--path", "docs/sub"}, srv.URL, &out); err != nil {
+		if err := runClientCommand(context.Background(), "list", []string{"--path", "docs/sub"}, srv.URL, &out); err != nil {
 			t.Fatalf("list failed: %v", err)
 		}
 		if lastListFilter != "docs/sub" {
@@ -238,7 +238,7 @@ func TestRunClientCommand(t *testing.T) {
 	t.Run("search with repeatable --keyword and multi-word question", func(t *testing.T) {
 		var out bytes.Buffer
 		args := []string{"--limit", "3", "--keyword", "sqlite", "--keyword", "bm25", "how", "does", "indexing", "work"}
-		if err := runClientCommand("search", args, srv.URL, &out); err != nil {
+		if err := runClientCommand(context.Background(), "search", args, srv.URL, &out); err != nil {
 			t.Fatalf("search failed: %v", err)
 		}
 		if lastSearch.Question != "how does indexing work" || lastSearch.Limit != 3 {
@@ -252,11 +252,32 @@ func TestRunClientCommand(t *testing.T) {
 	t.Run("get with --start and --end", func(t *testing.T) {
 		var out bytes.Buffer
 		args := []string{"--start", "5", "--end", "12", "notes/arch.md"}
-		if err := runClientCommand("get", args, srv.URL, &out); err != nil {
+		if err := runClientCommand(context.Background(), "get", args, srv.URL, &out); err != nil {
 			t.Fatalf("get failed: %v", err)
 		}
 		if lastGetPath != "notes/arch.md" || lastGetStart != 5 || lastGetEnd != 12 {
 			t.Fatalf("unexpected get args: (%q, %d, %d)", lastGetPath, lastGetStart, lastGetEnd)
+		}
+	})
+
+	t.Run("canceled context aborts request", func(t *testing.T) {
+		blockCh := make(chan struct{})
+		slowSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-blockCh:
+			case <-r.Context().Done():
+			}
+		}))
+		defer close(blockCh)
+		defer slowSrv.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		var out bytes.Buffer
+		err := runClientCommand(ctx, "status", nil, slowSrv.URL, &out)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled, got %v", err)
 		}
 	})
 
@@ -278,7 +299,7 @@ func TestRunClientCommand(t *testing.T) {
 		}
 		for _, tc := range cases {
 			var out bytes.Buffer
-			if err := runClientCommand(tc.cmd, tc.args, srv.URL, &out); err == nil {
+			if err := runClientCommand(context.Background(), tc.cmd, tc.args, srv.URL, &out); err == nil {
 				t.Errorf("expected error for %s %v, got nil", tc.cmd, tc.args)
 			}
 		}
