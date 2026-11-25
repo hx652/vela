@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/hx652/vela/internal/bm25"
@@ -42,21 +43,29 @@ type syncBatch struct {
 	err     error
 }
 
+type indexSnapshot struct {
+	idx        *bm25.Index
+	hashes     map[string]string
+	lastSyncAt string
+}
+
 // Service implements httpapi.Backend over a local Markdown directory, a SQLite
-// store, and an atomically swapped in-memory BM25 index.
+// store, and an atomically swapped in-memory BM25 index snapshot.
 type Service struct {
-	rootDir string
-	store   *store.Store
-	opts    markdown.Options
-	index   atomic.Pointer[bm25.Index]
+	rootDir    string
+	store      *store.Store
+	opts       markdown.Options
+	snapshot   atomic.Pointer[indexSnapshot]
+	indexDirty atomic.Bool
 
 	syncMu      sync.Mutex
 	syncRunning bool
 	nextBatch   *syncBatch
 
-	// beforeCommitHook is an optional test-only hook invoked after parsing and
-	// before the optimistic concurrency verification in a sync pass.
+	// Test-only hooks for deterministic concurrency and reload testing.
 	beforeCommitHook func()
+	afterCommitHook  func()
+	testBeforeReload func() error
 }
 
 // New constructs a Service rooted at rootDir using st for persistence and opts
@@ -65,12 +74,12 @@ type Service struct {
 // Responsibilities & behavior:
 //   - Resolves rootDir via filepath.Abs and filepath.EvalSymlinks and verifies
 //     that it exists and is a directory.
-//   - Loads existing chunks and titles from st and builds the initial in-memory
-//     BM25 index.
+//   - Loads existing chunks, titles, document hashes, and last_sync_at from st
+//     to build the initial atomic BM25 snapshot.
 //
 // Failure modes:
 //   - Returns an error if rootDir is empty, does not exist, or is not a directory.
-//   - Returns an error if st is nil or loading initial index data fails.
+//   - Returns an error if st is nil or loading initial snapshot data fails.
 func New(rootDir string, st *store.Store, opts markdown.Options) (*Service, error) {
 	// Input validation
 	if strings.TrimSpace(rootDir) == "" {
@@ -96,17 +105,16 @@ func New(rootDir string, st *store.Store, opts markdown.Options) (*Service, erro
 		return nil, fmt.Errorf("service: rootDir %q is not a directory", resolvedRoot)
 	}
 
-	chunks, titles, err := st.LoadAllChunksAndTitles(context.Background())
-	if err != nil {
-		return nil, fmt.Errorf("service: load initial index: %w", err)
-	}
-
 	svc := &Service{
 		rootDir: resolvedRoot,
 		store:   st,
 		opts:    opts,
 	}
-	svc.index.Store(bm25.Build(chunks, titles))
+	snap, err := svc.loadSnapshot(context.Background())
+	if err != nil {
+		return nil, fmt.Errorf("service: load initial index: %w", err)
+	}
+	svc.snapshot.Store(snap)
 	return svc, nil
 }
 
@@ -120,11 +128,13 @@ func New(rootDir string, st *store.Store, opts markdown.Options) (*Service, erro
 //     one queued follow-up pass. Waiting respects ctx.Done().
 //   - Scans .md files outside SQLite write transactions, ignoring hidden entries
 //     (names starting with '.') and symlinks resolving outside rootDir.
-//   - Applies optimistic concurrency before DB commit by re-reading each parsed
-//     file and skipping stale/disappeared bundles, running at most one bounded
+//   - Applies optimistic concurrency before DB commit by re-resolving each parsed
+//     logical path from rootDir (verifying eligibility, target, and hash) and
+//     skipping stale/disappeared/ineligible bundles, running at most one bounded
 //     follow-up re-check pass when mid-flight changes occur.
 //   - Persists changes via store.ApplySync in one short transaction, then reloads
-//     chunks/titles and swaps the atomic BM25 index pointer when changes occurred.
+//     the atomic index snapshot using context.Background() (tracking dirty state
+//     for recovery if a reload fails).
 func (s *Service) Sync(ctx context.Context) (model.SyncResult, error) {
 	if err := ctx.Err(); err != nil {
 		return model.SyncResult{}, err
@@ -321,7 +331,16 @@ func (s *Service) executeSyncPass(ctx context.Context) (model.SyncResult, bool, 
 		s.beforeCommitHook()
 	}
 
-	// Optimistic concurrency check: verify each parsed file still matches disk before committing.
+	// Optimistic concurrency check: re-resolve each candidate from rootDir before committing.
+	var root *os.Root
+	if len(candidates) > 0 || len(candidateDeletes) > 0 {
+		root, err = os.OpenRoot(s.rootDir)
+		if err != nil {
+			return model.SyncResult{}, false, nil, nil, fmt.Errorf("service: open root %q: %w", s.rootDir, err)
+		}
+		defer root.Close()
+	}
+
 	var upserts []model.DocumentBundle
 	var committedPaths []string
 	addedCount := 0
@@ -331,15 +350,11 @@ func (s *Service) executeSyncPass(ctx context.Context) (model.SyncResult, bool, 
 		if err := ctx.Err(); err != nil {
 			return model.SyncResult{}, false, nil, nil, err
 		}
-		currentHash, err := hashFile(cand.fullPath)
+		resolved, currentHash, eligible, err := s.checkEligibleMarkdownFile(root, cand.relPath, true)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				needRecheck = true
-				continue
-			}
 			return model.SyncResult{}, false, nil, nil, fmt.Errorf("service: verify %q: %w", cand.relPath, err)
 		}
-		if currentHash != cand.bundle.Document.ContentHash {
+		if !eligible || resolved != cand.fullPath || currentHash != cand.bundle.Document.ContentHash {
 			needRecheck = true
 			continue
 		}
@@ -357,13 +372,14 @@ func (s *Service) executeSyncPass(ctx context.Context) (model.SyncResult, bool, 
 		if err := ctx.Err(); err != nil {
 			return model.SyncResult{}, false, nil, nil, err
 		}
-		joined := filepath.Join(s.rootDir, filepath.FromSlash(relPath))
-		if _, err := os.Lstat(joined); err == nil {
-			// File reappeared mid-flight; skip deletion and re-check.
+		_, _, eligible, err := s.checkEligibleMarkdownFile(root, relPath, false)
+		if err != nil {
+			return model.SyncResult{}, false, nil, nil, fmt.Errorf("service: check deleted %q: %w", relPath, err)
+		}
+		if eligible {
+			// File reappeared as an eligible Markdown note mid-flight; skip deletion and re-check.
 			needRecheck = true
 			continue
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return model.SyncResult{}, false, nil, nil, fmt.Errorf("service: check deleted %q: %w", relPath, err)
 		}
 		deletes = append(deletes, relPath)
 	}
@@ -372,13 +388,12 @@ func (s *Service) executeSyncPass(ctx context.Context) (model.SyncResult, bool, 
 	if err := s.store.ApplySync(ctx, upserts, deletes, syncedAt); err != nil {
 		return model.SyncResult{}, false, nil, nil, err
 	}
+	if s.afterCommitHook != nil {
+		s.afterCommitHook()
+	}
 
-	if len(upserts) > 0 || len(deletes) > 0 {
-		chunks, titles, err := s.store.LoadAllChunksAndTitles(ctx)
-		if err != nil {
-			return model.SyncResult{}, false, nil, nil, err
-		}
-		s.index.Store(bm25.Build(chunks, titles))
+	if err := s.reloadSnapshot(len(upserts) > 0 || len(deletes) > 0, syncedAt); err != nil {
+		return model.SyncResult{}, false, nil, nil, err
 	}
 
 	return model.SyncResult{
@@ -390,10 +405,61 @@ func (s *Service) executeSyncPass(ctx context.Context) (model.SyncResult, bool, 
 	}, needRecheck, committedPaths, unchangedPaths, nil
 }
 
+func (s *Service) reloadSnapshot(changed bool, syncedAt time.Time) error {
+	if !changed && !s.indexDirty.Load() {
+		if prev := s.snapshot.Load(); prev != nil {
+			s.snapshot.Store(&indexSnapshot{
+				idx:        prev.idx,
+				hashes:     prev.hashes,
+				lastSyncAt: syncedAt.UTC().Format(time.RFC3339),
+			})
+			return nil
+		}
+	}
+
+	snap, err := s.loadSnapshot(context.Background())
+	if err != nil {
+		s.indexDirty.Store(true)
+		return err
+	}
+	s.snapshot.Store(snap)
+	s.indexDirty.Store(false)
+	return nil
+}
+
+func (s *Service) loadSnapshot(ctx context.Context) (*indexSnapshot, error) {
+	if s.testBeforeReload != nil {
+		if err := s.testBeforeReload(); err != nil {
+			return nil, err
+		}
+	}
+	chunks, titles, err := s.store.LoadAllChunksAndTitles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hashes, err := s.store.GetDocumentHashes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	_, _, lastSyncAt, err := s.store.GetStats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &indexSnapshot{
+		idx:        bm25.Build(chunks, titles),
+		hashes:     hashes,
+		lastSyncAt: lastSyncAt,
+	}, nil
+}
+
 // Status returns current index statistics, enabled capabilities, and real-time
 // pending filesystem changes relative to the SQLite index.
 func (s *Service) Status(ctx context.Context) (model.StatusResponse, error) {
-	pending, err := s.computePendingChanges(ctx)
+	dbHashes, err := s.store.GetDocumentHashes(ctx)
+	if err != nil {
+		return model.StatusResponse{}, err
+	}
+	pending, err := s.computePendingAgainstHashes(ctx, dbHashes)
 	if err != nil {
 		return model.StatusResponse{}, err
 	}
@@ -430,7 +496,7 @@ func (s *Service) List(ctx context.Context, filter string) (model.ListResponse, 
 }
 
 // Search executes a BM25 search over the current atomic in-memory index
-// snapshot and attaches real-time sync coverage metadata.
+// snapshot and attaches sync coverage metadata from the same generation.
 //
 // Failure modes:
 //   - Returns an error wrapping httpapi.ErrInvalidInput if both req.Question
@@ -444,8 +510,8 @@ func (s *Service) Search(ctx context.Context, req model.SearchRequest) (model.Se
 		return model.SearchResponse{}, fmt.Errorf("%w: question or keywords must be provided", httpapi.ErrInvalidInput)
 	}
 
-	idx := s.index.Load()
-	bm25Res := idx.Search(req.Question, req.Keywords, req.Limit)
+	snap := s.snapshot.Load()
+	bm25Res := snap.idx.Search(req.Question, req.Keywords, req.Limit)
 
 	hits := make([]model.SearchHit, 0, len(bm25Res.Hits))
 	for _, hit := range bm25Res.Hits {
@@ -460,11 +526,7 @@ func (s *Service) Search(ctx context.Context, req model.SearchRequest) (model.Se
 		})
 	}
 
-	pending, err := s.computePendingChanges(ctx)
-	if err != nil {
-		return model.SearchResponse{}, err
-	}
-	_, _, lastSyncAt, err := s.store.GetStats(ctx)
+	pending, err := s.computePendingAgainstHashes(ctx, snap.hashes)
 	if err != nil {
 		return model.SearchResponse{}, err
 	}
@@ -474,19 +536,20 @@ func (s *Service) Search(ctx context.Context, req model.SearchRequest) (model.Se
 		LowConfidence:     bm25Res.LowConfidence,
 		LowConfidenceHint: bm25Res.LowConfidenceHint,
 		SyncCoverage: model.SyncCoverage{
-			LastSyncAt: lastSyncAt,
+			LastSyncAt: snap.lastSyncAt,
 			Pending:    pending,
 		},
 	}, nil
 }
 
 // Get reads raw lines [startLine, endLine] (1-based inclusive) directly from a
-// file inside the knowledge base root and checks whether the file is stale
-// relative to the SQLite index.
+// file inside the knowledge base root via os.OpenRoot and checks whether the
+// file is stale relative to the SQLite index.
 //
 // Responsibilities & behavior:
-//   - Rejects empty paths, absolute paths, ".." traversal, non-regular files or
-//     directories, and symlinks resolving outside rootDir with httpapi.ErrInvalidInput.
+//   - Rejects empty paths, absolute paths, backslashes, ".." traversal,
+//     non-regular files or directories, and symlinks resolving outside rootDir
+//     with httpapi.ErrInvalidInput.
 //   - Returns httpapi.ErrNotFound if the target file does not exist.
 //   - Normalizes \r\n to \n; defaults startLine <= 0 to 1 and endLine <= 0 to
 //     totalLines, clamping endLine to totalLines.
@@ -494,16 +557,39 @@ func (s *Service) Search(ctx context.Context, req model.SearchRequest) (model.Se
 //     SHA-256 differs from the indexed content hash.
 func (s *Service) Get(ctx context.Context, relPath string, startLine, endLine int) (model.GetResult, error) {
 	// Input validation
-	cleanRel, resolved, err := s.resolveSafeFilePath(relPath)
+	cleanRel, err := validateCleanRelPath(relPath)
 	if err != nil {
 		return model.GetResult{}, err
 	}
 
-	raw, err := os.ReadFile(resolved)
+	root, err := os.OpenRoot(s.rootDir)
+	if err != nil {
+		return model.GetResult{}, fmt.Errorf("service: open root %q: %w", s.rootDir, err)
+	}
+	defer root.Close()
+
+	f, err := root.Open(cleanRel)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return model.GetResult{}, fmt.Errorf("%w: %s", httpapi.ErrNotFound, cleanRel)
 		}
+		if isRootInvalidPathError(err) {
+			return model.GetResult{}, fmt.Errorf("%w: %v", httpapi.ErrInvalidInput, err)
+		}
+		return model.GetResult{}, fmt.Errorf("service: open %q: %w", cleanRel, err)
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		return model.GetResult{}, fmt.Errorf("service: stat %q: %w", cleanRel, err)
+	}
+	if !info.Mode().IsRegular() {
+		return model.GetResult{}, fmt.Errorf("%w: path is not a regular file", httpapi.ErrInvalidInput)
+	}
+
+	raw, err := io.ReadAll(f)
+	if err != nil {
 		return model.GetResult{}, fmt.Errorf("service: read %q: %w", cleanRel, err)
 	}
 
@@ -549,100 +635,125 @@ func (s *Service) Get(ctx context.Context, relPath string, startLine, endLine in
 	}, nil
 }
 
-func (s *Service) resolveSafeFilePath(relPath string) (string, string, error) {
+func validateCleanRelPath(relPath string) (string, error) {
 	trimmed := strings.TrimSpace(relPath)
 	if trimmed == "" {
-		return "", "", fmt.Errorf("%w: path must not be empty", httpapi.ErrInvalidInput)
+		return "", fmt.Errorf("%w: path must not be empty", httpapi.ErrInvalidInput)
 	}
-	if filepath.IsAbs(trimmed) || strings.HasPrefix(trimmed, "/") || strings.HasPrefix(trimmed, "\\") {
-		return "", "", fmt.Errorf("%w: path must be relative", httpapi.ErrInvalidInput)
+	if strings.Contains(trimmed, "\\") {
+		return "", fmt.Errorf("%w: backslashes are not allowed", httpapi.ErrInvalidInput)
 	}
-
-	slashed := strings.ReplaceAll(trimmed, "\\", "/")
-	for _, seg := range strings.Split(slashed, "/") {
+	if filepath.IsAbs(trimmed) || strings.HasPrefix(trimmed, "/") || filepath.VolumeName(trimmed) != "" {
+		return "", fmt.Errorf("%w: path must be relative", httpapi.ErrInvalidInput)
+	}
+	for _, seg := range strings.Split(trimmed, "/") {
 		if seg == ".." {
-			return "", "", fmt.Errorf("%w: path traversal is not allowed", httpapi.ErrInvalidInput)
+			return "", fmt.Errorf("%w: path traversal is not allowed", httpapi.ErrInvalidInput)
+		}
+	}
+	cleanRel := path.Clean(trimmed)
+	if cleanRel == "." || cleanRel == ".." || strings.HasPrefix(cleanRel, "../") || strings.HasPrefix(cleanRel, "/") {
+		return "", fmt.Errorf("%w: invalid relative path", httpapi.ErrInvalidInput)
+	}
+	return cleanRel, nil
+}
+
+func (s *Service) checkEligibleMarkdownFile(root *os.Root, relPath string, computeHash bool) (string, string, bool, error) {
+	cleanRel, err := validateCleanRelPath(relPath)
+	if err != nil {
+		return "", "", false, nil
+	}
+	if !strings.EqualFold(path.Ext(cleanRel), ".md") {
+		return "", "", false, nil
+	}
+	segs := strings.Split(cleanRel, "/")
+	for _, seg := range segs {
+		if strings.HasPrefix(seg, ".") {
+			return "", "", false, nil
+		}
+	}
+	// Match WalkDir traversal rules: intermediate directories must be real directories, not symlinks.
+	for i := 0; i < len(segs)-1; i++ {
+		dirRel := strings.Join(segs[:i+1], "/")
+		dinfo, err := root.Lstat(dirRel)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) || isRootInvalidPathError(err) {
+				return "", "", false, nil
+			}
+			return "", "", false, err
+		}
+		if dinfo.Mode()&fs.ModeSymlink != 0 || !dinfo.IsDir() {
+			return "", "", false, nil
 		}
 	}
 
-	cleanRel := path.Clean(slashed)
-	if cleanRel == "." || cleanRel == ".." || strings.HasPrefix(cleanRel, "../") || strings.HasPrefix(cleanRel, "/") {
-		return "", "", fmt.Errorf("%w: invalid relative path", httpapi.ErrInvalidInput)
+	linfo, err := root.Lstat(cleanRel)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) || isRootInvalidPathError(err) {
+			return "", "", false, nil
+		}
+		return "", "", false, err
 	}
 
 	joined := filepath.Join(s.rootDir, filepath.FromSlash(cleanRel))
-	linfo, err := os.Lstat(joined)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			if s.hasEscapingAncestorSymlink(filepath.Dir(joined)) {
-				return "", "", fmt.Errorf("%w: path escapes root", httpapi.ErrInvalidInput)
-			}
-			return "", "", fmt.Errorf("%w: %s", httpapi.ErrNotFound, cleanRel)
-		}
-		return "", "", fmt.Errorf("service: stat %q: %w", cleanRel, err)
-	}
-
+	resolved := joined
+	openTarget := cleanRel
 	if linfo.Mode()&fs.ModeSymlink != 0 {
-		resolved, err := filepath.EvalSymlinks(joined)
+		r, err := filepath.EvalSymlinks(joined)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				if target, rerr := os.Readlink(joined); rerr == nil {
-					if !filepath.IsAbs(target) {
-						target = filepath.Join(filepath.Dir(joined), target)
-					}
-					if !isPathWithinRoot(s.rootDir, filepath.Clean(target)) {
-						return "", "", fmt.Errorf("%w: symlink escapes root", httpapi.ErrInvalidInput)
-					}
-				}
-				return "", "", fmt.Errorf("%w: %s", httpapi.ErrNotFound, cleanRel)
+			if errors.Is(err, os.ErrNotExist) || isRootInvalidPathError(err) {
+				return "", "", false, nil
 			}
-			return "", "", fmt.Errorf("%w: resolve symlink %q: %v", httpapi.ErrInvalidInput, cleanRel, err)
+			return "", "", false, err
 		}
-		if !isPathWithinRoot(s.rootDir, resolved) || resolved == s.rootDir {
-			return "", "", fmt.Errorf("%w: symlink escapes root", httpapi.ErrInvalidInput)
+		if !isPathWithinRoot(s.rootDir, r) || r == s.rootDir || hasHiddenRelSegment(s.rootDir, r) {
+			return "", "", false, nil
 		}
-		info, err := os.Stat(resolved)
+		relTarget, err := filepath.Rel(s.rootDir, r)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				return "", "", fmt.Errorf("%w: %s", httpapi.ErrNotFound, cleanRel)
-			}
-			return "", "", fmt.Errorf("service: stat %q: %w", cleanRel, err)
+			return "", "", false, nil
 		}
-		if !info.Mode().IsRegular() {
-			return "", "", fmt.Errorf("%w: path is not a regular file", httpapi.ErrInvalidInput)
-		}
-		return cleanRel, resolved, nil
+		resolved = r
+		openTarget = filepath.ToSlash(relTarget)
+	} else if !linfo.Mode().IsRegular() {
+		return "", "", false, nil
 	}
 
-	resolved, err := filepath.EvalSymlinks(joined)
+	f, err := root.Open(openTarget)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return "", "", fmt.Errorf("%w: %s", httpapi.ErrNotFound, cleanRel)
+		if errors.Is(err, os.ErrNotExist) || isRootInvalidPathError(err) {
+			return "", "", false, nil
 		}
-		return "", "", fmt.Errorf("service: resolve %q: %w", cleanRel, err)
+		return "", "", false, err
 	}
-	if !isPathWithinRoot(s.rootDir, resolved) || resolved == s.rootDir {
-		return "", "", fmt.Errorf("%w: path resolves outside root", httpapi.ErrInvalidInput)
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		return "", "", false, err
 	}
-	if !linfo.Mode().IsRegular() {
-		return "", "", fmt.Errorf("%w: path is not a regular file", httpapi.ErrInvalidInput)
+	if !info.Mode().IsRegular() {
+		return "", "", false, nil
 	}
-	return cleanRel, resolved, nil
+
+	var hash string
+	if computeHash {
+		hash, err = hashReader(f)
+		if err != nil {
+			return "", "", false, err
+		}
+	}
+	return resolved, hash, true, nil
 }
 
-func (s *Service) hasEscapingAncestorSymlink(dir string) bool {
-	cur := dir
-	for len(cur) >= len(s.rootDir) {
-		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
-			return !isPathWithinRoot(s.rootDir, resolved)
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			break
-		}
-		cur = parent
+func isRootInvalidPathError(err error) bool {
+	if errors.Is(err, os.ErrInvalid) || errors.Is(err, syscall.ELOOP) || errors.Is(err, syscall.ENOTDIR) {
+		return true
 	}
-	return false
+	msg := err.Error()
+	return strings.Contains(msg, "escapes") ||
+		strings.Contains(msg, "too many symlinks") ||
+		strings.Contains(msg, "not a directory")
 }
 
 type diskEntry struct {
@@ -730,26 +841,22 @@ func (s *Service) scanMarkdownFiles(ctx context.Context) (map[string]diskEntry, 
 	return files, nil
 }
 
-func (s *Service) computePendingChanges(ctx context.Context) (model.PendingChanges, error) {
+func (s *Service) computePendingAgainstHashes(ctx context.Context, knownHashes map[string]string) (model.PendingChanges, error) {
 	diskFiles, err := s.scanMarkdownFiles(ctx)
-	if err != nil {
-		return model.PendingChanges{}, err
-	}
-	dbHashes, err := s.store.GetDocumentHashes(ctx)
 	if err != nil {
 		return model.PendingChanges{}, err
 	}
 
 	var pending model.PendingChanges
 	for relPath, entry := range diskFiles {
-		dbHash, exists := dbHashes[relPath]
+		knownHash, exists := knownHashes[relPath]
 		if !exists {
 			pending.Added++
-		} else if dbHash != entry.hash {
+		} else if knownHash != entry.hash {
 			pending.Modified++
 		}
 	}
-	for relPath := range dbHashes {
+	for relPath := range knownHashes {
 		if _, exists := diskFiles[relPath]; !exists {
 			pending.Deleted++
 		}
@@ -814,8 +921,12 @@ func hashFile(path string) (string, error) {
 	}
 	defer f.Close()
 
+	return hashReader(f)
+}
+
+func hashReader(r io.Reader) (string, error) {
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.Copy(h, r); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
