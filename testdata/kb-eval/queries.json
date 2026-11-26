@@ -1,0 +1,166 @@
+{
+  "description": "Vela reusable evaluation query set for the 60-note synthetic knowledge base under testdata/kb-eval/docs/.",
+  "corpus_root": "testdata/kb-eval/docs",
+  "queries": [
+    {
+      "id": "q01-sqlite-busy",
+      "category": "exact_term",
+      "question": "SQLite WAL 模式下遇到 SQLITE_BUSY 锁超时怎么解决？",
+      "keywords": ["SQLITE_BUSY", "busy_timeout", "WAL"],
+      "expected_docs": [
+        "topics/后端与数据库/SQLite-WAL并发与锁超时踩坑.md",
+        "inbox/2026-10-12-sqlite锁超时随想.md"
+      ],
+      "notes": "BM25 强项：精准错误码与参数名命中，同时验证 inbox 草稿召回。"
+    },
+    {
+      "id": "q02-docker-ufw",
+      "category": "exact_term",
+      "question": "Docker 映射端口为什么会绕过 UFW 防火墙暴露到公网？",
+      "keywords": ["Docker", "UFW", "0.0.0.0"],
+      "expected_docs": [
+        "topics/网络与运维/Docker网络模式与端口暴露坑.md",
+        "inbox/2026-11-05-容器里端口偷偷暴露到公网.md"
+      ],
+      "notes": "双文档召回：正文复盘 + inbox 线索。"
+    },
+    {
+      "id": "q03-oom-killer",
+      "category": "long_doc_chunking",
+      "question": "生产环境被 Linux OOM Killer 杀进程怎么用 dmesg 和 oom_score_adj 排查？",
+      "keywords": ["OOM", "dmesg", "oom_score_adj"],
+      "expected_docs": [
+        "topics/网络与运维/一次生产OOM-Killer排查复盘.md"
+      ],
+      "notes": "长文档切块 + 单文档去重防霸屏。"
+    },
+    {
+      "id": "q04-llama-swap",
+      "category": "exact_term",
+      "question": "本地低频查询为什么选 llama-server 配 llama-swap 而不是 vLLM？",
+      "keywords": ["llama-server", "llama-swap", "vLLM"],
+      "expected_docs": [
+        "topics/AI与检索/llama-server与llama-swap按需加载.md"
+      ],
+      "notes": "专有名词和连字符词（llama-server）分词验证。"
+    },
+    {
+      "id": "q05-agentic-rag",
+      "category": "long_doc_chunking",
+      "question": "传统固定 Top-K 切片 RAG 为什么容易断章取义，渐进式检索怎么解决？",
+      "keywords": ["Agentic Search", "RAG", "断章取义"],
+      "expected_docs": [
+        "topics/AI与检索/Agentic-Search与传统RAG对比.md"
+      ],
+      "notes": "长文多章节命中，检查代表块与行号准确性。"
+    },
+    {
+      "id": "q06-worktree-parallel",
+      "category": "long_doc_chunking",
+      "question": "怎么用 git worktree 同时在多个分支上并行开发而不互相干扰？",
+      "keywords": ["worktree", "rebase"],
+      "expected_docs": [
+        "topics/前端与工具/Git-Worktree与Rebase日常流.md"
+      ],
+      "notes": "长文代码块切块完整性验证。"
+    },
+    {
+      "id": "q07-multi-kb-overturned",
+      "category": "evolution_links",
+      "question": "多个知识库能不能放进同一张 SQLite 表里用 kb_id 区分？",
+      "keywords": ["kb_id", "多库", "SQLite"],
+      "expected_docs": [
+        "topics/后端与数据库/旧版多库混存方案.md",
+        "topics/后端与数据库/本地存储引擎选型复盘.md"
+      ],
+      "notes": "新旧演进测试：搜到旧方案后，需通过文内链接或第二命中发现它已被推翻。"
+    },
+    {
+      "id": "q08-reranker-threshold",
+      "category": "evolution_links",
+      "question": "精排分数太低时应该直接返回空列表还是给低置信度提示？",
+      "keywords": ["Reranker", "低置信度", "漏召回"],
+      "expected_docs": [
+        "topics/AI与检索/Reranker分数极化与校准.md",
+        "inbox/2026-11-02-reranker阈值太高漏召回.md"
+      ],
+      "notes": "验证正反出/入链关联。"
+    },
+    {
+      "id": "q09-tx-outside",
+      "category": "evolution_links",
+      "question": "为什么切块、算哈希和调外部模型不能放在 SQLite 写事务里？",
+      "keywords": ["写事务", "单写者", "并发"],
+      "expected_docs": [
+        "topics/后端与数据库/单写者架构笔记.md",
+        "inbox/2026-11-22-把耗时计算挪出数据库事务.md"
+      ],
+      "notes": "跨目录关联召回。"
+    },
+    {
+      "id": "q10-semantic-gap-leak",
+      "category": "semantic_gap",
+      "question": "Go 程序跑久了内存慢慢涨最后卡死没反应是什么毛病？",
+      "keywords": [],
+      "expected_docs": [
+        "topics/后端与数据库/Go-Context与Goroutine泄漏排查.md",
+        "inbox/2026-10-28-为什么搜不到自己写过的词.md"
+      ],
+      "notes": "刻意制造语义鸿沟（口语化提问、不给 keywords），观察阶段 1 纯 BM25 表现，留作阶段 2 Embedding 对比基线。"
+    },
+    {
+      "id": "q11-semantic-gap-uid",
+      "category": "semantic_gap",
+      "question": "容器里普通用户跑构建命令提示目录没权限写不进去怎么办？",
+      "keywords": [],
+      "expected_docs": [
+        "topics/网络与运维/容器卷权限UID与GID踩坑.md"
+      ],
+      "notes": "口语化提问（不提 UID/GID/sumdb），测试纯 BM25 vs 后续语义检索差异。"
+    },
+    {
+      "id": "q12-semantic-gap-reversible",
+      "category": "semantic_gap",
+      "question": "做架构决定的时候怎么判断一个选择以后能不能反悔？",
+      "keywords": [],
+      "expected_docs": [
+        "topics/工程与思考/技术选型的可逆性判断.md"
+      ],
+      "notes": "口语化提问（“能不能反悔” vs “可逆性 / 单向门”）。"
+    },
+    {
+      "id": "q13-blackbox-testing",
+      "category": "exact_term",
+      "question": "为什么写测试的 Agent 不能看被测模块的内部实现源码？",
+      "keywords": ["受限视角", "测试", "实现"],
+      "expected_docs": [
+        "topics/工程与思考/抽象边界与受限视角测试.md"
+      ],
+      "notes": "中文概念短语检索。"
+    },
+    {
+      "id": "q14-negative-k8s-istio",
+      "category": "negative_not_in_kb",
+      "question": "Kubernetes Istio Sidecar 注入导致 Pod 启动竞态怎么配 holdApplicationUntilProxyStarts？",
+      "keywords": ["Istio", "Sidecar", "holdApplicationUntilProxyStarts"],
+      "expected_docs": [],
+      "notes": "负样本：库里完全没有 Kubernetes/Istio 笔记，应返回 low_confidence=true。"
+    },
+    {
+      "id": "q15-negative-rust-lifetime",
+      "category": "negative_not_in_kb",
+      "question": "Rust 异步 trait 里 Pin<Box<dyn Future>> 和生命周期协变怎么写？",
+      "keywords": ["Rust", "Pin", "Future", "协变"],
+      "expected_docs": [],
+      "notes": "负样本：库里完全没有 Rust 笔记，应返回 low_confidence=true。"
+    },
+    {
+      "id": "q16-negative-cooking",
+      "category": "negative_not_in_kb",
+      "question": "意式浓缩咖啡萃取通道效应和磨豆机刻度怎么调？",
+      "keywords": ["意式浓缩", "通道效应", "磨豆机"],
+      "expected_docs": [],
+      "notes": "负样本：完全无关领域，应返回 low_confidence=true。"
+    }
+  ]
+}

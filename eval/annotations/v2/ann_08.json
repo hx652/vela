@@ -1,0 +1,152 @@
+{
+ "batch": "08",
+ "files_read": [
+  "modern-cpp/book/zh-cn/06-regex.md",
+  "modern-cpp/book/zh-cn/07-thread.md",
+  "modern-cpp/book/zh-cn/08-filesystem.md",
+  "modern-cpp/book/zh-cn/09-others.md",
+  "modern-cpp/book/zh-cn/10-cpp20.md",
+  "modern-cpp/book/zh-cn/11-cpp23.md",
+  "modern-cpp/book/zh-cn/12-cpp26.md",
+  "modern-cpp/book/zh-cn/appendix1.md",
+  "modern-cpp/book/zh-cn/appendix2.md",
+  "modern-cpp/book/zh-cn/appendix3.md",
+  "modern-cpp/book/zh-cn/toc.md",
+  "yihui-cn/content/cn/2022-05-01-amaterasu.md",
+  "yihui-cn/content/cn/2022-05-03-mute-fish.md",
+  "yihui-cn/content/cn/2022-05-04-eye-spring.md",
+  "yihui-cn/content/cn/2022-05-08-coffee.md",
+  "yihui-cn/content/cn/2022-05-15-ageless.md",
+  "yihui-cn/content/cn/2022-05-15-lunar-eclipse.md",
+  "yihui-cn/content/cn/2022-05-19-char-dance.md",
+  "yihui-cn/content/cn/2022-05-21-calorie-war.md",
+  "yihui-cn/content/cn/2022-05-21-puzzle-behavior.md",
+  "yihui-cn/content/cn/2022-05-21-super-bowl.md",
+  "yihui-cn/content/cn/2022-05-23-grill-fish.md",
+  "yihui-cn/content/cn/2022-05-27-empty-sky.md",
+  "yihui-cn/content/cn/2022-06-08-rocky-mountain.md",
+  "yihui-cn/content/cn/2022-06-11-pepper-seedling.md",
+  "yihui-cn/content/cn/2022-06-12-farmer-rain.md",
+  "yihui-cn/content/cn/2022-06-20-time-holes.md",
+  "yihui-cn/content/cn/2022-06-26-2nd-street.md",
+  "yihui-cn/content/cn/2022-06-26-roar-song.md",
+  "yihui-cn/content/cn/2022-06-30-useless-prosper.md",
+  "yihui-cn/content/cn/2022-07-01-privacy.md",
+  "yihui-cn/content/cn/2022-07-04-tear-down.md",
+  "yihui-cn/content/cn/2022-07-04-worker-soul.md",
+  "yihui-cn/content/cn/2022-07-05-father-day-gift.md",
+  "yihui-cn/content/cn/2022-07-05-festival.md",
+  "yihui-cn/content/cn/2022-07-06-song-sea.md",
+  "yihui-cn/content/cn/2022-07-07-loves-dark-side.md",
+  "yihui-cn/content/cn/2022-07-08-boundary.md",
+  "yihui-cn/content/cn/2022-07-09-no-hurry.md",
+  "yihui-cn/content/cn/2022-07-19-denver-shadow.md",
+  "yihui-cn/content/cn/2022-07-20-river-god.md",
+  "yihui-cn/content/cn/2022-07-20-sugar-effect.md",
+  "yihui-cn/content/cn/2022-07-22-natural-numbers.md",
+  "yihui-cn/content/cn/2022-07-23-naming-flowers.md",
+  "yihui-cn/content/cn/2022-07-24-firewood-boy.md",
+  "yihui-cn/content/cn/2022-07-24-no-drinks.md",
+  "yihui-cn/content/cn/2022-07-25-grass-generation.md",
+  "yihui-cn/content/cn/2022-08-02-kerosene-lamp.md",
+  "yihui-cn/content/cn/2022-08-04-irrelevant-info.md",
+  "yihui-cn/content/cn/2022-08-04-thunder-role.md",
+  "yihui-cn/content/cn/2022-08-08-killer.md",
+  "yihui-cn/content/cn/2022-08-09-lu-da.md",
+  "yihui-cn/content/cn/2022-08-14-fireball-jutsu.md",
+  "yihui-cn/content/cn/2022-08-26-queen-ant.md",
+  "yihui-cn/content/cn/2022-08-27-whats-left.md",
+  "yihui-cn/content/cn/2022-08-28-packages.md",
+  "yihui-cn/content/cn/2022-09-03-fast-bye.md",
+  "yihui-cn/content/cn/2022-09-03-loose-rice.md",
+  "yihui-cn/content/cn/2022-09-03-off-tune.md",
+  "yihui-cn/content/cn/2022-09-07-winged-seeds.md",
+  "yihui-cn/content/cn/2022-09-12-water-spinach.md"
+ ],
+ "labels": [
+  {
+   "qid": "q17",
+   "path": "modern-cpp/book/zh-cn/07-thread.md",
+   "relevance": "must",
+   "anchors": [
+    "`std::thread` 用于创建一个执行的线程实例，所以它是一切并发编程的基础",
+    "而 C++11 为互斥量提供了一个 RAII 机制的模板类 `std::lock_guard`",
+    "期物（Future）表现为 `std::future`，它提供了一个访问异步操作结果的途径",
+    "条件变量 `std::condition_variable` 是为了解决死锁而生，当互斥操作不够用而引入的",
+    "C++11 中还引入了 `std::atomic` 模板，使得我们能实例化原子类型"
+   ],
+   "reason": "整章介绍 thread、mutex/lock_guard、future、condition_variable、atomic 与内存模型"
+  },
+  {
+   "qid": "q18",
+   "path": "modern-cpp/book/zh-cn/10-cpp20.md",
+   "relevance": "must",
+   "anchors": [
+    "概念（Concepts）是对 C++ 模板编程的进一步增强扩展",
+    "模块（Modules）旨在解决传统头文件机制带来的诸多问题",
+    "范围（Ranges）为标准库的算法与迭代器提供了更高层、可组合的抽象",
+    "协程（Coroutines）是可以被挂起与恢复的函数",
+    "总的来说，终于在 C++20 中看到 Concepts/Ranges/Modules 这些令人兴奋的特性"
+   ],
+   "reason": "C++20 章，概览 Concepts/Modules/Ranges/Coroutines 等重磅特性"
+  },
+  {
+   "qid": "q18",
+   "path": "modern-cpp/book/zh-cn/appendix3.md",
+   "relevance": "nice",
+   "anchors": [
+    "| 概念与约束（Concepts） | 第 10 章 |",
+    "| 协程（Coroutines） | 第 10 章 |"
+   ],
+   "reason": "特性索引表列出 C++20 特性，可快速回顾，但无细节"
+  },
+  {
+   "qid": "q19",
+   "path": "modern-cpp/book/zh-cn/06-regex.md",
+   "relevance": "must",
+   "anchors": [
+    "而 C++11 正式将正则表达式的的处理方法纳入标准库的行列",
+    "特殊字符是正则表达式里有特殊含义的字符，也是正则表达式的核心匹配语法",
+    "`std::regex_match` 用于匹配字符串和正则表达式，有很多不同的重载形式",
+    "使用 `std::smatch` 可以方便的对匹配的结果进行获取，例如：",
+    "在 C++ 中 \\ 会被作为字符串内的转义符，"
+   ],
+   "reason": "std::regex / regex_match / smatch 的用法与示例"
+  },
+  {
+   "qid": "n11",
+   "path": "modern-cpp/book/zh-cn/10-cpp20.md",
+   "relevance": "must",
+   "anchors": [
+    "使用了 `co_await`、`co_yield` 或 `co_return`，它就是一个协程",
+    "下面是一个最小的惰性生成器，利用 `co_yield` 逐个产出值",
+    "for (int i = a; i < b; ++i) co_yield i;"
+   ],
+   "reason": "协程小节讲 C++20 的 co_await/co_yield/co_return 及 Generator 示例"
+  },
+  {
+   "qid": "q21",
+   "path": "yihui-cn/content/cn/2022-06-30-useless-prosper.md",
+   "relevance": "must",
+   "anchors": [
+    "杜甫《恶树》最后一句：方知不材者，生长漫婆娑",
+    "材与不材的平衡，实属人生一大难题",
+    "我觉得人还是应该有材的，因为完全不材好像也没什么存在的意义",
+    "只是有材别太招摇，否则容易被砍"
+   ],
+   "reason": "第1条读书札记引杜甫《恶树》谈不材，结论是有材但别太招摇"
+  },
+  {
+   "qid": "q23",
+   "path": "yihui-cn/content/cn/2022-07-05-father-day-gift.md",
+   "relevance": "must",
+   "anchors": [
+    "这是上个月的事情了，偶然想了起来。",
+    "其实老父亲并不在乎过什么父亲节，松垮垮也挺好的",
+    "我觉得阿呆这个问题回答得太出彩了，因为它意外地朴实",
+    "要是真送我一口新锅，我还得纠结旧锅怎么处理"
+   ],
+   "reason": "诗《父亲节礼物》：阿呆小书里写想送爸爸一口新不粘锅，因旧锅把手松垮"
+  }
+ ]
+}

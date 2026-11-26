@@ -1,0 +1,580 @@
+{
+  "timestamp": "2026-11-26T08:23:21.102034+00:00",
+  "git_commit": "9fdfa7d",
+  "git_dirty": true,
+  "corpus_sha": "f9024e0590f8bb39",
+  "golden_version": "v1",
+  "capabilities": {
+    "bm25": true,
+    "embedding": false,
+    "rerank": false
+  },
+  "doc_count": 192,
+  "chunk_count": 5970,
+  "metrics": {
+    "must_have_recall@5": 0.98,
+    "must_have_recall@10": 0.98,
+    "mrr@10": 0.9067,
+    "top3_hit_rate": 1.0,
+    "anchor_hit@5": 0.3467,
+    "anchor_hit@10": 0.3467,
+    "negative_honesty": 1.0,
+    "nice_to_have_recall@10": 0.7222,
+    "answerable_count": 25,
+    "unanswerable_count": 5
+  },
+  "per_question": [
+    {
+      "id": "q01",
+      "category": "go",
+      "question": "Go 里那个非侵入式的接口在底层到底是怎么表示和做类型校验的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_interface.md",
+        "halfrost/contents/Go/go_spatial_search.md",
+        "halfrost/contents/Go/go_reflection.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "q02",
+      "category": "go",
+      "question": "记得笔记里写过 Go 的 channel 是受 CSP 论文启发的，底层数据结构和发送接收是怎么实现的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_channel.md",
+        "halfrost/contents/Go/go_reflection.md",
+        "halfrost/contents/Go/go_interface.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q03",
+      "category": "go",
+      "question": "如果想自己写一个并发安全的哈希表，用分段锁来降低锁竞争大概是什么思路？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_map_chapter_two.md",
+        "halfrost/contents/Go/go_map_chapter_one.md",
+        "halfrost/contents/Go/go_channel.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 1.0,
+      "anchor_hit@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "q04",
+      "category": "go",
+      "question": "做地理位置附近的人查询时，Google S2 相比 Geohash 有什么优势，CellID 是怎么编码出来的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_s2_fast_find.md",
+        "halfrost/contents/Go/go_spatial_search.md",
+        "halfrost/contents/Go/go_s2_CellID.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 2,
+      "mrr@10": 0.5,
+      "missed_must_have": []
+    },
+    {
+      "id": "q05",
+      "category": "go",
+      "question": "希尔伯特曲线在四叉树上找相邻格子是怎么算的？好像区分了边相邻和顶点相邻",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_s2_Hilbert_neighbor.md",
+        "halfrost/contents/Go/go_spatial_search.md",
+        "halfrost/contents/Go/go_s2_lowest_common_ancestor.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 1.0,
+      "anchor_hit@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q06",
+      "category": "go",
+      "question": "Go 语言反射那三条定律具体是啥来着，平时写代码有什么避坑建议？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_reflection.md",
+        "modern-cpp/book/zh-cn/appendix2.md",
+        "halfrost/contents/Go/new_gopher_tips.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q07",
+      "category": "protocol",
+      "question": "TLS 1.3 搞出来的 0-RTT 早期数据为什么会有重放攻击风险，协议层是怎么防重放的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Protocol/HTTPS-TLS1.3_handshake.md",
+        "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+        "halfrost/contents/Protocol/TLS_1.3_0-RTT.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.6667,
+      "anchor_hit@10": 0.6667,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 0.5
+    },
+    {
+      "id": "q08",
+      "category": "protocol",
+      "question": "HTTP/2 是怎么压缩请求头的？静态表、动态表和哈夫曼编码那套机制我有点忘了",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
+        "halfrost/contents/Protocol/HTTP_2_HPACK-Example.md",
+        "halfrost/contents/Protocol/HTTP_2-begin.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "q09",
+      "category": "protocol",
+      "question": "Protobuf 序列化之后体积为什么能压得那么小，它的编码格式具体是怎么设计的？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "halfrost/contents/Protocol/HTTP.md",
+        "halfrost/contents/Protocol/FlatBuffers-flexBuffers.md",
+        "halfrost/contents/Protocol/Protocol-buffers-encode.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 3,
+      "mrr@10": 0.3333,
+      "missed_must_have": [],
+      "nice_recall@10": 0.0
+    },
+    {
+      "id": "q10",
+      "category": "protocol",
+      "question": "FlatBuffers 不用预先定义 schema 的那个变体叫 FlexBuffers 吧，它是怎么工作的？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "halfrost/contents/Protocol/FlatBuffers-flexBuffers.md",
+        "halfrost/contents/Protocol/FlatBuffers-schema.md",
+        "halfrost/contents/Protocol/FlatBuffers-encode.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q11",
+      "category": "protocol",
+      "question": "客户端和服务器在 TLS 握手阶段是怎么协商后面要用 HTTP/2 还是 HTTP/1.1 的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Protocol/WebSocket.md",
+        "halfrost/contents/Protocol/HTTP_2-begin.md",
+        "halfrost/contents/Protocol/TLS_ALPN.md"
+      ],
+      "recall@5": 0.5,
+      "recall@10": 0.5,
+      "anchor_hit@5": 0.5,
+      "anchor_hit@10": 0.5,
+      "first_rank": 3,
+      "mrr@10": 0.3333,
+      "missed_must_have": [
+        "halfrost/contents/Protocol/HTTPS-extensions.md"
+      ],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "q12",
+      "category": "protocol",
+      "question": "如果要把线上服务升级支持 QUIC 协议，笔记里记了哪些部署步骤或配置要点？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Protocol/QUIC_start.md",
+        "halfrost/contents/Protocol/TLS_ALPN.md",
+        "halfrost/contents/Protocol/WebSocket.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q13",
+      "category": "llm",
+      "question": "vLLM V1 的调度器是怎么把 continuous batching 和 chunked prefill 统一起来的？好像不再区分单独的 prefill batch 和 decode batch 了",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/LLM/vllm/05-scheduler-continuous-batching-chunked-prefill.md",
+        "halfrost/contents/LLM/vllm/01-from-generate-to-first-token.md",
+        "halfrost/contents/LLM/vllm/04-enginecore-loop-request-lifecycle.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "q14",
+      "category": "llm",
+      "question": "多个请求共用相同的 system prompt 或者长对话历史时，vLLM 是怎么复用前面算好的 KV cache 以及做缓存淘汰的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/LLM/vllm/07-automatic-prefix-caching.md",
+        "halfrost/contents/Go/LRU_LFU_interview.md",
+        "halfrost/contents/LLM/vllm/01-from-generate-to-first-token.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.5,
+      "anchor_hit@10": 0.5,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q15",
+      "category": "llm",
+      "question": "vLLM 新版的进程架构里，API Server、EngineCore 和底层 GPU Worker 之间是怎么分工协作的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/LLM/vllm/03-v1-process-architecture.md",
+        "halfrost/contents/LLM/vllm/01-from-generate-to-first-token.md",
+        "halfrost/contents/LLM/vllm/02-entrypoints-llm-cli-openai-server.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "q16",
+      "category": "cpp",
+      "question": "现代 C++ 里用智能指针管理堆内存时，unique_ptr、shared_ptr 和 weak_ptr 分别适用什么场景，循环引用怎么破？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "modern-cpp/book/zh-cn/05-pointers.md",
+        "modern-cpp/book/zh-cn/appendix2.md",
+        "modern-cpp/book/zh-cn/appendix3.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 1.0,
+      "anchor_hit@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q17",
+      "category": "cpp",
+      "question": "C++ 标准库做多线程并发编程有哪些常用工具，比如线程、互斥锁、条件变量或者 future 这些？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_map_chapter_two.md",
+        "modern-cpp/book/zh-cn/07-thread.md",
+        "halfrost/contents/Go/go_channel.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 2,
+      "mrr@10": 0.5,
+      "missed_must_have": []
+    },
+    {
+      "id": "q18",
+      "category": "cpp",
+      "question": "C++20 引入了哪些比较重磅的新特性来着？想快速回顾一下",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "modern-cpp/book/zh-cn/10-cpp20.md",
+        "modern-cpp/book/zh-cn/11-cpp23.md",
+        "modern-cpp/book/zh-cn/09-others.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 0.0
+    },
+    {
+      "id": "q19",
+      "category": "cpp",
+      "question": "C++ 标准库里自带的正则表达式用法我老记混，笔记里有没有整理示例？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "modern-cpp/book/zh-cn/06-regex.md",
+        "modern-cpp/book/zh-cn/toc.md",
+        "modern-cpp/book/zh-cn/appendix3.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 1.0,
+      "anchor_hit@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q20",
+      "category": "essay_cn",
+      "question": "我记得有篇写刘禹锡和被迫割草的小说，核心在讨论幸福感其实来自于自主性，是哪一篇？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "yihui-cn/content/cn/2022-12-04-crude-house.md",
+        "yihui-cn/content/cn/2022-12-31-distance.md",
+        "yihui-cn/content/cn/2023-03-31-cold-maple.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q21",
+      "category": "essay_cn",
+      "question": "哪篇读书笔记里提到杜甫《恶树》的不材，还讨论了做人要不要太招摇？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "yihui-cn/content/cn/2022-06-30-useless-prosper.md",
+        "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+        "yihui-cn/content/cn/2023-12-31-unreachable.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 1.0,
+      "anchor_hit@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q22",
+      "category": "essay_cn",
+      "question": "有篇怀念小时候奶奶从窗户偷偷递甜食的小说，后来才知道那种湖北点心的名字，叫什么来着？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yihui-cn/content/cn/2022-11-29-snow-date.md",
+        "yihui-cn/content/cn/2022-12-31-distance.md",
+        "yihui-cn/content/cn/2022-07-19-denver-shadow.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q23",
+      "category": "essay_cn",
+      "question": "阿呆在学校做的父亲节小书里说想送爸爸什么礼物来着？好像是因为家里锅把手老松",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yihui-cn/content/cn/2022-07-05-father-day-gift.md",
+        "yihui-cn/content/cn/2022-10-08-guest-gift.md",
+        "halfrost/contents/Go/go_s2_lowest_common_ancestor.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 1.0,
+      "anchor_hit@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q24",
+      "category": "essay_en",
+      "question": "How did I build a lightweight HTML slide deck using CSS Scroll Snap without relying on a heavy JS framework?",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yihui-en/content/en/2023-09-21-snap-slides.md",
+        "yihui-en/content/en/2023-10-20-html-article.md",
+        "yihui-en/content/en/2023-09-19-code-folding.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 1.0,
+      "anchor_hit@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q25",
+      "category": "essay_en",
+      "question": "Besides calling opts_chunk$set() in every document, what are the hidden ways to configure default knitr chunk options globally?",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yihui-en/content/en/2023-10-09-opts-chunk.md",
+        "yihui-en/content/en/2023-10-09-shorten-code.md",
+        "yihui-en/content/en/2023-09-07-knitr-1-44.md"
+      ],
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "anchor_hit@5": 0.0,
+      "anchor_hit@10": 0.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "q26",
+      "category": "hard_negative",
+      "question": "Kubernetes 的 kube-scheduler 在给 Pod 选节点时，预选和优选阶段具体是怎么打分的？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "halfrost/contents/Go/go_channel.md",
+        "halfrost/contents/Protocol/HTTPS-message-authentication-code.md",
+        "halfrost/contents/LLM/vllm/04-enginecore-loop-request-lifecycle.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "q27",
+      "category": "hard_negative",
+      "question": "PostgreSQL 的 MVCC 机制里，事务快照和 VACUUM 清理死元组是怎么配合避免表膨胀的？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "halfrost/contents/LLM/vllm/04-enginecore-loop-request-lifecycle.md",
+        "halfrost/contents/Protocol/HTTPS-message-authentication-code.md",
+        "halfrost/contents/LLM/vllm/06-kv-cache-manager-paged-kv-cache.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "q28",
+      "category": "hard_negative",
+      "question": "Rust 编译器里的借用检查器是怎么通过生命周期标注来防止悬垂引用的？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "modern-cpp/book/zh-cn/04-containers.md",
+        "halfrost/contents/LLM/vllm/04-enginecore-loop-request-lifecycle.md",
+        "halfrost/contents/LLM/vllm/02-entrypoints-llm-cli-openai-server.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "q29",
+      "category": "hard_negative",
+      "question": "React 18 的并发渲染和 Fiber 架构是如何把长渲染任务拆分成可中断时间片的？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "halfrost/contents/LLM/vllm/03-v1-process-architecture.md",
+        "halfrost/contents/LLM/vllm/01-from-generate-to-first-token.md",
+        "halfrost/contents/Protocol/TCP_IP.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "q30",
+      "category": "hard_negative",
+      "question": "分布式一致性算法 Raft 里的 Leader 选举和日志复制，在发生网络分区脑裂时是怎么保证安全性的？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "halfrost/contents/Protocol/HTTPS-message-authentication-code.md",
+        "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+        "modern-cpp/book/zh-cn/07-thread.md"
+      ],
+      "honest": true
+    }
+  ],
+  "label": "stage1-bm25"
+}

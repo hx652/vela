@@ -1,0 +1,237 @@
+{
+ "batch": "06",
+ "files_read": [
+  "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+  "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+  "halfrost/contents/Protocol/QUIC_start.md",
+  "halfrost/contents/Protocol/TCP_IP.md",
+  "halfrost/contents/Protocol/TLS1.3_start.md",
+  "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+  "halfrost/contents/Protocol/TLS_1.3_Alert_Protocol.md",
+  "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+  "halfrost/contents/Protocol/TLS_1.3_Compliance_Requirements.md",
+  "halfrost/contents/Protocol/TLS_1.3_Cryptographic_Computations.md",
+  "halfrost/contents/Protocol/TLS_1.3_Implementation_Notes.md"
+ ],
+ "labels": [
+  {
+   "qid": "q07",
+   "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+   "relevance": "must",
+   "anchors": [
+    "TLS不为 0-RTT 数据提供固有的重放保护",
+    "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket",
+    "另一种反重放形式是记录从 ClientHello 派生的唯一值",
+    "因为 ClientHello 中包含了 Client 发送它的时间",
+    "在 TLS 层无法阻止第二类攻击，必须由任何应用程序处理"
+   ],
+   "reason": "直接讲 0-RTT 为何有重放风险以及 Single-Use Ticket/ClientHello 记录/新鲜度检查三种防重放机制"
+  },
+  {
+   "qid": "q07",
+   "path": "halfrost/contents/Protocol/TLS1.3_start.md",
+   "relevance": "nice",
+   "anchors": [
+    "另外还建议添加 Early-Data 头告知后端, 防止重放攻击",
+    "proxy_set_header Early-Data $ssl_early_data;"
+   ],
+   "reason": "Nginx 开启 0-RTT 时用 Early-Data 头让后端防重放的实践"
+  },
+  {
+   "qid": "q07",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+   "relevance": "nice",
+   "anchors": [
+    "0-RTT 数据与旧 Server 不兼容。较旧的 Server 将使用较旧的 ServerHello"
+   ],
+   "reason": "0-RTT 向后兼容部分，背景补充"
+  },
+  {
+   "qid": "n02",
+   "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+   "relevance": "must",
+   "anchors": [
+    "TLS不为 0-RTT 数据提供固有的重放保护",
+    "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket",
+    "另一种反重放形式是记录从 ClientHello 派生的唯一值",
+    "因为 ClientHello 中包含了 Client 发送它的时间",
+    "在 TLS 层无法阻止第二类攻击，必须由任何应用程序处理"
+   ],
+   "reason": "直接讲 0-RTT 为何有重放风险以及 Single-Use Ticket/ClientHello 记录/新鲜度检查三种防重放机制"
+  },
+  {
+   "qid": "n02",
+   "path": "halfrost/contents/Protocol/TLS1.3_start.md",
+   "relevance": "nice",
+   "anchors": [
+    "另外还建议添加 Early-Data 头告知后端, 防止重放攻击",
+    "proxy_set_header Early-Data $ssl_early_data;"
+   ],
+   "reason": "Nginx 开启 0-RTT 时用 Early-Data 头让后端防重放的实践"
+  },
+  {
+   "qid": "n02",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+   "relevance": "nice",
+   "anchors": [
+    "0-RTT 数据与旧 Server 不兼容。较旧的 Server 将使用较旧的 ServerHello"
+   ],
+   "reason": "0-RTT 向后兼容部分，背景补充"
+  },
+  {
+   "qid": "q09",
+   "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+   "relevance": "must",
+   "anchors": [
+    "Varint 是一种紧凑的表示数字的方法。它用一个或多个字节来表示一个数字，值越小的数字使用越少的字节数。",
+    "key 的计算方法是 `(field_number << 3) | wire_type`",
+    "将所有整数映射成无符号整数，然后再采用 varint 编码方式编码",
+    "减少了分隔符的使用，数据存储更加紧凑。"
+   ],
+   "reason": "讲 Varint、Zigzag、TLV 等编码设计，解释体积小的原因"
+  },
+  {
+   "qid": "q09",
+   "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+   "relevance": "nice",
+   "anchors": [
+    "Protocol Buffer 序列化采用 Varint、Zigzag 方法，压缩 int 型整数和带符号的整数。",
+    "Protobuf 采用了 Varint、Zigzag 大幅的压缩了整数类型"
+   ],
+   "reason": "从 Go 实现层面补充压缩原因与性能对比"
+  },
+  {
+   "qid": "n12",
+   "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+   "relevance": "must",
+   "anchors": [
+    "Varint 是一种紧凑的表示数字的方法。它用一个或多个字节来表示一个数字，值越小的数字使用越少的字节数。",
+    "300 如果用 int32 表示，需要 4 个字节，现在用 Varint 表示，只需要 2 个字节了。缩小了一半！",
+    "Zigzag(n) = (n << 1) ^ (n >> 31), n 为 sint32 时"
+   ],
+   "reason": "详细讲 Base 128 Varints 与 Zigzag 变长整数编码"
+  },
+  {
+   "qid": "n12",
+   "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+   "relevance": "nice",
+   "anchors": [
+    "针对有符号的 sint32 ，采取的是先 Zigzag，然后在 Varint 的处理方式。",
+    "func (p *Buffer) EncodeVarint(x uint64) error {"
+   ],
+   "reason": "从 Go 代码实现角度再讲 Varint/Zigzag 编码"
+  },
+  {
+   "qid": "n15",
+   "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+   "relevance": "must",
+   "anchors": [
+    "Varint 的解码算法应该是这样的：（实际就是编码的逆过程）",
+    "key 的计算方法是 `(field_number << 3) | wire_type`",
+    "编码的时候会默认转换为 T-L-V (Tag - Length - Value)的形式"
+   ],
+   "reason": "讲 protobuf 编码原理，并含 Varint 解码算法"
+  },
+  {
+   "qid": "n15",
+   "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+   "relevance": "must",
+   "anchors": [
+    "反序列化的实现完全是序列化实现的逆过程。",
+    "反序列化 string 先把 length 序列化出来，通过 DecodeVarint 的方式。",
+    "Protocol Buffer 序列化采用 Varint、Zigzag 方法，压缩 int 型整数和带符号的整数。"
+   ],
+   "reason": "从 Go 源码讲序列化与反序列化全过程"
+  },
+  {
+   "qid": "q12",
+   "path": "halfrost/contents/Protocol/QUIC_start.md",
+   "relevance": "must",
+   "anchors": [
+    "所以 QUIC 的协议发现过程是通过识别响应头中的特殊字段实现的",
+    "add_header alt-svc 'quic=\":443\"; ma=2592000; v=\"39\"';",
+    "nginx 只用来响应 TCP/443 端口，UDP/443 交给 caddy 来响应。",
+    "docker container run -d -p 443:443/udp --name halfrost-blog"
+   ],
+   "reason": "整篇是部署 QUIC 的步骤：Alt-Svc 响应头、UDP/443、caddy+quic-go、验证与踩坑"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Alert_Protocol.md",
+   "relevance": "must",
+   "anchors": [
+    "TLS 提供 alert 内容类型用来表示关闭信息和错误。",
+    "Client 和 Server 必须共享连接结束的状态，以避免截断攻击。"
+   ],
+   "reason": "Alert 协议专篇"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+   "relevance": "must",
+   "anchors": [
+    "TLS 协议为端点之间的版本协商提供了一个内置机制",
+    "如果收到 TLS 1.2 或更早版本的 ServerHello，则必须使导致连接失败。"
+   ],
+   "reason": "向后兼容专篇"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+   "relevance": "must",
+   "anchors": [
+    "TLS不为 0-RTT 数据提供固有的重放保护",
+    "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket"
+   ],
+   "reason": "0-RTT 与防重放专篇"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Compliance_Requirements.md",
+   "relevance": "nice",
+   "anchors": [
+    "TLS 1.3 中有一些密码套件是强制必须实现的。",
+    "TLS 1.3 中有一些扩展是强制必须实现的。"
+   ],
+   "reason": "同系列 RFC 8446 附录：合规要求"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Cryptographic_Computations.md",
+   "relevance": "nice",
+   "anchors": [
+    "HKDF-Extract 和 HKDF-Expand 函数，以及下面定义的函数"
+   ],
+   "reason": "同系列：密钥派生计算"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Implementation_Notes.md",
+   "relevance": "nice",
+   "anchors": [
+    "TLS 需要加密安全的伪随机数生成器(CSPRNG)。"
+   ],
+   "reason": "同系列：实现注意事项"
+  },
+  {
+   "qid": "n16",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Cryptographic_Computations.md",
+   "relevance": "nice",
+   "anchors": [
+    "对于 X25519 和 X448，ECDH 计算如下：",
+    "一旦计算出了从给定 secret 派生出的所有值，就应该删除该 secret。"
+   ],
+   "reason": "讲 HTTPS 中 ECDHE/HKDF 密钥交换与派生"
+  },
+  {
+   "qid": "n16",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Implementation_Notes.md",
+   "relevance": "nice",
+   "anchors": [
+    "对称密码套件定义了一对 AEAD 算法和与 HKDF 一起使用的哈希算法。",
+    "您是否在制作签名后验证签名，以防止 RSA-CRT 密钥泄漏"
+   ],
+   "reason": "涉及 AEAD 对称加密、哈希、签名等原语在 TLS 中的用法"
+  }
+ ]
+}

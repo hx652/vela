@@ -1,0 +1,177 @@
+{
+ "batch": "10",
+ "files_read": [
+  "yihui-cn/content/cn/2023-09-30-purple-road.md",
+  "yihui-cn/content/cn/2023-12-31-unreachable.md",
+  "yihui-cn/content/cn/2024-03-31-spring-gift.md",
+  "yihui-cn/content/cn/2025-12-09-safe-and-sound.md",
+  "yihui-cn/content/cn/2025-12-10-thousand-songs.md",
+  "yihui-cn/content/cn/2025-12-11-gone-with-wind.md",
+  "yihui-cn/content/cn/2025-12-12-farewell-street.md",
+  "yihui-cn/content/cn/2025-12-25-autumn-sea.md",
+  "yihui-cn/content/cn/2025-12-30-chess-piece.md",
+  "yihui-cn/content/cn/2025-12-31-white-moonlight.md",
+  "yihui-en/content/en/2023-09-07-knitr-1-44.md",
+  "yihui-en/content/en/2023-09-12-jp-sarah-interview.md",
+  "yihui-en/content/en/2023-09-14-auto-fullwidth.md",
+  "yihui-en/content/en/2023-09-14-merge-blockquotes.md",
+  "yihui-en/content/en/2023-09-17-fuse-search.md",
+  "yihui-en/content/en/2023-09-19-code-folding.md",
+  "yihui-en/content/en/2023-09-20-copy-button.md",
+  "yihui-en/content/en/2023-09-21-snap-slides.md",
+  "yihui-en/content/en/2023-09-25-dark-mode.md",
+  "yihui-en/content/en/2023-10-09-opts-chunk.md",
+  "yihui-en/content/en/2023-10-09-shorten-code.md",
+  "yihui-en/content/en/2023-10-11-simplify-javascript.md",
+  "yihui-en/content/en/2023-10-11-three-functions.md",
+  "yihui-en/content/en/2023-10-12-section-tabsets.md",
+  "yihui-en/content/en/2023-10-20-html-article.md",
+  "yihui-en/content/en/2023-10-21-markdown-complete.md",
+  "yihui-en/content/en/2023-11-07-dl-fieldset.md",
+  "yihui-en/content/en/2023-11-17-tinytex-path.md",
+  "yihui-en/content/en/2023-11-21-dt-searchbuilder.md",
+  "yihui-en/content/en/2024-01-03-bye-rstudio.md"
+ ],
+ "labels": [
+  {
+   "qid": "q24",
+   "path": "yihui-en/content/en/2023-09-21-snap-slides.md",
+   "relevance": "must",
+   "anchors": [
+    "scroll-snap-type: y mandatory;",
+    "I ended up expanding these 7 lines of CSS into ~100 lines",
+    "The snap slides framework is very lightweight."
+   ],
+   "reason": "Snap Slides: lightweight HTML slides built on CSS Scroll Snap"
+  },
+  {
+   "qid": "q25",
+   "path": "yihui-en/content/en/2023-10-09-opts-chunk.md",
+   "relevance": "must",
+   "anchors": [
+    "options(knitr.chunk.message = FALSE,",
+    "environment variable `R_KNITR_OPTIONS` to a comma-separated",
+    "setHook(packageEvent('knitr', 'onLoad'), function(...) {"
+   ],
+   "reason": "Two undocumented ways to set global knitr chunk options"
+  },
+  {
+   "qid": "n05",
+   "path": "yihui-en/content/en/2023-09-19-code-folding.md",
+   "relevance": "must",
+   "anchors": [
+    "create a `<details>` element containing a `<summary>`,",
+    "document.querySelectorAll('pre').forEach(pre => {",
+    "`data-selector`: A selector to select elements to fold"
+   ],
+   "reason": "Fold any element with <details> in vanilla JS, no library"
+  },
+  {
+   "qid": "n05",
+   "path": "yihui-en/content/en/2023-10-11-simplify-javascript.md",
+   "relevance": "nice",
+   "anchors": [
+    "Ten years ago, I wrote a piece of JS code to add a button",
+    "(el.style.display === 'none') ? 'block' : 'none';"
+   ],
+   "reason": "Vanilla JS rewrite of a toggle-code-visibility button"
+  },
+  {
+   "qid": "n06",
+   "path": "yihui-en/content/en/2023-09-17-fuse-search.md",
+   "relevance": "must",
+   "anchors": [
+    "Searching can also be performed on the client side, i.e., in",
+    "I will show three quick steps to support searching",
+    "https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"
+   ],
+   "reason": "Client-side search with Fuse.js on a static site, no backend"
+  },
+  {
+   "qid": "n18",
+   "path": "yihui-en/content/en/2023-09-19-code-folding.md",
+   "relevance": "must",
+   "anchors": [
+    "Code Folding with 6 Lines of Vanilla JavaScript",
+    "`<details>` element containing a `<summary>`,",
+    "Personally I'm happy with this general solution."
+   ],
+   "reason": "Code folding via details tag in a few lines of JS"
+  },
+  {
+   "qid": "n18",
+   "path": "yihui-en/content/en/2023-09-20-copy-button.md",
+   "relevance": "must",
+   "anchors": [
+    "navigator.clipboard.writeText(el.innerText);",
+    "the target element needs to have `position: relative`",
+    "This is a general solution that can be applied to any"
+   ],
+   "reason": "Copy button via Clipboard API plus a little CSS"
+  },
+  {
+   "qid": "n18",
+   "path": "yihui-en/content/en/2023-10-12-section-tabsets.md",
+   "relevance": "must",
+   "anchors": [
+    "The mechanism of tabsets is fairly simple. It boils down to",
+    "With some simple CSS, we can control the visibility of panes",
+    "When the *i*-th link is clicked, the *i*-th pane will"
+   ],
+   "reason": "Tabsets from sections or bullet lists via JS and CSS"
+  },
+  {
+   "qid": "n18",
+   "path": "yihui-en/content/en/2023-09-25-dark-mode.md",
+   "relevance": "must",
+   "anchors": [
+    "You can invert the colors of everything with a single CSS",
+    "@media (prefers-color-scheme: dark) {",
+    "you can invert visual elements like images one more"
+   ],
+   "reason": "Dark mode with a single CSS invert filter"
+  },
+  {
+   "qid": "n18",
+   "path": "yihui-en/content/en/2023-09-21-snap-slides.md",
+   "relevance": "nice",
+   "anchors": [
+    "can we use this",
+    "Basically, it enables elements to \"snap\" as you",
+    "The snap slides framework is very lightweight."
+   ],
+   "reason": "Another small JS+CSS feature (slides via CSS Scroll Snap)"
+  },
+  {
+   "qid": "n18",
+   "path": "yihui-en/content/en/2023-09-14-auto-fullwidth.md",
+   "relevance": "nice",
+   "anchors": [
+    "I wrote [some JS",
+    "The JS code will add a class name `fullwidth` to elements"
+   ],
+   "reason": "Another small JS+CSS trick: auto full-width elements"
+  },
+  {
+   "qid": "n18",
+   "path": "yihui-en/content/en/2023-11-07-dl-fieldset.md",
+   "relevance": "nice",
+   "anchors": [
+    "With [a few lines of",
+    "Then my JS code will convert it to:"
+   ],
+   "reason": "Another small JS+CSS trick: dl to fieldset"
+  },
+  {
+   "qid": "n20",
+   "path": "yihui-en/content/en/2024-01-03-bye-rstudio.md",
+   "relevance": "must",
+   "anchors": [
+    "After more than 10 years at RStudio/Posit, the time has come",
+    "for me to explore other opportunities.",
+    "Since I'm no longer a Posit employee, I'm facing some"
+   ],
+   "reason": "Farewell post on leaving RStudio/Posit after 10+ years and next plans"
+  }
+ ]
+}

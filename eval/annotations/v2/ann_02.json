@@ -1,0 +1,122 @@
+{
+ "batch": "02",
+ "files_read": [
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_s2_De_Bruijn.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_s2_Hilbert_neighbor.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_s2_fast_find.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_s2_lowest_common_ancestor.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_s2_regionCoverer.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_slice.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/load_balancing_concurrent_map.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/n-dimensional_space_and_n-dimensional_space-time.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/new_gopher_suggest.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/new_gopher_tips.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/Advance_TCP.md"
+ ],
+ "labels": [
+  {
+   "qid": "q05",
+   "path": "halfrost/contents/Go/go_s2_Hilbert_neighbor.md",
+   "relevance": "must",
+   "anchors": [
+    "那么邻居分为2种，边相邻和点相邻。边相邻的有4个方向，上下左右。",
+    "边邻居最直接的想法就是 先拿到中心点的坐标 (i，j)",
+    "这里的共顶点邻居和文章开始讲的顶点邻居有点区别。"
+   ],
+   "reason": "整篇讲四叉树上希尔伯特曲线 CellID 的边邻居、顶点邻居与全邻居算法"
+  },
+  {
+   "qid": "q04",
+   "path": "halfrost/contents/Go/go_s2_lowest_common_ancestor.md",
+   "relevance": "nice",
+   "anchors": [
+    "在前篇文章里面我们也分析了 Cell 64位的结构，这里是4个 Level 14的 Cell",
+    "而 **Google S2 默认是无符号的 CellID**，所以用有符号的 CellID 会出现错误。"
+   ],
+   "reason": "讲解 CellID 的 64 位结构与父子关系，但未对比 Geohash"
+  },
+  {
+   "qid": "q04",
+   "path": "halfrost/contents/Go/go_s2_Hilbert_neighbor.md",
+   "relevance": "nice",
+   "anchors": [
+    "我们知道 CellID 的数据结构是 3位 face + 60位 position + 1位标志位。"
+   ],
+   "reason": "顺带解释了 CellID 的 3 位 face+60 位 position+1 位标志位编码，未对比 Geohash"
+  },
+  {
+   "qid": "n04",
+   "path": "halfrost/contents/Go/go_slice.md",
+   "relevance": "must",
+   "anchors": [
+    "Go 中切片扩容的策略是这样的：",
+    "首先判断，如果新申请容量（cap）大于2倍的旧容量（old.cap），最终容量（newcap）就是新申请的容量（cap）",
+    "再谈谈扩容之后的数组一定是新的么？这个不一定，分两种情况。",
+    "这种情况，由于原数组还有容量可以扩容，所以执行 append() 操作以后，会在原数组上直接操作"
+   ],
+   "reason": "讲切片扩容策略，以及扩容后共享底层数组导致修改影响原切片"
+  },
+  {
+   "qid": "n17",
+   "path": "halfrost/contents/Go/go_s2_Hilbert_neighbor.md",
+   "relevance": "must",
+   "anchors": [
+    "那么怎么求四叉树上任意一点的希尔伯特曲线邻居呢？",
+    "最后回来文章开头问的那个问题中。如何在四叉树上如何求希尔伯特曲线的邻居 ？"
+   ],
+   "reason": "S2 系列中邻居计算一篇"
+  },
+  {
+   "qid": "n17",
+   "path": "halfrost/contents/Go/go_s2_lowest_common_ancestor.md",
+   "relevance": "must",
+   "anchors": [
+    "关于 CellID 的计算，还有很关键的一部分就是查找最近公共祖先的问题。",
+    "想查找两个 Level 的最近公共祖先的问题可以转化为从左往右查找两个二进制串最长公共序列",
+    "第一步，先对两个 CellID 进行异或，找到不同的二进制位分别在那些位置上。"
+   ],
+   "reason": "S2 系列中 CellID 父子节点与最近公共祖先一篇"
+  },
+  {
+   "qid": "n17",
+   "path": "halfrost/contents/Go/go_s2_regionCoverer.md",
+   "relevance": "must",
+   "anchors": [
+    "这篇不出意外就是 Google S2 整个系列的最终篇了。这篇里面会把 regionCoverer 算法都讲解清楚。",
+    "**从立方体的6个面开始。丢弃任何与该区域不相交的形状。然后重复选择与形状相交的最大单元格并将其细分**。",
+    "RegionCoverer 主要是要找到一个能覆盖当前区域的近似最优解(为何不是最优解？)"
+   ],
+   "reason": "S2 系列最终篇，区域覆盖 RegionCoverer 算法"
+  },
+  {
+   "qid": "n17",
+   "path": "halfrost/contents/Go/go_s2_fast_find.md",
+   "relevance": "nice",
+   "anchors": [
+    "S2被设计为在大型地理数据集上具有良好的性能。大多数操作使用内存中边缘索引数据结构（S2ShapeIndex）进行加速。"
+   ],
+   "reason": "S2 系列的索引页，含整个系列文章目录"
+  },
+  {
+   "qid": "n17",
+   "path": "halfrost/contents/Go/go_s2_De_Bruijn.md",
+   "relevance": "nice",
+   "anchors": [
+    "在 Google S2 中也是这个作用。",
+    "上述代码也是 Google S2 中的源码，它也是直接利用德布鲁因序列来查找末尾1所在的位。"
+   ],
+   "reason": "系列中的德布鲁因序列一篇，讲 S2 用它做位扫描"
+  },
+  {
+   "qid": "n19",
+   "path": "halfrost/contents/Go/go_s2_De_Bruijn.md",
+   "relevance": "must",
+   "anchors": [
+    "它在 Google S2 中是如何使用的以及它在图论中，其他领域中的应用。",
+    "德布鲁因序列用的比较广泛的一点应用就是 位扫描器。在 Google S2 中也是这个作用。",
+    "De Bruijn 序列的奇妙不仅体现在魔术上。"
+   ],
+   "reason": "讲德布鲁因序列、其在 S2 中的使用及其他领域应用"
+  }
+ ]
+}

@@ -1,0 +1,191 @@
+{
+ "batch": "07",
+ "files_read": [
+  "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+  "halfrost/contents/Protocol/TLS_1.3_RFC8446.md",
+  "halfrost/contents/Protocol/TLS_1.3_Record_Protocol.md",
+  "halfrost/contents/Protocol/TLS_1.3_Security_Properties.md",
+  "halfrost/contents/Protocol/TLS_ALPN.md",
+  "halfrost/contents/Protocol/TLS_Heartbeat.md",
+  "halfrost/contents/Protocol/WebSocket.md",
+  "modern-cpp/book/zh-cn/01-intro.md",
+  "modern-cpp/book/zh-cn/02-usability.md",
+  "modern-cpp/book/zh-cn/03-runtime.md",
+  "modern-cpp/book/zh-cn/04-containers.md",
+  "modern-cpp/book/zh-cn/05-pointers.md"
+ ],
+ "labels": [
+  {
+   "qid": "q07",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Security_Properties.md",
+   "relevance": "must",
+   "anchors": [
+    "可重复使用的 0-RTT 数据对使用 TLS 的应用程序提出了许多安全威胁",
+    "导致副作用（例如，购买物品或转移金钱）的动作被重复复制，从而损害站点或用户",
+    "Server 在不保留过多的状态的条件下，无法保证握手的唯一性(不可重复性)",
+    "最终，Server 有责任保护自己免受使用 0-RTT 数据复制的攻击。",
+    "如果没有定义其用途的配置文件，应用程序协议绝不能使用 0-RTT 数据。"
+   ],
+   "reason": "专门讲 0-RTT 重放攻击的威胁、Server 责任与限制使用的要求"
+  },
+  {
+   "qid": "q07",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+   "relevance": "must",
+   "anchors": [
+    "在多个连接之间不能保证不存在重放攻击。",
+    "0-RTT 的数据是没有前向安全性的",
+    "TLS 1.3 允许 client 在第一个发送出去的消息中携带数据"
+   ],
+   "reason": "解释 0-RTT 数据为何没有 ServerHello 随机数保护而易被重放"
+  },
+  {
+   "qid": "n02",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Security_Properties.md",
+   "relevance": "must",
+   "anchors": [
+    "可重复使用的 0-RTT 数据对使用 TLS 的应用程序提出了许多安全威胁",
+    "导致副作用（例如，购买物品或转移金钱）的动作被重复复制，从而损害站点或用户",
+    "Server 在不保留过多的状态的条件下，无法保证握手的唯一性(不可重复性)",
+    "最终，Server 有责任保护自己免受使用 0-RTT 数据复制的攻击。",
+    "如果没有定义其用途的配置文件，应用程序协议绝不能使用 0-RTT 数据。"
+   ],
+   "reason": "讲 TLS 1.3 中 0-RTT 数据重放风险及防护要求"
+  },
+  {
+   "qid": "n02",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+   "relevance": "nice",
+   "anchors": [
+    "在多个连接之间不能保证不存在重放攻击。",
+    "0-RTT 的数据是没有前向安全性的",
+    "TLS 1.3 允许 client 在第一个发送出去的消息中携带数据"
+   ],
+   "reason": "在 0-RTT 小节说明重放风险的来源"
+  },
+  {
+   "qid": "n09",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+   "relevance": "must",
+   "anchors": [
+    "握手可以被认为有三个阶段（见上图）：",
+    "在密钥交换阶段，Client 会发送 ClientHello 消息",
+    "随后 Server 会发送两个消息来建立 Server 参数：",
+    "接收到 Server 的消息之后，Client 会响应它的认证消息",
+    "握手的其余消息与带 PSK 会话恢复的 1-RTT 握手消息相同。"
+   ],
+   "reason": "给出 TLS 1.3 完整握手、HelloRetryRequest、PSK 与 0-RTT 的消息流及各阶段消息"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+   "relevance": "must",
+   "anchors": [
+    "在多个连接之间不能保证不存在重放攻击。",
+    "0-RTT 的数据是没有前向安全性的",
+    "TLS 1.3 的标准中取代和废除了以前版本的 TLS",
+    "增加了一个 0-RTT 模式，为一些应用数据在连接建立阶段节省了一次往返"
+   ],
+   "reason": "系列中的 0-RTT 与握手概览篇"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Security_Properties.md",
+   "relevance": "must",
+   "anchors": [
+    "可重复使用的 0-RTT 数据对使用 TLS 的应用程序提出了许多安全威胁",
+    "导致副作用（例如，购买物品或转移金钱）的动作被重复复制，从而损害站点或用户",
+    "Server 在不保留过多的状态的条件下，无法保证握手的唯一性(不可重复性)",
+    "ClientHello 的重放产生了相同的早期 exporter"
+   ],
+   "reason": "系列中的安全属性与 0-RTT 重放篇"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_Record_Protocol.md",
+   "relevance": "must",
+   "anchors": [
+    "记录层将信息块分段为 TLSPlaintext 记录",
+    "在 TLS 1.3 中，与先前版本的 TLS 相反，所有密码都是“具有关联数据的认证加密”",
+    "所有加密的 TLS 记录都可以被填充，从而扩大 TLSCiphertext 的大小。"
+   ],
+   "reason": "系列中的 Record Protocol 篇"
+  },
+  {
+   "qid": "n14",
+   "path": "halfrost/contents/Protocol/TLS_1.3_RFC8446.md",
+   "relevance": "nice",
+   "anchors": [
+    "## 8. 0-RTT and Anti-Replay",
+    "## 6. Alert Protocol"
+   ],
+   "reason": "RFC 8446 系列目录页，指向 0-RTT、Alert、兼容性等各篇"
+  },
+  {
+   "qid": "q11",
+   "path": "halfrost/contents/Protocol/TLS_ALPN.md",
+   "relevance": "must",
+   "anchors": [
+    "客户端会将支持的应用程序协议列表作为 TLS ClientHello 消息的一部分发送",
+    "服务器选择一个协议，并将所选协议作为 TLS ServerHello 消息的一部分发送",
+    "HTTPbis WG 要求进行这项工作，以解决通过 TLS 进行 HTTP/2",
+    "如果服务器不支持客户端传过来的协议，则服务器应以"
+   ],
+   "reason": "ALPN 扩展：在 TLS 握手中协商 HTTP/2 或 HTTP/1.1"
+  },
+  {
+   "qid": "n08",
+   "path": "halfrost/contents/Protocol/WebSocket.md",
+   "relevance": "must",
+   "anchors": [
+    "更强的实时性，由于协议是全双工的，所以服务器可以随时主动给客户端下发数据",
+    "WebSocket 是目前唯一一个通过同一个 TCP 连接实现的全双工的协议",
+    "在 Response 中，用 HTTP 101 响应码回应，确认升级到 WebSocket 协议。",
+    "Sec-WebSocket-Accept 是经过服务器确认后，并且加密之后的 Sec-WebSocket-Key。"
+   ],
+   "reason": "讲 WebSocket 全双工长连接、握手升级与双方随时推送"
+  },
+  {
+   "qid": "q16",
+   "path": "modern-cpp/book/zh-cn/05-pointers.md",
+   "relevance": "must",
+   "anchors": [
+    "`std::unique_ptr` 是一种独占的智能指针",
+    "`std::shared_ptr` 是一种智能指针，它能够记录多少个 `shared_ptr` 共同指向一个对象",
+    "运行结果是 A, B 都不会被销毁",
+    "解决这个问题的办法就是使用弱引用指针 `std::weak_ptr`",
+    "它可以用于检查 `std::shared_ptr` 是否存在"
+   ],
+   "reason": "智能指针三件套的用法与 weak_ptr 破循环引用"
+  },
+  {
+   "qid": "q18",
+   "path": "modern-cpp/book/zh-cn/02-usability.md",
+   "relevance": "nice",
+   "anchors": [
+    "而 C++ 20 起该功能推广到了一般的函数",
+    "SFINAE 虽然强大，但写法晦涩、错误信息冗长"
+   ],
+   "reason": "仅零星提到 C++20 特性（auto 参数、concept），非专门回顾"
+  },
+  {
+   "qid": "q18",
+   "path": "modern-cpp/book/zh-cn/04-containers.md",
+   "relevance": "nice",
+   "anchors": [
+    "到了 C++20，还可以利用允许显式书写模板参数的 Lambda，把辅助函数也一并省去"
+   ],
+   "reason": "零星提到 C++20 模板 Lambda"
+  },
+  {
+   "qid": "n04",
+   "path": "modern-cpp/book/zh-cn/04-containers.md",
+   "relevance": "nice",
+   "anchors": [
+    "这里的自动扩张逻辑与 Golang 的 slice 很像",
+    "但是如果空间不足，需要重新分配更多内存"
+   ],
+   "reason": "以 std::vector 类比 Go slice 的扩容，非 Go 本身"
+  }
+ ]
+}

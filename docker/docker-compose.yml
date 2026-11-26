@@ -12,6 +12,7 @@ services:
       - go-build-cache:/cache/go-build
     environment:
       - HOME=/tmp
+      - GOPATH=/tmp/go
       - GOMODCACHE=/go/pkg/mod
       - GOCACHE=/cache/go-build
 
