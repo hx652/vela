@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministically fetch pinned open-license Markdown blog corpus into eval/corpus/."""
+"""Deterministically fetch pinned Creative-Commons-licensed Markdown blog corpus into eval/corpus/."""
 
 import hashlib
 import json

@@ -4,7 +4,7 @@
 
 ## 文件说明
 
-- `sources.json`：3 个开放许可（MIT / CC-BY-SA-4.0）多领域真实 Markdown 博客源与锁定 commit（共 192 篇）。
+- `sources.json`：3 个仓库（4 个来源）的多领域真实 Markdown 博客与锁定 commit（共 192 篇）。`license` 记的是**文章内容**的许可（CC BY / CC BY-NC-SA / CC BY-NC-ND 4.0），不是仓库代码的 LICENSE 文件；语料只在本地缓存用于非商业评测，不进仓库。
 - `fetch_corpus.py`：按 `sources.json` 拉取本地缓存到 `eval/corpus/`（已 `.gitignore`，不进仓库）。
 - `build_catalog.py`：提取仅含“标题 + 摘要/标签/首段”的目录（供隔离出题使用）。
 - `golden.json`：冻结的 30 题黄金标尺（25 题可回答 + 5 题高仿真无答案负样本，全部原文锚点已逐字校验）。
