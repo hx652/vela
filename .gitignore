@@ -21,3 +21,7 @@ coverage.out
 .idea/
 .vscode/
 *.swp
+
+# Eval corpus cache (reproducible via eval/fetch_corpus.py + eval/sources.json)
+/eval/corpus/
+/eval/.tmp/
