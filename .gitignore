@@ -25,3 +25,5 @@ coverage.out
 # Eval corpus cache (reproducible via eval/fetch_corpus.py + eval/sources.json)
 /eval/corpus/
 /eval/.tmp/
+/eval/.tmp-v1-gemini/
+/eval/.cache/

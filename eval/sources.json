@@ -1,5 +1,5 @@
 {
-  "version": "v1",
+  "version": "v2",
   "description": "Open-license multi-domain real Markdown blog corpus for Vela evaluation. Pinned by exact commit SHA for reproducibility; corpus files are cached locally under eval/corpus/ and excluded from Git.",
   "sources": [
     {
@@ -33,6 +33,7 @@
       "domain": "Go / 网络协议 / LLM / 工程技术 (中文)",
       "include_prefixes": ["contents/Go/", "contents/Protocol/", "contents/LLM/"],
       "exclude_names": ["README.md", "_index.md"],
+      "max_bytes": 60000,
       "max_files": 80
     },
     {
