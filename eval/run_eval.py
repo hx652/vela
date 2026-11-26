@@ -4,8 +4,14 @@
 Computes the 4 core metrics at K=5 and K=10:
   1. Must-Have Recall@5 / Recall@10
   2. MRR@10 & Top-3 Hit Rate
-  3. Anchor Hit@5 / Anchor Hit@10 (checks returned [start_line, end_line] on disk)
-  4. Negative Honesty (unanswerable questions flagged low_confidence=true)
+  3. Anchor Hit@5 / Anchor Hit@10 (a returned chunk of a must-have doc, read from disk by
+     its [start_line, end_line], contains any of that doc's verbatim anchors)
+  4. Low-confidence flag, both directions: Negative Honesty (unanswerable questions flagged)
+     and False Alarm Rate (answerable questions flagged)
+
+K counts returned hits, not distinct docs: it is what the calling Agent actually reads.
+A must-have entry may give one "anchor" or a list of "anchors" (any distinct passage that
+answers the question); any one of them counts as a hit.
 Plus auxiliary Nice-to-Have Recall@10, missed-question details, and run-to-run diff.
 """
 
@@ -74,6 +80,7 @@ def evaluate(addr: str, golden: dict, corpus_dir: Path):
     mrr_list, top3_list = [], []
     nice10_list = []
     neg_honest_list = []
+    false_alarm_list = []
 
     for q in golden["questions"]:
         res = http_json(
@@ -84,7 +91,6 @@ def evaluate(addr: str, golden: dict, corpus_dir: Path):
         hits = res.get("hits", [])
         low_conf = bool(res.get("low_confidence", False))
         hit_paths = [h["path"] for h in hits]
-        hit_by_path = {h["path"]: h for h in hits}
 
         must_have = q.get("must_have", [])
         nice_to_have = q.get("nice_to_have", [])
@@ -103,6 +109,7 @@ def evaluate(addr: str, golden: dict, corpus_dir: Path):
             neg_honest_list.append(1.0 if low_conf else 0.0)
             entry["honest"] = low_conf
         else:
+            false_alarm_list.append(1.0 if low_conf else 0.0)
             must_paths = [m["path"] for m in must_have]
             top5_set = set(hit_paths[:5])
             top10_set = set(hit_paths[:10])
@@ -122,17 +129,17 @@ def evaluate(addr: str, golden: dict, corpus_dir: Path):
             mrr_list.append(mrr)
             top3_list.append(1.0 if (first_rank is not None and first_rank <= 3) else 0.0)
 
-            # Anchor hit: returned chunk's [start_line, end_line] contains verbatim anchor
             def anchor_hit_at(k: int) -> float:
-                top_k = set(hit_paths[:k])
                 matched = 0
                 for m in must_have:
-                    if m["path"] not in top_k:
-                        continue
-                    h = hit_by_path[m["path"]]
-                    chunk_text = get_slice(m["path"], h.get("start_line", 0), h.get("end_line", 0))
-                    if m["anchor"] in chunk_text:
-                        matched += 1
+                    anchors = m.get("anchors") or [m["anchor"]]
+                    for h in hits[:k]:
+                        if h["path"] != m["path"]:
+                            continue
+                        chunk_text = get_slice(m["path"], h.get("start_line", 0), h.get("end_line", 0))
+                        if any(a in chunk_text for a in anchors):
+                            matched += 1
+                            break
                 return matched / len(must_have)
 
             a5 = anchor_hit_at(5)
@@ -170,6 +177,7 @@ def evaluate(addr: str, golden: dict, corpus_dir: Path):
         "anchor_hit@5": avg(anch5_list),
         "anchor_hit@10": avg(anch10_list),
         "negative_honesty": avg(neg_honest_list),
+        "false_alarm_rate": avg(false_alarm_list),
         "nice_to_have_recall@10": avg(nice10_list) if nice10_list else None,
         "answerable_count": len(rec10_list),
         "unanswerable_count": len(neg_honest_list),
@@ -219,6 +227,7 @@ def print_report(report: dict, compare: dict = None):
     fmt("anchor_hit@5", "Anchor Hit@5")
     fmt("anchor_hit@10", "Anchor Hit@10")
     fmt("negative_honesty", "Negative Honesty (ref)")
+    fmt("false_alarm_rate", "False Alarm Rate (ref, lower=better)")
     fmt("nice_to_have_recall@10", "Nice-to-Have Recall@10 (aux)")
 
     missed = [q for q in report["per_question"] if not q["unanswerable"] and q.get("recall@10", 0) < 1.0]
@@ -236,6 +245,12 @@ def print_report(report: dict, compare: dict = None):
         for q in bad_neg:
             print(f"  {q['id']} Q: {q['question']} | top3={q['top3']}")
 
+    false_alarms = [q for q in report["per_question"] if not q["unanswerable"] and q["low_confidence"]]
+    if false_alarms:
+        print(f"\n--- Answerable But Flagged Low-Confidence ({len(false_alarms)}/{m['answerable_count']}) ---")
+        for q in false_alarms:
+            print(f"  {q['id']} Q: {q['question']}")
+
     if compare:
         prev_by_id = {q["id"]: q for q in compare.get("per_question", [])}
         improved, regressed = [], []
@@ -243,17 +258,17 @@ def print_report(report: dict, compare: dict = None):
             pq = prev_by_id.get(q["id"])
             if not pq or q["unanswerable"]:
                 continue
-            cur_s = (q.get("recall@10", 0), q.get("mrr@10", 0))
-            prv_s = (pq.get("recall@10", 0), pq.get("mrr@10", 0))
+            cur_s = (q.get("recall@10", 0), q.get("mrr@10", 0), q.get("anchor_hit@10", 0))
+            prv_s = (pq.get("recall@10", 0), pq.get("mrr@10", 0), pq.get("anchor_hit@10", 0))
             if cur_s > prv_s:
                 improved.append((q["id"], prv_s, cur_s, q["question"]))
             elif cur_s < prv_s:
                 regressed.append((q["id"], prv_s, cur_s, q["question"]))
         print(f"\n--- Diff vs {compare.get('label', 'baseline')} (+{len(improved)} improved, -{len(regressed)} regressed) ---")
         for qid, old, new, text in improved:
-            print(f"  UP   {qid}: recall@10 {old[0]*100:.0f}%->{new[0]*100:.0f}%, mrr {old[1]:.2f}->{new[1]:.2f} | {text[:45]}")
+            print(f"  UP   {qid}: recall@10 {old[0]*100:.0f}%->{new[0]*100:.0f}%, mrr {old[1]:.2f}->{new[1]:.2f}, anchor@10 {old[2]*100:.0f}%->{new[2]*100:.0f}% | {text[:45]}")
         for qid, old, new, text in regressed:
-            print(f"  DOWN {qid}: recall@10 {old[0]*100:.0f}%->{new[0]*100:.0f}%, mrr {old[1]:.2f}->{new[1]:.2f} | {text[:45]}")
+            print(f"  DOWN {qid}: recall@10 {old[0]*100:.0f}%->{new[0]*100:.0f}%, mrr {old[1]:.2f}->{new[1]:.2f}, anchor@10 {old[2]*100:.0f}%->{new[2]*100:.0f}% | {text[:45]}")
 
 
 def main():
