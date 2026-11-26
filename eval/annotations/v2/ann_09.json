@@ -1,0 +1,50 @@
+{
+ "batch": "09",
+ "files_read": [
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-09-19-denver-rain.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-09-28-key.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-09-30-magpie-words.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-10-05-homesick.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-10-08-guest-gift.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-11-11-rooster-crow.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-11-29-snow-date.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-12-04-crude-house.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-12-05-slow-package.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-12-29-silent-bye.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-12-30-no-gift.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2022-12-31-distance.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-01-02-net-mirror.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-01-26-wan-zi-2.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-02-01-fish-tank.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-02-02-half.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-02-09-word-weight.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-02-14-denver-poem.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-03-31-cold-maple.md",
+  "/home/fainic/data/vela/eval/corpus/yihui-cn/content/cn/2023-06-30-snow-waves.md"
+ ],
+ "labels": [
+  {
+   "qid": "q20",
+   "path": "yihui-cn/content/cn/2022-12-04-crude-house.md",
+   "relevance": "must",
+   "anchors": [
+    "什么都压不垮刘禹锡，但割草却是难以承受的精神强暴。",
+    "幸福的核心就三个字：自主性。吃腌萝卜丝，是自主选择，所以幸福。",
+    "被迫维护一块对他毫无意义却永远维护不完的草地，极大侵犯了他的自主性。"
+   ],
+   "reason": "小说《陋室》写刘禹锡被迫割草，作者注释明确点出幸福来自自主性"
+  },
+  {
+   "qid": "q22",
+   "path": "yihui-cn/content/cn/2022-11-29-snow-date.md",
+   "relevance": "must",
+   "anchors": [
+    "才知道了小时候奶奶给我吃的一种甜食的名字",
+    "奶奶想要给我点什么东西不太容易，所以她有时会偷偷从窗户递给我",
+    "直到三十年后，他才终于知道了它的名字——八角雪枣。",
+    "从窗棂空隙里递进来两条雪枣。她好像还有什么想说的"
+   ],
+   "reason": "小说《八角雪枣》：奶奶从窗户递雪枣，作者读湖北美食文章才知其名"
+  }
+ ]
+}

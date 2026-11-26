@@ -1,0 +1,141 @@
+{
+ "batch": "05",
+ "files_read": [
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2-Considerations.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2-HTTP-Frames.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2-HTTP-Semantics.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2-begin.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2_RFC7540.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Protocol/HTTP_2_RFC7541.md"
+ ],
+ "labels": [
+  {
+   "qid": "q08",
+   "path": "halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
+   "relevance": "must",
+   "anchors": [
+    "该表是有序的，只读的，始终可访问的，并且可以在所有编码或解码上下文之间共享。",
+    "动态表最初是空的。当每个 header 块被解压缩时，将添加条目。",
+    "字面值可以直接编码，也可以使用静态霍夫曼编码(最高压缩比 8:5)。",
+    "如果 H 为'1'，则编码数据为字符串字面量的霍夫曼编码。",
+    "在 1 和静态表的长度（包括在内）之间的索引是指静态表中的元素"
+   ],
+   "reason": "HPACK 全文：静态表、动态表、霍夫曼编码"
+  },
+  {
+   "qid": "q08",
+   "path": "halfrost/contents/Protocol/HTTP_2-begin.md",
+   "relevance": "nice",
+   "anchors": [
+    "客户端和服务器同时维护一张头信息表，所有字段都会存入这个表，生成一个索引号",
+    "HTTP/1.1 统计的平均响应头大小有 500 个字节左右"
+   ],
+   "reason": "概述头信息表索引机制与压缩效果"
+  },
+  {
+   "qid": "q08",
+   "path": "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+   "relevance": "nice",
+   "anchors": [
+    "我们创建了一种新的，专门针对报头的压缩方案，该方案以粗粒度压缩模式运行",
+    "HPACK 的设计允许按字节比较霍夫曼编码的字符串。"
+   ],
+   "reason": "解释为何选 HPACK 及霍夫曼 EOS 填充设计"
+  },
+  {
+   "qid": "n01",
+   "path": "halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
+   "relevance": "must",
+   "anchors": [
+    "该表是有序的，只读的，始终可访问的，并且可以在所有编码或解码上下文之间共享。",
+    "动态表最初是空的。当每个 header 块被解压缩时，将添加条目。",
+    "字面值可以直接编码，也可以使用静态霍夫曼编码(最高压缩比 8:5)。",
+    "如果 H 为'1'，则编码数据为字符串字面量的霍夫曼编码。"
+   ],
+   "reason": "HPACK 通过索引表与霍夫曼编码压缩重复头部"
+  },
+  {
+   "qid": "n01",
+   "path": "halfrost/contents/Protocol/HTTP_2-begin.md",
+   "relevance": "nice",
+   "anchors": [
+    "客户端和服务器同时维护一张头信息表，所有字段都会存入这个表，生成一个索引号",
+    "HTTP/1.1 统计的平均响应头大小有 500 个字节左右"
+   ],
+   "reason": "重复头字段只发索引号，头部大幅变小"
+  },
+  {
+   "qid": "n01",
+   "path": "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+   "relevance": "nice",
+   "anchors": [
+    "即使对报头进行轻微的压缩，这些请求也可以在一次往返（甚至一个数据包）内搞定。",
+    "我们创建了一种新的，专门针对报头的压缩方案，该方案以粗粒度压缩模式运行"
+   ],
+   "reason": "说明为何需要头压缩及其收益"
+  },
+  {
+   "qid": "n01",
+   "path": "halfrost/contents/Protocol/HTTP_2-HTTP-Semantics.md",
+   "relevance": "nice",
+   "anchors": [
+    "这会显着降低压缩效率，因为只更新了单个 cookie 对。",
+    "为了提高压缩效率，可以将 Cookie 头字段拆分为单独的头字段"
+   ],
+   "reason": "Cookie 头拆分以提升压缩效率"
+  },
+  {
+   "qid": "q11",
+   "path": "halfrost/contents/Protocol/HTTP_2-begin.md",
+   "relevance": "must",
+   "anchors": [
+    "该标识符用于 TLS 应用层协议协商(ALPN)扩展",
+    "HTTP/2 over TLS 使用 \"h2\" 协议标识符。",
+    "客户端和服务端已经通过 ALPN 协商出了接下来应用层使用 HTTP/2 协议进行通信"
+   ],
+   "reason": "讲 TLS 上通过 ALPN 以 h2 标识协商 HTTP/2"
+  },
+  {
+   "qid": "q11",
+   "path": "halfrost/contents/Protocol/HTTP_2-Considerations.md",
+   "relevance": "nice",
+   "anchors": [
+    "使用 HTTP/2 的 ALPN 标识符完成 TLS 握手可以被认为是对跨协议攻击的充分保护。",
+    "\"h2\" 字符串用来标识使用 TLS 的 HTTP/2。"
+   ],
+   "reason": "ALPN 标识符注册及 TLS 使用要求"
+  },
+  {
+   "qid": "q11",
+   "path": "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+   "relevance": "nice",
+   "anchors": [
+    "如果您未实现 http1.1 ALPN 标识符，则无需支持任何 HTTP/1.1 功能。"
+   ],
+   "reason": "FAQ 提到 ALPN 标识符区分 h2 与 http/1.1"
+  },
+  {
+   "qid": "n21",
+   "path": "halfrost/contents/Protocol/HTTP_2-HTTP-Frames.md",
+   "relevance": "nice",
+   "anchors": [
+    "流的多路复用意味着在同一连接中来自各个流的数据包会被混合在一起。",
+    "接收者通告他们准备在 stream 流以及整个连接上接收多少个八位字节。",
+    "TCP 流控制既不够精细，也无法提供必要的应用级 API 来调节各个数据流的传输。"
+   ],
+   "reason": "HTTP/2 多路复用与基于 WINDOW_UPDATE 的流量控制，是背压的底层机制（无 gRPC 内容）"
+  },
+  {
+   "qid": "n22",
+   "path": "halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
+   "relevance": "nice",
+   "anchors": [
+    "动态字典上下文有关，需要为每个 HTTP/2 连接维护不同的字典。",
+    "在同一个连接上产生的请求和响应越多，动态字典累积的越全，头部压缩的效果就越好。"
+   ],
+   "reason": "HPACK 有状态动态表的机制，可作 QPACK 对比背景（无 QPACK 内容）"
+  }
+ ]
+}

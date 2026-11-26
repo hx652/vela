@@ -1,0 +1,133 @@
+{
+ "batch": "01",
+ "files_read": [
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/LRU_LFU_interview.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_channel.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_command.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_interface.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_reflection.md",
+  "/home/fainic/data/vela/eval/corpus/halfrost/contents/Go/go_s2_CellID.md"
+ ],
+ "labels": [
+  {
+   "qid": "q01",
+   "path": "halfrost/contents/Go/go_interface.md",
+   "relevance": "must",
+   "anchors": [
+    "Go 的 interface 是非侵入式的，具体类型实现 interface 不需要在语法上显式的声明",
+    "编译器在编译时会进行 interface 校验",
+    "非空的 interface 初始化的底层数据结构是 iface，稍后在汇编代码中能验证这一点",
+    "空接口的类型断言很简单，就是 eface 的第一个字段",
+    "fun 指针保存的是实体类型实现的函数列表首地址"
+   ],
+   "reason": "讲 interface 非侵入式、iface/eface/itab 底层结构及类型断言校验"
+  },
+  {
+   "qid": "q02",
+   "path": "halfrost/contents/Go/go_channel.md",
+   "relevance": "must",
+   "anchors": [
+    "CSP 的全程是 Communicating Sequential Processes，直译，通信顺序进程",
+    "channel 的底层源码和相关实现在 src/runtime/chan.go 中",
+    "recvq 和 sendq 是等待队列，waitq 是一个双向链表",
+    "这里将 buf 缓冲区设计成环形的，索引值如果到了队尾，下一个位置重新回到队头",
+    "调用 sendDirect() 函数将数据拷贝到了接收变量的内存地址上"
+   ],
+   "reason": "从 CSP 论文讲到 hchan 结构及发送/接收源码"
+  },
+  {
+   "qid": "q03",
+   "path": "halfrost/contents/Go/LRU_LFU_interview.md",
+   "relevance": "nice",
+   "anchors": [
+    "拆分大锁，让写锁尽可能的少阻碍读锁。一句话就是将锁颗粒化",
+    "利用哈希把原来的 LRUCache 分为了 256 个分片(2^8)",
+    "每个段都有自己的锁，因此它支持高并发访问"
+   ],
+   "reason": "以并发 LRU 为例讲分片/细粒度锁降低竞争，不是通用哈希表但思路一致"
+  },
+  {
+   "qid": "q04",
+   "path": "halfrost/contents/Go/go_s2_CellID.md",
+   "relevance": "nice",
+   "anchors": [
+    "上面短短两句话就构造了一个 64 位的CellID",
+    "H(face,i,j) -> CellID 总共有5步转换",
+    "Z - index 曲线的生成方式是把经纬度坐标分别进行区间二分",
+    "后生成的放在低位的方式拼接成最终的 CellID"
+   ],
+   "reason": "详述 CellID 的编码过程并对比 Geohash 的 Z-index，但 S2 相对 Geohash 的优势主要在另一篇"
+  },
+  {
+   "qid": "q06",
+   "path": "halfrost/contents/Go/go_reflection.md",
+   "relevance": "must",
+   "anchors": [
+    "通过实例获取 Value 对象，使用 reflect.ValueOf() 函数",
+    "它包含了类型和值的信息，所以将 Value 转换成实例对象很容易",
+    "获得的 Value 其实是完全的值拷贝，这个 Value 是不能被修改的",
+    "在库和框架内部适当使用反射特性，将复杂的逻辑封装在内部",
+    "不到万不得已，不把反射作为第一解决方法"
+   ],
+   "reason": "反射三定律及最佳实践"
+  },
+  {
+   "qid": "n03",
+   "path": "halfrost/contents/Go/LRU_LFU_interview.md",
+   "relevance": "must",
+   "anchors": [
+    "所以选用双向链表，在删除的时候也能 O(1) 完成",
+    "LRU 是由一个 map 和一个双向链表组成的数据结构",
+    "用一个 min 变量保存最小频次，淘汰时读取这个最小值能找到要删除的结点",
+    "LFU 是由两个 map 和一个 min 指针组成的数据结构"
+   ],
+   "reason": "手写 LRU 与 LFU 的解法"
+  },
+  {
+   "qid": "n10",
+   "path": "halfrost/contents/Go/LRU_LFU_interview.md",
+   "relevance": "must",
+   "anchors": [
+    "LRU 要求查询尽量高效，O(1) 内查询。那肯定选用 map 查询",
+    "LRU 更新和插入新页面都发生在链表首，删除页面都发生在链表尾",
+    "Index Priority Queue = map + Priority Queue，仅此而已",
+    "LRU 的最优解是 map + 双向链表，LFU 的最优解是 2 个 map + 多个双向链表"
+   ],
+   "reason": "讲缓存淘汰策略的数据结构实现"
+  },
+  {
+   "qid": "n13",
+   "path": "halfrost/contents/Go/go_reflection.md",
+   "relevance": "must",
+   "anchors": [
+    "先将对象传递给内部的空接口，即将类型转换成空接口 emptyInterface",
+    "eface := *(*emptyInterface)(unsafe.Pointer(&i))",
+    "先将入参 interface 强转成 emptyInterface",
+    "TypeOf() 方法设计成返回 interface 而不是返回 rtype 类型的数据结构是有讲究的"
+   ],
+   "reason": "讲 reflect.TypeOf/ValueOf 如何从接口值取类型和值"
+  },
+  {
+   "qid": "n13",
+   "path": "halfrost/contents/Go/go_interface.md",
+   "relevance": "nice",
+   "anchors": [
+    "基于它的动态类型转换实现了反射特性",
+    "空接口的主要目的有 2 个，一是实现“泛型”，二是使用反射"
+   ],
+   "reason": "提供反射所依赖的 eface/_type 底层背景"
+  },
+  {
+   "qid": "n17",
+   "path": "halfrost/contents/Go/go_s2_CellID.md",
+   "relevance": "must",
+   "anchors": [
+    "上面短短两句话就构造了一个 64 位的CellID",
+    "H(face,i,j) -> CellID 总共有5步转换",
+    "后生成的放在低位的方式拼接成最终的 CellID",
+    "循环，从头开始依次取出 i ，j 的4位二进制位"
+   ],
+   "reason": "S2 系列中的 CellID 生成篇，球面点到希尔伯特曲线索引"
+  }
+ ]
+}

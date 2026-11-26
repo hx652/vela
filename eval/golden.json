@@ -1,507 +1,562 @@
 {
-  "version": "v1",
-  "corpus_sha": "f9024e0590f8bb39",
-  "total_corpus_files": 192,
-  "methodology": "Two-stage isolated Agent pipeline: catalog-only question generation + 4-batch full-read annotation with verbatim anchors.",
+  "version": "v2",
+  "corpus_sha": "410f09e0a7b6b75f",
+  "total_corpus_files": 176,
+  "methodology": "Two isolated Agent contexts: a questioner that saw only titles/tags/first paragraphs (eval/.tmp/catalog.json), and per-batch annotators that read every corpus file in full and gave verbatim anchors for each relevant doc. Merged by eval/merge_annotations.py.",
   "questions": [
     {
       "id": "q01",
-      "category": "go",
+      "category": "v1_go",
       "question": "Go 里那个非侵入式的接口在底层到底是怎么表示和做类型校验的？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Go/go_interface.md",
-          "anchor": "非空的 interface 初始化的底层数据结构是 iface"
-        }
-      ],
-      "nice_to_have": [
-        {
-          "path": "halfrost/contents/Go/go_reflection.md",
-          "anchor": "先将对象传递给内部的空接口，即将类型转换成空接口 emptyInterface"
-        }
-      ]
-    },
-    {
-      "id": "q02",
-      "category": "go",
-      "question": "记得笔记里写过 Go 的 channel 是受 CSP 论文启发的，底层数据结构和发送接收是怎么实现的？",
-      "keywords": [
-        "channel",
-        "CSP",
-        "并发"
-      ],
-      "unanswerable": false,
-      "must_have": [
-        {
-          "path": "halfrost/contents/Go/go_channel.md",
-          "anchor": "channel 的底层源码和相关实现在 src/runtime/chan.go 中。"
+          "anchors": [
+            "Go 的 interface 是非侵入式的，具体类型实现 interface 不需要在语法上显式的声明",
+            "编译器在编译时会进行 interface 校验",
+            "非空的 interface 初始化的底层数据结构是 iface，稍后在汇编代码中能验证这一点",
+            "空接口的类型断言很简单，就是 eface 的第一个字段",
+            "fun 指针保存的是实体类型实现的函数列表首地址"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
-      "id": "q03",
-      "category": "go",
-      "question": "如果想自己写一个并发安全的哈希表，用分段锁来降低锁竞争大概是什么思路？",
+      "id": "q02",
+      "category": "v1_go",
+      "question": "记得笔记里写过 Go 的 channel 是受 CSP 论文启发的，底层数据结构和发送接收是怎么实现的？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
-          "path": "halfrost/contents/Go/go_map_chapter_two.md",
-          "anchor": "答案是利用分段锁的设计，只有在同一个分段内才存在竞态关系，不同的分段锁之间没有锁竞争。"
-        }
-      ],
-      "nice_to_have": [
-        {
-          "path": "halfrost/contents/Go/LRU_LFU_interview.md",
-          "anchor": "利用哈希把原来的 LRUCache 分为了 256 个分片(2^8)。"
-        }
-      ]
-    },
-    {
-      "id": "q04",
-      "category": "go",
-      "question": "做地理位置附近的人查询时，Google S2 相比 Geohash 有什么优势，CellID 是怎么编码出来的？",
-      "keywords": [
-        "Google S2",
-        "Geohash",
-        "空间索引"
-      ],
-      "unanswerable": false,
-      "must_have": [
-        {
-          "path": "halfrost/contents/Go/go_spatial_search.md",
-          "anchor": "在 S2 中，每个 CellID 是由64位的组成的。可以用一个 uint64 存储。"
-        },
-        {
-          "path": "halfrost/contents/Go/go_s2_CellID.md",
-          "anchor": "S(lat,lng) -> f(x,y,z) -> g(face,u,v) -> h(face,s,t)"
+          "path": "halfrost/contents/Go/go_channel.md",
+          "anchors": [
+            "CSP 的全程是 Communicating Sequential Processes，直译，通信顺序进程",
+            "channel 的底层源码和相关实现在 src/runtime/chan.go 中",
+            "recvq 和 sendq 是等待队列，waitq 是一个双向链表",
+            "这里将 buf 缓冲区设计成环形的，索引值如果到了队尾，下一个位置重新回到队头",
+            "调用 sendDirect() 函数将数据拷贝到了接收变量的内存地址上"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q05",
-      "category": "go",
+      "category": "v1_go",
       "question": "希尔伯特曲线在四叉树上找相邻格子是怎么算的？好像区分了边相邻和顶点相邻",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Go/go_s2_Hilbert_neighbor.md",
-          "anchor": "关于邻居的定义，相邻即为邻居，那么邻居分为2种，边相邻和点相邻。"
+          "anchors": [
+            "那么邻居分为2种，边相邻和点相邻。边相邻的有4个方向，上下左右。",
+            "边邻居最直接的想法就是 先拿到中心点的坐标 (i，j)",
+            "这里的共顶点邻居和文章开始讲的顶点邻居有点区别。"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q06",
-      "category": "go",
+      "category": "v1_go",
       "question": "Go 语言反射那三条定律具体是啥来着，平时写代码有什么避坑建议？",
-      "keywords": [
-        "Go",
-        "反射",
-        "最佳实践"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Go/go_reflection.md",
-          "anchor": "### 1. 反射可以从接口值中得到反射对象"
+          "anchors": [
+            "通过实例获取 Value 对象，使用 reflect.ValueOf() 函数",
+            "它包含了类型和值的信息，所以将 Value 转换成实例对象很容易",
+            "获得的 Value 其实是完全的值拷贝，这个 Value 是不能被修改的",
+            "在库和框架内部适当使用反射特性，将复杂的逻辑封装在内部",
+            "不到万不得已，不把反射作为第一解决方法"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q07",
-      "category": "protocol",
+      "category": "v1_protocol",
       "question": "TLS 1.3 搞出来的 0-RTT 早期数据为什么会有重放攻击风险，协议层是怎么防重放的？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
-          "path": "halfrost/contents/Protocol/HTTPS-TLS1.3_handshake.md",
-          "anchor": "TLS 1.3 0-RTT 中要预防重放攻击。预防 0-RTT 有 4 种措施："
+          "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+          "anchors": [
+            "TLS不为 0-RTT 数据提供固有的重放保护",
+            "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket",
+            "另一种反重放形式是记录从 ClientHello 派生的唯一值",
+            "因为 ClientHello 中包含了 Client 发送它的时间",
+            "在 TLS 层无法阻止第二类攻击，必须由任何应用程序处理"
+          ]
         },
         {
-          "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
-          "anchor": "TLS不为 0-RTT 数据提供固有的重放保护"
+          "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+          "anchors": [
+            "在多个连接之间不能保证不存在重放攻击。",
+            "0-RTT 的数据是没有前向安全性的",
+            "TLS 1.3 允许 client 在第一个发送出去的消息中携带数据"
+          ]
         },
         {
           "path": "halfrost/contents/Protocol/TLS_1.3_Security_Properties.md",
-          "anchor": "可重复使用的 0-RTT 数据对使用 TLS 的应用程序提出了许多安全威胁"
+          "anchors": [
+            "可重复使用的 0-RTT 数据对使用 TLS 的应用程序提出了许多安全威胁",
+            "导致副作用（例如，购买物品或转移金钱）的动作被重复复制，从而损害站点或用户",
+            "Server 在不保留过多的状态的条件下，无法保证握手的唯一性(不可重复性)",
+            "最终，Server 有责任保护自己免受使用 0-RTT 数据复制的攻击。",
+            "如果没有定义其用途的配置文件，应用程序协议绝不能使用 0-RTT 数据。"
+          ]
         }
       ],
       "nice_to_have": [
         {
           "path": "halfrost/contents/Protocol/HTTPS-extensions.md",
-          "anchor": "当使用 PSK 并且 PSK 允许使用 early\\_data 的时候"
+          "anchors": [
+            "Server 必须验证所选 PSK 标识中的 ticket age",
+            "如果相差的时间很多，那么 Server 应该继续握手，但是要拒绝 0-RTT",
+            "TLS 的实现不应该自动重新发送 early data；应用程序可以很好的决定何时重传。"
+          ]
         },
         {
-          "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
-          "anchor": "现在 0-RTT 不依赖于 ServerHello 消息，因此保护措施更差。"
+          "path": "halfrost/contents/Protocol/TLS1.3_start.md",
+          "anchors": [
+            "另外还建议添加 Early-Data 头告知后端, 防止重放攻击",
+            "proxy_set_header Early-Data $ssl_early_data;"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+          "anchors": [
+            "0-RTT 数据与旧 Server 不兼容。较旧的 Server 将使用较旧的 ServerHello"
+          ]
         }
       ]
     },
     {
       "id": "q08",
-      "category": "protocol",
+      "category": "v1_protocol",
       "question": "HTTP/2 是怎么压缩请求头的？静态表、动态表和哈夫曼编码那套机制我有点忘了",
-      "keywords": [
-        "HTTP/2",
-        "HPACK",
-        "头部压缩"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
-          "anchor": "HPACK 使用两个表将 header 字段与索引相关联。"
+          "anchors": [
+            "该表是有序的，只读的，始终可访问的，并且可以在所有编码或解码上下文之间共享。",
+            "动态表最初是空的。当每个 header 块被解压缩时，将添加条目。",
+            "字面值可以直接编码，也可以使用静态霍夫曼编码(最高压缩比 8:5)。",
+            "如果 H 为'1'，则编码数据为字符串字面量的霍夫曼编码。",
+            "在 1 和静态表的长度（包括在内）之间的索引是指静态表中的元素"
+          ]
         }
       ],
       "nice_to_have": [
         {
-          "path": "halfrost/contents/Protocol/HTTP_2_HPACK-Example.md",
-          "anchor": "在介绍 HPACK 实际应用之前，需要先来看看静态表的定义和 HTTP/2 中霍夫曼编码的定义。"
+          "path": "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+          "anchors": [
+            "我们创建了一种新的，专门针对报头的压缩方案，该方案以粗粒度压缩模式运行",
+            "HPACK 的设计允许按字节比较霍夫曼编码的字符串。"
+          ]
         },
         {
-          "path": "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
-          "anchor": "我们创建了一种新的，专门针对报头的压缩方案，该方案以粗粒度压缩模式运行"
+          "path": "halfrost/contents/Protocol/HTTP_2-begin.md",
+          "anchors": [
+            "客户端和服务器同时维护一张头信息表，所有字段都会存入这个表，生成一个索引号",
+            "HTTP/1.1 统计的平均响应头大小有 500 个字节左右"
+          ]
         }
       ]
     },
     {
       "id": "q09",
-      "category": "protocol",
+      "category": "v1_protocol",
       "question": "Protobuf 序列化之后体积为什么能压得那么小，它的编码格式具体是怎么设计的？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
-          "anchor": "Varint 是一种紧凑的表示数字的方法。它用一个或多个字节来表示一个数字"
+          "anchors": [
+            "Varint 是一种紧凑的表示数字的方法。它用一个或多个字节来表示一个数字，值越小的数字使用越少的字节数。",
+            "key 的计算方法是 `(field_number << 3) | wire_type`",
+            "将所有整数映射成无符号整数，然后再采用 varint 编码方式编码",
+            "减少了分隔符的使用，数据存储更加紧凑。"
+          ]
         }
       ],
       "nice_to_have": [
         {
           "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
-          "anchor": "Protocol Buffer 序列化采用 Varint、Zigzag 方法，压缩 int 型整数和带符号的整数。"
+          "anchors": [
+            "Protocol Buffer 序列化采用 Varint、Zigzag 方法，压缩 int 型整数和带符号的整数。",
+            "Protobuf 采用了 Varint、Zigzag 大幅的压缩了整数类型"
+          ]
         }
       ]
     },
     {
       "id": "q10",
-      "category": "protocol",
+      "category": "v1_protocol",
       "question": "FlatBuffers 不用预先定义 schema 的那个变体叫 FlexBuffers 吧，它是怎么工作的？",
-      "keywords": [
-        "FlatBuffers",
-        "FlexBuffers",
-        "序列化"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Protocol/FlatBuffers-flexBuffers.md",
-          "anchor": "FlexBuffers 是 FlatBuffers 中一个 schema-less 的版本。"
+          "anchors": [
+            "FlexBuffers 是 FlatBuffers 中一个 schema-less 的版本。",
+            "有时候需要存储一些不符合 schema 格式的数据，因为无法提前知道需要存储哪些内容。",
+            "需要注意的是，**FlexBuffers 比普通的 FlatBuffers 还要慢**",
+            "如何表示一个 vectors 是 FlexBuffers 编码的核心。"
+          ]
         }
       ],
-      "nice_to_have": []
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/FlatBuffers-schema.md",
+          "anchors": [
+            "flexbuffer 表示该字段（必须是 ubyte 的数组）包含 flexbuffer 数据。"
+          ]
+        }
+      ]
     },
     {
       "id": "q11",
-      "category": "protocol",
+      "category": "v1_protocol",
       "question": "客户端和服务器在 TLS 握手阶段是怎么协商后面要用 HTTP/2 还是 HTTP/1.1 的？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Protocol/HTTPS-extensions.md",
-          "anchor": "Application Layer Protocol Negotiation，ALPN 应用层协议扩展。"
+          "anchors": [
+            "ALPN 希望能协商出双方都支持的应用层协议",
+            "上图中显示 Client 希望协商 HTTP/2 协议。",
+            "如果不能达成一致，那么接着协商 HTTP/1.1。",
+            "从这里例子中看到协商 HTTP/2 成功。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2-begin.md",
+          "anchors": [
+            "该标识符用于 TLS 应用层协议协商(ALPN)扩展",
+            "HTTP/2 over TLS 使用 \"h2\" 协议标识符。",
+            "客户端和服务端已经通过 ALPN 协商出了接下来应用层使用 HTTP/2 协议进行通信"
+          ]
         },
         {
           "path": "halfrost/contents/Protocol/TLS_ALPN.md",
-          "anchor": "借助 ALPN，客户端会将支持的应用程序协议列表作为 TLS ClientHello 消息的一部分发送。"
+          "anchors": [
+            "客户端会将支持的应用程序协议列表作为 TLS ClientHello 消息的一部分发送",
+            "服务器选择一个协议，并将所选协议作为 TLS ServerHello 消息的一部分发送",
+            "HTTPbis WG 要求进行这项工作，以解决通过 TLS 进行 HTTP/2",
+            "如果服务器不支持客户端传过来的协议，则服务器应以"
+          ]
         }
       ],
       "nice_to_have": [
         {
-          "path": "halfrost/contents/Protocol/HTTP_2-begin.md",
-          "anchor": "HTTP/2 over TLS 使用 \"h2\" 协议标识符。"
+          "path": "halfrost/contents/Protocol/HTTPS-related-terms.md",
+          "anchors": [
+            "ALPN允许应用层协商应该在安全连接上实行哪个协议",
+            "口语叫法HTTP2和http/1.1 是一个概念，通过ALPN协商"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2-Considerations.md",
+          "anchors": [
+            "使用 HTTP/2 的 ALPN 标识符完成 TLS 握手可以被认为是对跨协议攻击的充分保护。",
+            "\"h2\" 字符串用来标识使用 TLS 的 HTTP/2。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+          "anchors": [
+            "如果您未实现 http1.1 ALPN 标识符，则无需支持任何 HTTP/1.1 功能。"
+          ]
         }
       ]
     },
     {
       "id": "q12",
-      "category": "protocol",
+      "category": "v1_protocol",
       "question": "如果要把线上服务升级支持 QUIC 协议，笔记里记了哪些部署步骤或配置要点？",
-      "keywords": [
-        "QUIC",
-        "部署"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "halfrost/contents/Protocol/QUIC_start.md",
-          "anchor": "nginx 只用来响应 TCP/443 端口，UDP/443 交给 caddy 来响应。"
+          "anchors": [
+            "所以 QUIC 的协议发现过程是通过识别响应头中的特殊字段实现的",
+            "add_header alt-svc 'quic=\":443\"; ma=2592000; v=\"39\"';",
+            "nginx 只用来响应 TCP/443 端口，UDP/443 交给 caddy 来响应。",
+            "docker container run -d -p 443:443/udp --name halfrost-blog"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q13",
-      "category": "llm",
+      "category": "v1_llm",
       "question": "vLLM V1 的调度器是怎么把 continuous batching 和 chunked prefill 统一起来的？好像不再区分单独的 prefill batch 和 decode batch 了",
-      "keywords": [
-        "vLLM",
-        "Chunked Prefill",
-        "调度"
-      ],
-      "unanswerable": false,
-      "must_have": [
-        {
-          "path": "halfrost/contents/LLM/vllm/05-scheduler-continuous-batching-chunked-prefill.md",
-          "anchor": "不会在固定的 prefill batch 与 decode batch 之间切换。"
-        }
-      ],
-      "nice_to_have": [
-        {
-          "path": "halfrost/contents/LLM/vllm/01-from-generate-to-first-token.md",
-          "anchor": "continuous batching 的运行过程：每次"
-        },
-        {
-          "path": "halfrost/contents/LLM/vllm/04-enginecore-loop-request-lifecycle.md",
-          "anchor": "这使 chunked-prefill request 能在紧接着的下一个 step 再次被 schedule"
-        }
-      ]
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": []
     },
     {
       "id": "q14",
-      "category": "llm",
+      "category": "v1_llm",
       "question": "多个请求共用相同的 system prompt 或者长对话历史时，vLLM 是怎么复用前面算好的 KV cache 以及做缓存淘汰的？",
       "keywords": [],
-      "unanswerable": false,
-      "must_have": [
-        {
-          "path": "halfrost/contents/LLM/vllm/07-automatic-prefix-caching.md",
-          "anchor": "当长文档、system prompt 或对话历史在多个 request 之间保持不变时，它能带来显著收益"
-        },
-        {
-          "path": "halfrost/contents/LLM/vllm/06-kv-cache-manager-paged-kv-cache.md",
-          "anchor": "在 V1 中，free list 和 cache-eviction list 是**同一个双向链表**。"
-        }
-      ],
+      "unanswerable": true,
+      "must_have": [],
       "nice_to_have": []
     },
     {
       "id": "q15",
-      "category": "llm",
+      "category": "v1_llm",
       "question": "vLLM 新版的进程架构里，API Server、EngineCore 和底层 GPU Worker 之间是怎么分工协作的？",
-      "keywords": [
-        "vLLM",
-        "EngineCore",
-        "架构"
-      ],
-      "unanswerable": false,
-      "must_have": [
-        {
-          "path": "halfrost/contents/LLM/vllm/03-v1-process-architecture.md",
-          "anchor": "V1 部署包含四类 OS 进程角色：**API server**负责 HTTP、tokenization"
-        }
-      ],
-      "nice_to_have": [
-        {
-          "path": "halfrost/contents/LLM/vllm/01-from-generate-to-first-token.md",
-          "anchor": "前端进程（`AsyncLLM`）负责 HTTP、输入处理和 streaming"
-        },
-        {
-          "path": "halfrost/contents/LLM/vllm/04-enginecore-loop-request-lifecycle.md",
-          "anchor": "会先排空来自 ZMQ input thread 的 new request、abort 和 wakeup"
-        }
-      ]
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": []
     },
     {
       "id": "q16",
-      "category": "cpp",
+      "category": "v1_cpp",
       "question": "现代 C++ 里用智能指针管理堆内存时，unique_ptr、shared_ptr 和 weak_ptr 分别适用什么场景，循环引用怎么破？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "modern-cpp/book/zh-cn/05-pointers.md",
-          "anchor": "解决这个问题的办法就是使用弱引用指针 `std::weak_ptr`"
+          "anchors": [
+            "`std::unique_ptr` 是一种独占的智能指针",
+            "`std::shared_ptr` 是一种智能指针，它能够记录多少个 `shared_ptr` 共同指向一个对象",
+            "运行结果是 A, B 都不会被销毁",
+            "解决这个问题的办法就是使用弱引用指针 `std::weak_ptr`",
+            "它可以用于检查 `std::shared_ptr` 是否存在"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q17",
-      "category": "cpp",
+      "category": "v1_cpp",
       "question": "C++ 标准库做多线程并发编程有哪些常用工具，比如线程、互斥锁、条件变量或者 future 这些？",
-      "keywords": [
-        "C++",
-        "多线程",
-        "并发"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "modern-cpp/book/zh-cn/07-thread.md",
-          "anchor": "`std::thread` 用于创建一个执行的线程实例，所以它是一切并发编程的基础"
+          "anchors": [
+            "`std::thread` 用于创建一个执行的线程实例，所以它是一切并发编程的基础",
+            "而 C++11 为互斥量提供了一个 RAII 机制的模板类 `std::lock_guard`",
+            "期物（Future）表现为 `std::future`，它提供了一个访问异步操作结果的途径",
+            "条件变量 `std::condition_variable` 是为了解决死锁而生，当互斥操作不够用而引入的",
+            "C++11 中还引入了 `std::atomic` 模板，使得我们能实例化原子类型"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q18",
-      "category": "cpp",
+      "category": "v1_cpp",
       "question": "C++20 引入了哪些比较重磅的新特性来着？想快速回顾一下",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "modern-cpp/book/zh-cn/10-cpp20.md",
-          "anchor": "本章我们就来一览 C++20 即将引入的那些重要特性。"
+          "anchors": [
+            "概念（Concepts）是对 C++ 模板编程的进一步增强扩展",
+            "模块（Modules）旨在解决传统头文件机制带来的诸多问题",
+            "范围（Ranges）为标准库的算法与迭代器提供了更高层、可组合的抽象",
+            "协程（Coroutines）是可以被挂起与恢复的函数",
+            "总的来说，终于在 C++20 中看到 Concepts/Ranges/Modules 这些令人兴奋的特性"
+          ]
         }
       ],
       "nice_to_have": [
         {
+          "path": "modern-cpp/book/zh-cn/02-usability.md",
+          "anchors": [
+            "而 C++ 20 起该功能推广到了一般的函数",
+            "SFINAE 虽然强大，但写法晦涩、错误信息冗长"
+          ]
+        },
+        {
+          "path": "modern-cpp/book/zh-cn/04-containers.md",
+          "anchors": [
+            "到了 C++20，还可以利用允许显式书写模板参数的 Lambda，把辅助函数也一并省去"
+          ]
+        },
+        {
           "path": "modern-cpp/book/zh-cn/appendix3.md",
-          "anchor": "| 概念与约束（Concepts） | 第 10 章 |"
+          "anchors": [
+            "| 概念与约束（Concepts） | 第 10 章 |",
+            "| 协程（Coroutines） | 第 10 章 |"
+          ]
         }
       ]
     },
     {
       "id": "q19",
-      "category": "cpp",
+      "category": "v1_cpp",
       "question": "C++ 标准库里自带的正则表达式用法我老记混，笔记里有没有整理示例？",
-      "keywords": [
-        "C++",
-        "正则表达式",
-        "std::regex"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "modern-cpp/book/zh-cn/06-regex.md",
-          "anchor": "`std::regex_match` 用于匹配字符串和正则表达式，有很多不同的重载形式。"
+          "anchors": [
+            "而 C++11 正式将正则表达式的的处理方法纳入标准库的行列",
+            "特殊字符是正则表达式里有特殊含义的字符，也是正则表达式的核心匹配语法",
+            "`std::regex_match` 用于匹配字符串和正则表达式，有很多不同的重载形式",
+            "使用 `std::smatch` 可以方便的对匹配的结果进行获取，例如：",
+            "在 C++ 中 \\ 会被作为字符串内的转义符，"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q20",
-      "category": "essay_cn",
+      "category": "v1_essay_cn",
       "question": "我记得有篇写刘禹锡和被迫割草的小说，核心在讨论幸福感其实来自于自主性，是哪一篇？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "yihui-cn/content/cn/2022-12-04-crude-house.md",
-          "anchor": "本区宅院律令要求住户的草不可超过三寸。现在草太长了，所以要割。"
+          "anchors": [
+            "什么都压不垮刘禹锡，但割草却是难以承受的精神强暴。",
+            "幸福的核心就三个字：自主性。吃腌萝卜丝，是自主选择，所以幸福。",
+            "被迫维护一块对他毫无意义却永远维护不完的草地，极大侵犯了他的自主性。"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q21",
-      "category": "essay_cn",
+      "category": "v1_essay_cn",
       "question": "哪篇读书笔记里提到杜甫《恶树》的不材，还讨论了做人要不要太招摇？",
-      "keywords": [
-        "季读",
-        "诗词",
-        "不材"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "yihui-cn/content/cn/2022-06-30-useless-prosper.md",
-          "anchor": "杜甫《恶树》最后一句：方知不材者，生长漫婆娑"
+          "anchors": [
+            "杜甫《恶树》最后一句：方知不材者，生长漫婆娑",
+            "材与不材的平衡，实属人生一大难题",
+            "我觉得人还是应该有材的，因为完全不材好像也没什么存在的意义",
+            "只是有材别太招摇，否则容易被砍"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q22",
-      "category": "essay_cn",
+      "category": "v1_essay_cn",
       "question": "有篇怀念小时候奶奶从窗户偷偷递甜食的小说，后来才知道那种湖北点心的名字，叫什么来着？",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "yihui-cn/content/cn/2022-11-29-snow-date.md",
-          "anchor": "直到三十年后，他才终于知道了它的名字——八角雪枣。"
+          "anchors": [
+            "才知道了小时候奶奶给我吃的一种甜食的名字",
+            "奶奶想要给我点什么东西不太容易，所以她有时会偷偷从窗户递给我",
+            "直到三十年后，他才终于知道了它的名字——八角雪枣。",
+            "从窗棂空隙里递进来两条雪枣。她好像还有什么想说的"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q23",
-      "category": "essay_cn",
+      "category": "v1_essay_cn",
       "question": "阿呆在学校做的父亲节小书里说想送爸爸什么礼物来着？好像是因为家里锅把手老松",
-      "keywords": [
-        "父亲节",
-        "不粘锅",
-        "诗"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "yihui-cn/content/cn/2022-07-05-father-day-gift.md",
-          "anchor": "阿呆写道  \n一口新的不粘锅"
+          "anchors": [
+            "这是上个月的事情了，偶然想了起来。",
+            "其实老父亲并不在乎过什么父亲节，松垮垮也挺好的",
+            "我觉得阿呆这个问题回答得太出彩了，因为它意外地朴实",
+            "要是真送我一口新锅，我还得纠结旧锅怎么处理"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q24",
-      "category": "essay_en",
+      "category": "v1_essay_en",
       "question": "How did I build a lightweight HTML slide deck using CSS Scroll Snap without relying on a heavy JS framework?",
       "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "yihui-en/content/en/2023-09-21-snap-slides.md",
-          "anchor": "scroll-snap-type: y mandatory;"
+          "anchors": [
+            "scroll-snap-type: y mandatory;",
+            "I ended up expanding these 7 lines of CSS into ~100 lines",
+            "The snap slides framework is very lightweight."
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q25",
-      "category": "essay_en",
+      "category": "v1_essay_en",
       "question": "Besides calling opts_chunk$set() in every document, what are the hidden ways to configure default knitr chunk options globally?",
-      "keywords": [
-        "knitr",
-        "chunk options",
-        "R"
-      ],
+      "keywords": [],
       "unanswerable": false,
       "must_have": [
         {
           "path": "yihui-en/content/en/2023-10-09-opts-chunk.md",
-          "anchor": "options(knitr.chunk.NAME = VALUE)"
+          "anchors": [
+            "options(knitr.chunk.message = FALSE,",
+            "environment variable `R_KNITR_OPTIONS` to a comma-separated",
+            "setHook(packageEvent('knitr', 'onLoad'), function(...) {"
+          ]
         }
       ],
       "nice_to_have": []
     },
     {
       "id": "q26",
-      "category": "hard_negative",
+      "category": "unanswerable",
       "question": "Kubernetes 的 kube-scheduler 在给 Pod 选节点时，预选和优选阶段具体是怎么打分的？",
-      "keywords": [
-        "Kubernetes",
-        "调度器",
-        "Pod"
-      ],
+      "keywords": [],
       "unanswerable": true,
       "must_have": [],
       "nice_to_have": []
     },
     {
       "id": "q27",
-      "category": "hard_negative",
+      "category": "unanswerable",
       "question": "PostgreSQL 的 MVCC 机制里，事务快照和 VACUUM 清理死元组是怎么配合避免表膨胀的？",
       "keywords": [],
       "unanswerable": true,
@@ -510,20 +565,16 @@
     },
     {
       "id": "q28",
-      "category": "hard_negative",
+      "category": "unanswerable",
       "question": "Rust 编译器里的借用检查器是怎么通过生命周期标注来防止悬垂引用的？",
-      "keywords": [
-        "Rust",
-        "所有权",
-        "生命周期"
-      ],
+      "keywords": [],
       "unanswerable": true,
       "must_have": [],
       "nice_to_have": []
     },
     {
       "id": "q29",
-      "category": "hard_negative",
+      "category": "unanswerable",
       "question": "React 18 的并发渲染和 Fiber 架构是如何把长渲染任务拆分成可中断时间片的？",
       "keywords": [],
       "unanswerable": true,
@@ -532,8 +583,835 @@
     },
     {
       "id": "q30",
-      "category": "hard_negative",
+      "category": "unanswerable",
       "question": "分布式一致性算法 Raft 里的 Leader 选举和日志复制，在发生网络分区脑裂时是怎么保证安全性的？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": []
+    },
+    {
+      "id": "n01",
+      "category": "paraphrase",
+      "question": "HTTP/2 里重复出现的请求头怎么才能少传一点字节？我想看看它具体用什么办法把头部压小。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
+          "anchors": [
+            "该表是有序的，只读的，始终可访问的，并且可以在所有编码或解码上下文之间共享。",
+            "动态表最初是空的。当每个 header 块被解压缩时，将添加条目。",
+            "字面值可以直接编码，也可以使用静态霍夫曼编码(最高压缩比 8:5)。",
+            "如果 H 为'1'，则编码数据为字符串字面量的霍夫曼编码。"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+          "anchors": [
+            "即使对报头进行轻微的压缩，这些请求也可以在一次往返（甚至一个数据包）内搞定。",
+            "我们创建了一种新的，专门针对报头的压缩方案，该方案以粗粒度压缩模式运行"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2-HTTP-Semantics.md",
+          "anchors": [
+            "这会显着降低压缩效率，因为只更新了单个 cookie 对。",
+            "为了提高压缩效率，可以将 Cookie 头字段拆分为单独的头字段"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2-begin.md",
+          "anchors": [
+            "客户端和服务器同时维护一张头信息表，所有字段都会存入这个表，生成一个索引号",
+            "HTTP/1.1 统计的平均响应头大小有 500 个字节左右"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n02",
+      "category": "paraphrase",
+      "question": "为什么说对着一份加密数据，不能随便再发一遍就算数？之前看过一篇讲 TLS 新版本里怎么挡住这种“重发”的。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+          "anchors": [
+            "TLS不为 0-RTT 数据提供固有的重放保护",
+            "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket",
+            "另一种反重放形式是记录从 ClientHello 派生的唯一值",
+            "因为 ClientHello 中包含了 Client 发送它的时间",
+            "在 TLS 层无法阻止第二类攻击，必须由任何应用程序处理"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Security_Properties.md",
+          "anchors": [
+            "可重复使用的 0-RTT 数据对使用 TLS 的应用程序提出了许多安全威胁",
+            "导致副作用（例如，购买物品或转移金钱）的动作被重复复制，从而损害站点或用户",
+            "Server 在不保留过多的状态的条件下，无法保证握手的唯一性(不可重复性)",
+            "最终，Server 有责任保护自己免受使用 0-RTT 数据复制的攻击。",
+            "如果没有定义其用途的配置文件，应用程序协议绝不能使用 0-RTT 数据。"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-extensions.md",
+          "anchors": [
+            "Server 必须验证所选 PSK 标识中的 ticket age",
+            "如果相差的时间很多，那么 Server 应该继续握手，但是要拒绝 0-RTT"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-message-authentication-code.md",
+          "anchors": [
+            "窃听者不直接破解消息认证码，而是把它保存起来，反复利用，这种攻击就叫做",
+            "防止重放攻击可以有 3 种方法：",
+            "每条消息都增加一个递增的序号，并且在计算 MAC 值的时候把序号也包含在消息中"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-record-layer.md",
+          "anchors": [
+            "序列号的主要目的是为了防止重放攻击"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS1.3_start.md",
+          "anchors": [
+            "另外还建议添加 Early-Data 头告知后端, 防止重放攻击",
+            "proxy_set_header Early-Data $ssl_early_data;"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+          "anchors": [
+            "0-RTT 数据与旧 Server 不兼容。较旧的 Server 将使用较旧的 ServerHello"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+          "anchors": [
+            "在多个连接之间不能保证不存在重放攻击。",
+            "0-RTT 的数据是没有前向安全性的",
+            "TLS 1.3 允许 client 在第一个发送出去的消息中携带数据"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n03",
+      "category": "paraphrase",
+      "question": "面试让现场写一个“最近最少用就踢掉”的容器，还有按访问频率踢的那种，有没有讲这两种的解法？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/LRU_LFU_interview.md",
+          "anchors": [
+            "所以选用双向链表，在删除的时候也能 O(1) 完成",
+            "LRU 是由一个 map 和一个双向链表组成的数据结构",
+            "用一个 min 变量保存最小频次，淘汰时读取这个最小值能找到要删除的结点",
+            "LFU 是由两个 map 和一个 min 指针组成的数据结构"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n04",
+      "category": "paraphrase",
+      "question": "Go 里往一个动态数组追加元素的时候，容量不够会怎么扩？为什么改了拷贝出来的那份有时会影响原来的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/go_slice.md",
+          "anchors": [
+            "Go 中切片扩容的策略是这样的：",
+            "首先判断，如果新申请容量（cap）大于2倍的旧容量（old.cap），最终容量（newcap）就是新申请的容量（cap）",
+            "再谈谈扩容之后的数组一定是新的么？这个不一定，分两种情况。",
+            "这种情况，由于原数组还有容量可以扩容，所以执行 append() 操作以后，会在原数组上直接操作"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "modern-cpp/book/zh-cn/04-containers.md",
+          "anchors": [
+            "这里的自动扩张逻辑与 Golang 的 slice 很像",
+            "但是如果空间不足，需要重新分配更多内存"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n05",
+      "category": "paraphrase",
+      "question": "用什么办法让网页上一大段代码默认只露个标题、点一下再展开？而且不想引入什么库。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yihui-en/content/en/2023-09-19-code-folding.md",
+          "anchors": [
+            "create a `<details>` element containing a `<summary>`,",
+            "document.querySelectorAll('pre').forEach(pre => {",
+            "`data-selector`: A selector to select elements to fold"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "yihui-en/content/en/2023-10-11-simplify-javascript.md",
+          "anchors": [
+            "Ten years ago, I wrote a piece of JS code to add a button",
+            "(el.style.display === 'none') ? 'block' : 'none';"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n06",
+      "category": "paraphrase",
+      "question": "有没有讲怎么给一个纯静态的站点加上“输入关键词就能搜”的功能，而且完全不需要后端的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yihui-en/content/en/2023-09-17-fuse-search.md",
+          "anchors": [
+            "Searching can also be performed on the client side, i.e., in",
+            "I will show three quick steps to support searching",
+            "https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n07",
+      "category": "paraphrase",
+      "question": "两端通信的时候，怎么证明一段消息中途没被人改过、又确实是某个人发的？我记得有篇讲的是类似“盖章”的东西。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-digital-signature.md",
+          "anchors": [
+            "数字签名可以识别篡改、伪装、防止抵赖。",
+            "数字签名对签名密钥和验证密钥进行了区分，使用验证密钥是无法生成签名的",
+            "数字签名代表的意义是**特定的签名者与特定的消息绑定在一起**"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-cryptography-overview.md",
+          "anchors": [
+            "**消息认证码**能对通信对象进行认证，但无法对第三方进行认证。",
+            "数字签名是一种能防止用户抵赖，伪装，篡改和否认的密码技术。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n08",
+      "category": "paraphrase",
+      "question": "浏览器和服务端建立长连接后，双方都可以随时主动推消息，不再是一问一答，这个协议是怎么回事？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/WebSocket.md",
+          "anchors": [
+            "更强的实时性，由于协议是全双工的，所以服务器可以随时主动给客户端下发数据",
+            "WebSocket 是目前唯一一个通过同一个 TCP 连接实现的全双工的协议",
+            "在 Response 中，用 HTTP 101 响应码回应，确认升级到 WebSocket 协议。",
+            "Sec-WebSocket-Accept 是经过服务器确认后，并且加密之后的 Sec-WebSocket-Key。"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n09",
+      "category": "cross_domain",
+      "question": "笔记里讲“握手”的那几篇里，TLS 1.3 的握手阶段客户端和服务端到底各发哪些消息、几个往返就能完成？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+          "anchors": [
+            "握手可以被认为有三个阶段（见上图）：",
+            "在密钥交换阶段，Client 会发送 ClientHello 消息",
+            "随后 Server 会发送两个消息来建立 Server 参数：",
+            "接收到 Server 的消息之后，Client 会响应它的认证消息",
+            "握手的其余消息与带 PSK 会话恢复的 1-RTT 握手消息相同。"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-begin.md",
+          "anchors": [
+            "握手协议由多个子消息构成，服务端和客户端第一次完成一次握手需要 2-RTT。",
+            "TLS 1.3 的 0-RTT 是一个全新的概念。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n10",
+      "category": "cross_domain",
+      "question": "说到“缓存”，我想找的是实现淘汰策略的那种数据结构写法，不是网络或 HTTP 那边的缓存。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/LRU_LFU_interview.md",
+          "anchors": [
+            "LRU 要求查询尽量高效，O(1) 内查询。那肯定选用 map 查询",
+            "LRU 更新和插入新页面都发生在链表首，删除页面都发生在链表尾",
+            "Index Priority Queue = map + Priority Queue，仅此而已",
+            "LRU 的最优解是 map + 双向链表，LFU 的最优解是 2 个 map + 多个双向链表"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n11",
+      "category": "cross_domain",
+      "question": "“协程”在 C++ 新标准里是怎么支持的？co_await 之类的关键字怎么用？不是 Go 那边的。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "modern-cpp/book/zh-cn/10-cpp20.md",
+          "anchors": [
+            "使用了 `co_await`、`co_yield` 或 `co_return`，它就是一个协程",
+            "下面是一个最小的惰性生成器，利用 `co_yield` 逐个产出值",
+            "for (int i = a; i < b; ++i) co_yield i;"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n12",
+      "category": "cross_domain",
+      "question": "讲“编码”的笔记里，把整数用变长方式存、让小数字更省字节的那种编码，是哪一篇讲的？别给我文字字符编码。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+          "anchors": [
+            "Varint 是一种紧凑的表示数字的方法。它用一个或多个字节来表示一个数字，值越小的数字使用越少的字节数。",
+            "300 如果用 int32 表示，需要 4 个字节，现在用 Varint 表示，只需要 2 个字节了。缩小了一半！",
+            "Zigzag(n) = (n << 1) ^ (n >> 31), n 为 sint32 时"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+          "anchors": [
+            "针对有符号的 sint32 ，采取的是先 Zigzag，然后在 Varint 的处理方式。",
+            "func (p *Buffer) EncodeVarint(x uint64) error {"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n13",
+      "category": "cross_domain",
+      "question": "“反射”这个概念，在 Go 里 reflect 包具体怎么通过接口值拿到类型和值，不是 C++ 那边的编译期反射展望。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/go_reflection.md",
+          "anchors": [
+            "先将对象传递给内部的空接口，即将类型转换成空接口 emptyInterface",
+            "eface := *(*emptyInterface)(unsafe.Pointer(&i))",
+            "先将入参 interface 强转成 emptyInterface",
+            "TypeOf() 方法设计成返回 interface 而不是返回 rtype 类型的数据结构是有讲究的"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Go/go_interface.md",
+          "anchors": [
+            "基于它的动态类型转换实现了反射特性",
+            "空接口的主要目的有 2 个，一是实现“泛型”，二是使用反射"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n14",
+      "category": "multi_doc",
+      "question": "把 TLS 1.3 里的 0-RTT、Alert 协议、向后兼容、记录协议这些各自讲什么，帮我找出系列里相关的几篇。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+          "anchors": [
+            "TLS不为 0-RTT 数据提供固有的重放保护",
+            "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Alert_Protocol.md",
+          "anchors": [
+            "TLS 提供 alert 内容类型用来表示关闭信息和错误。",
+            "Client 和 Server 必须共享连接结束的状态，以避免截断攻击。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+          "anchors": [
+            "TLS 协议为端点之间的版本协商提供了一个内置机制",
+            "如果收到 TLS 1.2 或更早版本的 ServerHello，则必须使导致连接失败。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Record_Protocol.md",
+          "anchors": [
+            "记录层将信息块分段为 TLSPlaintext 记录",
+            "在 TLS 1.3 中，与先前版本的 TLS 相反，所有密码都是“具有关联数据的认证加密”",
+            "所有加密的 TLS 记录都可以被填充，从而扩大 TLSCiphertext 的大小。"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-begin.md",
+          "anchors": [
+            "TLS 提供 alert 内容类型用来表示关闭信息和错误。",
+            "TLS 记录层协议在整个 TLS 协议中的定位如下：",
+            "(在 TLS 1.3 中这个协议已经删除，为了兼容 TLS 老版本，可能还会存在)"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-extensions.md",
+          "anchors": [
+            "Client 可以在其第一个消息中发送应用数据。如果 Client 选择这么做，则必须发送",
+            "Server 接收 \"early\\_data\" 扩展必须以下面三种方式之一操作："
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-key-cipher.md",
+          "anchors": [
+            "write\\_iv 最终用于 0-RTT 的加密和解密。",
+            "TLS 1.3 0-RTT 密钥计算流程如下："
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-record-layer.md",
+          "anchors": [
+            "这篇文章我们重点来讨论一下 TLS 1.2 和 TLS 1.3 在记录层上的不同。",
+            "TLS 记录层协议处理上层传来的消息，处理步骤主要分为 4 步：",
+            "在 TLS 1.3 中，只有一种加密和完整性保护的方法了"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Compliance_Requirements.md",
+          "anchors": [
+            "TLS 1.3 中有一些密码套件是强制必须实现的。",
+            "TLS 1.3 中有一些扩展是强制必须实现的。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Cryptographic_Computations.md",
+          "anchors": [
+            "HKDF-Extract 和 HKDF-Expand 函数，以及下面定义的函数"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Implementation_Notes.md",
+          "anchors": [
+            "TLS 需要加密安全的伪随机数生成器(CSPRNG)。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+          "anchors": [
+            "在多个连接之间不能保证不存在重放攻击。",
+            "0-RTT 的数据是没有前向安全性的",
+            "TLS 1.3 的标准中取代和废除了以前版本的 TLS",
+            "增加了一个 0-RTT 模式，为一些应用数据在连接建立阶段节省了一次往返"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_RFC8446.md",
+          "anchors": [
+            "## 8. 0-RTT and Anti-Replay",
+            "## 6. Alert Protocol"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Security_Properties.md",
+          "anchors": [
+            "可重复使用的 0-RTT 数据对使用 TLS 的应用程序提出了许多安全威胁",
+            "导致副作用（例如，购买物品或转移金钱）的动作被重复复制，从而损害站点或用户",
+            "Server 在不保留过多的状态的条件下，无法保证握手的唯一性(不可重复性)",
+            "ClientHello 的重放产生了相同的早期 exporter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n15",
+      "category": "multi_doc",
+      "question": "Protobuf 的编码方式和解码过程分别是怎么回事？我想把两头都看一遍。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+          "anchors": [
+            "反序列化的实现完全是序列化实现的逆过程。",
+            "反序列化 string 先把 length 序列化出来，通过 DecodeVarint 的方式。",
+            "Protocol Buffer 序列化采用 Varint、Zigzag 方法，压缩 int 型整数和带符号的整数。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+          "anchors": [
+            "Varint 的解码算法应该是这样的：（实际就是编码的逆过程）",
+            "key 的计算方法是 `(field_number << 3) | wire_type`",
+            "编码的时候会默认转换为 T-L-V (Tag - Length - Value)的形式"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n16",
+      "category": "multi_doc",
+      "question": "对称加密、公钥加密、数字签名、哈希这几种密码学原语在 HTTPS 里各担什么角色？有没有成系列的笔记可以串起来读？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-asymmetric-encryption.md",
+          "anchors": [
+            "混合密码系统 (hybrid crytosystem) 是将对称密码和公钥密码的优势相结合的方法。",
+            "公钥密码虽然解决了密钥配送的问题，但是并不意味着它解决了所有问题。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-digital-signature.md",
+          "anchors": [
+            "数字签名相当于现实世界中的盖章、签名的功能在计算机世界中进行实现的技术。",
+            "SSL/TLS 在认证服务器身份的时候会使用服务器证书，服务器证书就是加上了数字签名的服务器公钥。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-one-way-hash.md",
+          "anchors": [
+            "单向散列函数就是一种采集文件“指纹”的技术。",
+            "数字签名一般不会对整个消息内容进行直接施加数字签名"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-symmetric-encryption.md",
+          "anchors": [
+            "DES (Data Encryption Standard) 是 1977 年美国联邦信息处理标准",
+            "是取代前任标准 DES 而成为新标准的一种对称密码算法",
+            "手机上使用 ChaCha20-poly1305，电脑上使用 AES-128-GCM"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-begin.md",
+          "anchors": [
+            "对称密钥加密（Symmetric-Key Encryption），加密的加密和解密使用同一密钥。",
+            "HTTPS 采用混合的加密机制，使用公开密钥加密用于传输对称密钥，之后使用对称密钥加密进行通信。",
+            "HTTPS 通过使用  **证书**  来对通信方进行认证。",
+            "TLS / SSL 提供报文摘要功能来验证完整性。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-cipherkey.md",
+          "anchors": [
+            "在 HTTPS 中 TLS 握手中仅限于本次通信的一次性密钥，下次就不能使用了。",
+            "在数字签名中，签名的生成和验证使用不同的密钥。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-cryptography-overview.md",
+          "anchors": [
+            "**对称密码** (symmetric cryptography)是指在加密和解密时使用同一密钥的方式。",
+            "**公钥密码** (public-key cryptography)则是指在加密和解密时使用不同密钥的方式。",
+            "单向散列函数并不是为了保证消息的机密性，而是**完整性**(integrity)。",
+            "数字签名类似现实世界中的签名和盖章"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-digital-certificate.md",
+          "anchors": [
+            "证书是将公钥当做一条消息，由一个可信的第三方",
+            "认证机构是在**完全不可信的状态下创造出信任关系**。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-message-authentication-code.md",
+          "anchors": [
+            "如果同时需要识别出篡改和伪装，即要确认消息的完整性，又要对消息进行认证，这种情况下就需要消息认证码",
+            "SSL/TLS 对通信内容的认证和完整性校验也用了消息认证码。",
+            "数字签名保证消息的一致性，完整性，没有被篡改，并且不存在中间人伪装，并且能防止抵赖。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-random-number.md",
+          "anchors": [
+            "用随机数的目的是为了**提高密文的不可预测性，让攻击者无法一眼看穿**。",
+            "用于防御重放攻击和分组密码中的 CTR 模式"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Cryptographic_Computations.md",
+          "anchors": [
+            "对于 X25519 和 X448，ECDH 计算如下：",
+            "一旦计算出了从给定 secret 派生出的所有值，就应该删除该 secret。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Implementation_Notes.md",
+          "anchors": [
+            "对称密码套件定义了一对 AEAD 算法和与 HKDF 一起使用的哈希算法。",
+            "您是否在制作签名后验证签名，以防止 RSA-CRT 密钥泄漏"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n17",
+      "category": "multi_doc",
+      "question": "Google S2 从 CellID 生成、邻居计算、最近公共祖先到区域覆盖，整套是怎么把球面点映射到索引上的？要把这个系列的几篇都找出来。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/go_s2_CellID.md",
+          "anchors": [
+            "上面短短两句话就构造了一个 64 位的CellID",
+            "H(face,i,j) -> CellID 总共有5步转换",
+            "后生成的放在低位的方式拼接成最终的 CellID",
+            "循环，从头开始依次取出 i ，j 的4位二进制位"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Go/go_s2_Hilbert_neighbor.md",
+          "anchors": [
+            "那么怎么求四叉树上任意一点的希尔伯特曲线邻居呢？",
+            "最后回来文章开头问的那个问题中。如何在四叉树上如何求希尔伯特曲线的邻居 ？"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Go/go_s2_lowest_common_ancestor.md",
+          "anchors": [
+            "关于 CellID 的计算，还有很关键的一部分就是查找最近公共祖先的问题。",
+            "想查找两个 Level 的最近公共祖先的问题可以转化为从左往右查找两个二进制串最长公共序列",
+            "第一步，先对两个 CellID 进行异或，找到不同的二进制位分别在那些位置上。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Go/go_s2_regionCoverer.md",
+          "anchors": [
+            "这篇不出意外就是 Google S2 整个系列的最终篇了。这篇里面会把 regionCoverer 算法都讲解清楚。",
+            "**从立方体的6个面开始。丢弃任何与该区域不相交的形状。然后重复选择与形状相交的最大单元格并将其细分**。",
+            "RegionCoverer 主要是要找到一个能覆盖当前区域的近似最优解(为何不是最优解？)"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Go/go_s2_De_Bruijn.md",
+          "anchors": [
+            "在 Google S2 中也是这个作用。",
+            "上述代码也是 Google S2 中的源码，它也是直接利用德布鲁因序列来查找末尾1所在的位。"
+          ]
+        },
+        {
+          "path": "halfrost/contents/Go/go_s2_fast_find.md",
+          "anchors": [
+            "S2被设计为在大型地理数据集上具有良好的性能。大多数操作使用内存中边缘索引数据结构（S2ShapeIndex）进行加速。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n18",
+      "category": "multi_doc",
+      "question": "我想系统比较一下 yihui 写的几种“一点 JavaScript 加 CSS 就能搞定”的网页小功能，比如折叠、复制按钮、选项卡、暗色模式，各自怎么实现的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yihui-en/content/en/2023-09-19-code-folding.md",
+          "anchors": [
+            "Code Folding with 6 Lines of Vanilla JavaScript",
+            "`<details>` element containing a `<summary>`,",
+            "Personally I'm happy with this general solution."
+          ]
+        },
+        {
+          "path": "yihui-en/content/en/2023-09-20-copy-button.md",
+          "anchors": [
+            "navigator.clipboard.writeText(el.innerText);",
+            "the target element needs to have `position: relative`",
+            "This is a general solution that can be applied to any"
+          ]
+        },
+        {
+          "path": "yihui-en/content/en/2023-09-25-dark-mode.md",
+          "anchors": [
+            "You can invert the colors of everything with a single CSS",
+            "@media (prefers-color-scheme: dark) {",
+            "you can invert visual elements like images one more"
+          ]
+        },
+        {
+          "path": "yihui-en/content/en/2023-10-12-section-tabsets.md",
+          "anchors": [
+            "The mechanism of tabsets is fairly simple. It boils down to",
+            "With some simple CSS, we can control the visibility of panes",
+            "When the *i*-th link is clicked, the *i*-th pane will"
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "yihui-en/content/en/2023-09-14-auto-fullwidth.md",
+          "anchors": [
+            "I wrote [some JS",
+            "The JS code will add a class name `fullwidth` to elements"
+          ]
+        },
+        {
+          "path": "yihui-en/content/en/2023-09-21-snap-slides.md",
+          "anchors": [
+            "can we use this",
+            "Basically, it enables elements to \"snap\" as you",
+            "The snap slides framework is very lightweight."
+          ]
+        },
+        {
+          "path": "yihui-en/content/en/2023-11-07-dl-fieldset.md",
+          "anchors": [
+            "With [a few lines of",
+            "Then my JS code will convert it to:"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n19",
+      "category": "vague_memory",
+      "question": "我记得有篇讲一个“序列”的，说它很神奇，好像在 Google 那个地理索引库里用到了，还能用在别的领域，名字有点像个人名。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/go_s2_De_Bruijn.md",
+          "anchors": [
+            "它在 Google S2 中是如何使用的以及它在图论中，其他领域中的应用。",
+            "德布鲁因序列用的比较广泛的一点应用就是 位扫描器。在 Google S2 中也是这个作用。",
+            "De Bruijn 序列的奇妙不仅体现在魔术上。"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n20",
+      "category": "vague_memory",
+      "question": "好像有一篇是作者在离开一家工作了十多年的公司时写的，大概是讲心情和下一步打算，具体是哪篇来着？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yihui-en/content/en/2024-01-03-bye-rstudio.md",
+          "anchors": [
+            "After more than 10 years at RStudio/Posit, the time has come",
+            "for me to explore other opportunities.",
+            "Since I'm no longer a Posit employee, I'm facing some"
+          ]
+        }
+      ],
+      "nice_to_have": []
+    },
+    {
+      "id": "n21",
+      "category": "unanswerable",
+      "question": "gRPC 的流式调用和 HTTP/2 多路复用是怎么配合的？服务端流和双向流怎么做背压？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2-HTTP-Frames.md",
+          "anchors": [
+            "流的多路复用意味着在同一连接中来自各个流的数据包会被混合在一起。",
+            "接收者通告他们准备在 stream 流以及整个连接上接收多少个八位字节。",
+            "TCP 流控制既不够精细，也无法提供必要的应用级 API 来调节各个数据流的传输。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n22",
+      "category": "unanswerable",
+      "question": "HTTP/3 里 QPACK 头部压缩和 HPACK 相比，怎么解决队头阻塞问题？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTP_2_Header-Compression.md",
+          "anchors": [
+            "动态字典上下文有关，需要为每个 HTTP/2 连接维护不同的字典。",
+            "在同一个连接上产生的请求和响应越多，动态字典累积的越全，头部压缩的效果就越好。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "n23",
+      "category": "unanswerable",
+      "question": "Go 的 GMP 调度器是怎么做工作窃取和抢占的？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": []
+    },
+    {
+      "id": "n24",
+      "category": "unanswerable",
+      "question": "What did I write about moving my blog from Hugo to another static site generator like Astro or Eleventy?",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": []
+    },
+    {
+      "id": "n25",
+      "category": "unanswerable",
+      "question": "有没有写过 Rust 或者 Python 里 asyncio 事件循环的原理？我想找协程调度那部分。",
       "keywords": [],
       "unanswerable": true,
       "must_have": [],
