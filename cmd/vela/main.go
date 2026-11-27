@@ -86,6 +86,7 @@ type serveConfig struct {
 	Listen                 string
 	NoStartupSync          bool
 	LowConfidenceThreshold float64
+	IgnorePatterns         []string
 
 	EmbedEnabled bool
 	Embed        inference.EmbedConfig
@@ -99,11 +100,13 @@ func parseServeFlags(args []string, stderr io.Writer) (serveConfig, error) {
 	fs.SetOutput(stderr)
 
 	var cfg serveConfig
+	var ignoreFlags stringSliceFlag
 	fs.StringVar(&cfg.Root, "root", "", "Knowledge base root directory (required)")
 	fs.StringVar(&cfg.DB, "db", "", "SQLite cache database path (required)")
 	fs.StringVar(&cfg.Listen, "listen", defaultListenAddr, "HTTP listen address")
 	fs.BoolVar(&cfg.NoStartupSync, "no-startup-sync", false, "Disable asynchronous startup sync")
 	fs.Float64Var(&cfg.LowConfidenceThreshold, "low-confidence-threshold", 0.25, "Calibrated reranker score threshold below which search flags low_confidence (0, 1]")
+	fs.Var(&ignoreFlags, "ignore", "Path, directory (trailing /), or glob pattern to exclude (repeatable; merged with .velaignore)")
 
 	fs.StringVar(&cfg.Embed.BaseURL, "embed-url", "", "External /v1/embeddings base URL")
 	fs.StringVar(&cfg.Embed.Model, "embed-model", "", "External embedding model name")
@@ -166,6 +169,7 @@ func parseServeFlags(args []string, stderr io.Writer) (serveConfig, error) {
 	if math.IsNaN(cfg.LowConfidenceThreshold) || math.IsInf(cfg.LowConfidenceThreshold, 0) || cfg.LowConfidenceThreshold <= 0 || cfg.LowConfidenceThreshold > 1 {
 		return serveConfig{}, fmt.Errorf("serve: --low-confidence-threshold must be in (0, 1] (got %v)", cfg.LowConfidenceThreshold)
 	}
+	cfg.IgnorePatterns = []string(ignoreFlags)
 
 	return cfg, nil
 }
@@ -206,6 +210,7 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		Reranker:               reranker,
 		StartAutoSync:          !cfg.NoStartupSync,
 		LowConfidenceThreshold: cfg.LowConfidenceThreshold,
+		IgnorePatterns:         cfg.IgnorePatterns,
 	})
 	if err != nil {
 		_ = st.Close()

@@ -56,6 +56,9 @@ type Config struct {
 	// SearchResult.LowConfidence is flagged. Values <= 0 default to 0.25;
 	// values > 1 (or NaN) are rejected by New.
 	LowConfidenceThreshold float64
+	// IgnorePatterns specifies optional path/directory/glob ignore patterns
+	// merged with any .velaignore file in RootDir.
+	IgnorePatterns []string
 }
 
 // Engine owns the live index snapshot and coordinates all read and sync operations.
@@ -67,6 +70,7 @@ type Engine struct {
 	embedder               Embedder
 	reranker               Reranker
 	lowConfidenceThreshold float64
+	ignorePatterns         []string
 
 	snap atomic.Pointer[engineSnapshot]
 
@@ -130,6 +134,10 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 		lowConfThresh = defaultLowConfThresh
 	}
 
+	if _, err := newIgnoreMatcher(cfg.IgnorePatterns); err != nil {
+		return nil, fmt.Errorf("engine: invalid IgnorePatterns: %w", err)
+	}
+
 	rootFS, err := os.OpenRoot(rootReal)
 	if err != nil {
 		return nil, fmt.Errorf("engine: open root %q: %w", rootReal, err)
@@ -144,6 +152,7 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 		embedder:               cfg.Embedder,
 		reranker:               cfg.Reranker,
 		lowConfidenceThreshold: lowConfThresh,
+		ignorePatterns:         append([]string(nil), cfg.IgnorePatterns...),
 		runCtx:                 runCtx,
 		runCancel:              runCancel,
 	}
@@ -270,6 +279,13 @@ func (e *Engine) Get(ctx context.Context, req model.GetRequest) (model.GetResult
 	if !isEligibleMarkdownPath(relPath) {
 		return model.GetResult{}, fmt.Errorf("engine: path %q is not an eligible markdown file: %w", req.Path, fs.ErrInvalid)
 	}
+	matcher, err := e.loadIgnoreMatcher()
+	if err != nil {
+		return model.GetResult{}, err
+	}
+	if matcher.MatchFile(relPath) {
+		return model.GetResult{}, fmt.Errorf("engine: path %q is ignored: %w", req.Path, fs.ErrInvalid)
+	}
 	if req.StartLine < 0 || req.EndLine < 0 {
 		return model.GetResult{}, fmt.Errorf("engine: start_line and end_line must be non-negative: %w", fs.ErrInvalid)
 	}
@@ -329,7 +345,11 @@ func (e *Engine) Status(ctx context.Context) (model.StatusResult, error) {
 	syncing := e.running != nil
 	e.syncMu.Unlock()
 
-	diskFiles, err := scanDiskFiles(ctx, e.rootReal)
+	matcher, err := e.loadIgnoreMatcher()
+	if err != nil {
+		return model.StatusResult{}, fmt.Errorf("engine: load ignore rules: %w", err)
+	}
+	diskFiles, err := scanDiskFiles(ctx, e.rootReal, matcher)
 	if err != nil {
 		return model.StatusResult{}, fmt.Errorf("engine: scan disk for status: %w", err)
 	}
@@ -483,7 +503,7 @@ func isEligibleMarkdownPath(relSlash string) bool {
 // directories, node_modules, non-regular files, and symlinks escaping rootReal
 // are skipped. Unexpected I/O or permission errors are returned rather than
 // silently treating files as deleted.
-func scanDiskFiles(ctx context.Context, rootReal string) ([]diskFile, error) {
+func scanDiskFiles(ctx context.Context, rootReal string, matcher *ignoreMatcher) ([]diskFile, error) {
 	var files []diskFile
 	err := filepath.WalkDir(rootReal, func(p string, d fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
@@ -504,6 +524,13 @@ func scanDiskFiles(ctx context.Context, rootReal string) ([]diskFile, error) {
 			if isExcludedDirName(name) {
 				return filepath.SkipDir
 			}
+			relDir, relErr := filepath.Rel(rootReal, p)
+			if relErr != nil {
+				return relErr
+			}
+			if matcher != nil && matcher.MatchDir(filepath.ToSlash(relDir)) {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 
@@ -512,7 +539,7 @@ func scanDiskFiles(ctx context.Context, rootReal string) ([]diskFile, error) {
 			return err
 		}
 		relSlash := filepath.ToSlash(rel)
-		if !isEligibleMarkdownPath(relSlash) {
+		if !isEligibleMarkdownPath(relSlash) || (matcher != nil && matcher.MatchFile(relSlash)) {
 			return nil
 		}
 

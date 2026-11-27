@@ -1,14 +1,16 @@
-# Reusable single-KB vela serve template.
+# Reusable single-KB deployment template for vela.
 #
-# Launch any number of isolated KB instances from this one file by varying
-# -p <project-name> and --env-file <kb>.env (see docker/kb-eval.env.example):
+# Launch any number of physically isolated knowledge base instances from this
+# single file by giving each KB its own -p <project-name> and --env-file:
 #
-#   docker compose -f docker/compose.serve.yml --env-file docker/kb-eval.env.example -p vela-test up -d --build
+#   docker compose -f docker/deploy/compose.yml --env-file <kb>.env -p vela-<name> up -d --build
+#
+# See docker/deploy/kb.env.example for the minimal 2-line configuration.
 #
 services:
   vela:
     build:
-      context: ..
+      context: ../..
       dockerfile: docker/Dockerfile
       target: runtime
     image: vela:v2

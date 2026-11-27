@@ -1,0 +1,153 @@
+package engine
+
+import (
+	"bufio"
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"strings"
+)
+
+const velaIgnoreFile = ".velaignore"
+
+type ignoreRule struct {
+	pattern  string
+	dirOnly  bool
+	hasSlash bool
+}
+
+// ignoreMatcher evaluates combined CLI --ignore and .velaignore patterns
+// against normalized slash-separated relative paths.
+type ignoreMatcher struct {
+	rules []ignoreRule
+}
+
+func newIgnoreMatcher(patterns []string) (*ignoreMatcher, error) {
+	rules := make([]ignoreRule, 0, len(patterns))
+	for _, raw := range patterns {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.ReplaceAll(line, "\\", "/")
+		dirOnly := strings.HasSuffix(line, "/")
+		line = strings.TrimPrefix(line, "/")
+		line = strings.TrimSuffix(line, "/")
+		line = path.Clean(line)
+		if line == "" || line == "." || line == ".." || strings.HasPrefix(line, "../") {
+			continue
+		}
+		// Validate glob syntax upfront so malformed patterns fail fast.
+		if _, err := path.Match(line, "probe"); err != nil {
+			return nil, fmt.Errorf("invalid ignore pattern %q: %w", raw, err)
+		}
+		rules = append(rules, ignoreRule{
+			pattern:  line,
+			dirOnly:  dirOnly,
+			hasSlash: strings.Contains(line, "/"),
+		})
+	}
+	return &ignoreMatcher{rules: rules}, nil
+}
+
+// loadIgnoreMatcher reads optional .velaignore from rootFS and merges it with
+// static CLI IgnorePatterns. Reading on demand means edits to .velaignore take
+// effect on the next sync/status/get without restarting vela serve.
+func (e *Engine) loadIgnoreMatcher() (*ignoreMatcher, error) {
+	patterns := make([]string, 0, len(e.ignorePatterns)+8)
+	patterns = append(patterns, e.ignorePatterns...)
+
+	if e.rootFS != nil {
+		f, err := e.rootFS.Open(velaIgnoreFile)
+		if err != nil {
+			if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, fs.ErrNotExist) {
+				return nil, fmt.Errorf("engine: open %s: %w", velaIgnoreFile, err)
+			}
+		} else {
+			defer f.Close()
+			info, statErr := f.Stat()
+			if statErr != nil {
+				return nil, fmt.Errorf("engine: stat %s: %w", velaIgnoreFile, statErr)
+			}
+			if info.Mode().IsRegular() {
+				data, readErr := io.ReadAll(io.LimitReader(f, 1<<20))
+				if readErr != nil {
+					return nil, fmt.Errorf("engine: read %s: %w", velaIgnoreFile, readErr)
+				}
+				sc := bufio.NewScanner(bytes.NewReader(data))
+				for sc.Scan() {
+					patterns = append(patterns, sc.Text())
+				}
+				if err := sc.Err(); err != nil {
+					return nil, fmt.Errorf("engine: scan %s: %w", velaIgnoreFile, err)
+				}
+			}
+		}
+	}
+
+	return newIgnoreMatcher(patterns)
+}
+
+// MatchDir reports whether a normalized relative directory path (e.g. "docker"
+// or "topics/drafts") should be skipped during traversal.
+func (m *ignoreMatcher) MatchDir(relDirSlash string) bool {
+	if m == nil || len(m.rules) == 0 || relDirSlash == "" || relDirSlash == "." {
+		return false
+	}
+	base := path.Base(relDirSlash)
+	for _, r := range m.rules {
+		if r.hasSlash {
+			if matched, _ := path.Match(r.pattern, relDirSlash); matched {
+				return true
+			}
+			continue
+		}
+		if matched, _ := path.Match(r.pattern, relDirSlash); matched {
+			return true
+		}
+		if matched, _ := path.Match(r.pattern, base); matched {
+			return true
+		}
+	}
+	return false
+}
+
+// MatchFile reports whether a normalized relative file path (e.g. "AGENTS.md"
+// or "docker/README.md") is ignored.
+func (m *ignoreMatcher) MatchFile(relFileSlash string) bool {
+	if m == nil || len(m.rules) == 0 || relFileSlash == "" {
+		return false
+	}
+	parts := strings.Split(relFileSlash, "/")
+	// Check every ancestor directory prefix first.
+	for i := 1; i < len(parts); i++ {
+		prefix := strings.Join(parts[:i], "/")
+		if m.MatchDir(prefix) {
+			return true
+		}
+	}
+
+	base := parts[len(parts)-1]
+	for _, r := range m.rules {
+		if r.dirOnly {
+			continue
+		}
+		if r.hasSlash {
+			if matched, _ := path.Match(r.pattern, relFileSlash); matched {
+				return true
+			}
+			continue
+		}
+		if matched, _ := path.Match(r.pattern, relFileSlash); matched {
+			return true
+		}
+		if matched, _ := path.Match(r.pattern, base); matched {
+			return true
+		}
+	}
+	return false
+}

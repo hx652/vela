@@ -1,13 +1,19 @@
+# Development & test container for building and testing vela without a host Go toolchain.
+#
+# Examples:
+#   docker compose -f docker/dev/compose.yml run --rm dev go test -race ./...
+#   docker compose -f docker/dev/compose.yml run --rm dev go build -o bin/vela ./cmd/vela
+#
 services:
   dev:
     build:
-      context: ..
+      context: ../..
       dockerfile: docker/Dockerfile
       target: dev
     working_dir: /workspace
     user: "${UID:-1000}:${GID:-1000}"
     volumes:
-      - ..:/workspace
+      - ../..:/workspace
       - go-mod-cache:/go/pkg/mod
       - go-build-cache:/cache/go-build
     environment:

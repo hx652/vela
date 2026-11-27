@@ -49,12 +49,13 @@ internal/
 
 - **Canonical index text**: `model.BuildIndexText(title, headingChain, text)` is the single source of truth used by BM25 tokenization, Embedding input, and Reranker document input.
 - **Embedding cache key**: `model.EmbeddingCacheKey(indexText, embedFingerprint)` = `SHA256(embedFingerprint + "\x00" + indexText)`. Changing title, heading, body, or embedder fingerprint automatically invalidates that chunk's cached vector.
-- **Summary pseudo-chunk**: When a document has a non-empty `Summary` (or `Title`), emit a dedicated high-density pseudo-chunk (`IsSummary: true`, `StartLine: 1`, `EndLine: frontmatter/header end`) combining `title + summary` so cross-section queries still match the document.
+- **Summary pseudo-chunk & minimum chunk size**: When a document has a non-empty `Summary` (or `Title`), emit a dedicated high-density pseudo-chunk (`IsSummary: true`) combining `title + summary`. Short adjacent body fragments (`< 180` runes) within the same section are merged (up to `1200` runes) so probe snippets remain self-contained.
+- **Ignore rules (`.velaignore` + `--ignore`)**: Non-`.md` files (attachments), hidden directories, and `node_modules` are always excluded. Additional per-KB exclusions are loaded from `<root>/.velaignore` (re-read dynamically on `sync`/`status`/`get`) and merged with static `--ignore` CLI flags; `sync`, `status`, and `get` enforce the exact same eligibility filter.
 - **Markdown links**: Document-to-document (`FromPath -> ToPath`), carrying trimmed & truncated `ContextLine` (max 150 runes). Returned on `get` as `Inlinks` and `Outlinks`, grouped by peer path (capped to 2 context lines per peer).
 - **BM25**: Pure in-memory inverted index with CJK bigram + ASCII word tokenizer (zero query syntax exposed; keywords are plain terms tokenized identically to documents).
-- **Fusion & Reranking**:
+- **Fusion, Reranking & Document Panorama**:
   - When Embedding is enabled: fuse BM25 and Vector chunk rankings via strictly monotonic RRF (`1 / (60 + rank)`).
-  - Cap chunks per document (e.g., max 3 chunks per doc) before selecting top ~25–30 candidate chunks for Reranker so long documents never crowd out shorter notes.
-  - When Reranker is enabled: send `(question, [candidate.IndexText...])` in a single `/v1/rerank` call; convert raw logits via sigmoid `1 / (1 + exp(-x))` when scores are logits (configurable/auto-handled cleanly in `inference`) and rank by rerank score.
-  - Aggregate back to document-level `SearchHit`s (keeping the highest-scoring non-summary or best representative chunk per doc).
-  - **Low confidence**: Never hide weak matches with an empty result when docs exist; return top 2–3 closest hits with `LowConfidence: true` and an explicit `LowConfidenceReason`.
+  - Cap chunks per document (max 3 chunks per doc) before selecting top 36 candidate chunks for Reranker so long documents never crowd out shorter notes while preserving multi-section coverage.
+  - When Reranker is enabled: send `(question, [candidate.IndexText...])` in a single `/v1/rerank` call; convert raw logits via sigmoid `1 / (1 + exp(-x))` (default) and rank by rerank score.
+  - Aggregate back to document-level `SearchHit`s: preserve the document's best score across all chunks (including `IsSummary`), but select the highest-scoring **body** chunk for `HeadingChain`/`StartLine`/`EndLine`/`Snippet`, and attach `Summary`, `TotalLines`, and up to 3 `OtherLocations` (additional matching body section/line ranges).
+  - **Honest confidence calibration**: `ConfidenceCalibrated` is `true` only when Reranker is enabled, comparing top score against configurable `--low-confidence-threshold` (default `0.25`) and still returning top 2–3 closest hits when docs matched. Without Reranker, `ConfidenceCalibrated` is `false` and `LowConfidence` is flagged only on zero hits.

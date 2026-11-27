@@ -147,7 +147,11 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 	curSnap := e.snap.Load()
 	curMeta := curSnap.Meta()
 
-	diskFiles, err := scanDiskFiles(ctx, e.rootReal)
+	matcher, err := e.loadIgnoreMatcher()
+	if err != nil {
+		return model.SyncResult{}, fmt.Errorf("engine: sync load ignore rules: %w", err)
+	}
+	diskFiles, err := scanDiskFiles(ctx, e.rootReal, matcher)
 	if err != nil {
 		return model.SyncResult{}, fmt.Errorf("engine: sync scan: %w", err)
 	}
