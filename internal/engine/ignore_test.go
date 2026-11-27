@@ -63,6 +63,14 @@ func TestIgnoreMatcherRules(t *testing.T) {
 	}
 }
 
+func TestIgnoreMatcherRejectsUnsupportedSyntax(t *testing.T) {
+	for _, pat := range []string{"!keep.md", "  !AGENTS.md", "topics/**/*.md", "**/drafts/"} {
+		if _, err := newIgnoreMatcher([]string{pat}); err == nil {
+			t.Errorf("newIgnoreMatcher(%q) succeeded, want explicit unsupported syntax error", pat)
+		}
+	}
+}
+
 func TestEngineIgnoreViaVelaIgnoreFile(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()

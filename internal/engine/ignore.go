@@ -36,6 +36,12 @@ func newIgnoreMatcher(patterns []string) (*ignoreMatcher, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+		if strings.HasPrefix(line, "!") {
+			return nil, fmt.Errorf("unsupported negation pattern %q in %s: '!' rules are not supported", raw, velaIgnoreFile)
+		}
+		if strings.Contains(line, "**") {
+			return nil, fmt.Errorf("unsupported globstar pattern %q in %s: '**' is not supported", raw, velaIgnoreFile)
+		}
 		line = strings.ReplaceAll(line, "\\", "/")
 		leadingSlash := strings.HasPrefix(line, "/")
 		dirOnly := strings.HasSuffix(line, "/")
