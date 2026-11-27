@@ -14,7 +14,8 @@ import (
 const (
 	defaultSearchLimit    = 5
 	maxSearchLimit        = 50
-	retrievalLegTopK      = 60
+	minRetrievalLegTopK   = 120
+	retrievalLegTopKScale = 25
 	rrfK                  = 60.0
 	maxChunksPerDoc       = 3
 	maxRerankCandidates   = 25
@@ -81,14 +82,18 @@ func (e *Engine) Search(ctx context.Context, req model.SearchRequest) (model.Sea
 	}
 
 	snap := e.snap.Load()
+	if e.embedder != nil && snap.DocCount() > 0 && snap.Meta().EmbedFingerprint != e.embedder.Fingerprint() {
+		return model.SearchResult{}, errors.New("engine: embedding fingerprint mismatch; run sync before searching")
+	}
 	caps := e.capabilities()
+	legTopK := max(minRetrievalLegTopK, limit*retrievalLegTopKScale)
 
 	// BM25 leg.
 	bm25Terms := keywords
 	if len(bm25Terms) == 0 {
 		bm25Terms = []string{question}
 	}
-	bm25Hits := snap.SearchBM25(bm25Terms, retrievalLegTopK)
+	bm25Hits := snap.SearchBM25(bm25Terms, legTopK)
 
 	// Vector leg (strict fail-fast).
 	var vecHits []index.ScoredChunk
@@ -104,7 +109,7 @@ func (e *Engine) Search(ctx context.Context, req model.SearchRequest) (model.Sea
 		if len(qVec) == 0 {
 			return model.SearchResult{}, errors.New("engine: embedder returned empty query vector")
 		}
-		vecHits = snap.SearchVector(qVec, retrievalLegTopK)
+		vecHits = snap.SearchVector(qVec, legTopK)
 	}
 
 	candidates := fuseCandidates(bm25Hits, vecHits, e.embedder != nil)

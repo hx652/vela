@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -819,4 +820,310 @@ func TestConcurrentReadsDuringSyncUnderRace(t *testing.T) {
 
 	close(stop)
 	wg.Wait()
+}
+
+func TestSymlinkedVaultRoot(t *testing.T) {
+	ctx := context.Background()
+	realRoot := t.TempDir()
+	writeMD(t, realRoot, "note.md", "# Root Note\n\nInside real root.\n")
+	writeMD(t, realRoot, "sub/nested.md", "# Nested Note\n\nNested content.\n")
+
+	linkParent := t.TempDir()
+	linkRoot := filepath.Join(linkParent, "vault-link")
+	if err := os.Symlink(realRoot, linkRoot); err != nil {
+		t.Fatalf("symlink vault root: %v", err)
+	}
+
+	st := openTestStore(t)
+	eng, err := engine.New(ctx, engine.Config{RootDir: linkRoot, Store: st})
+	if err != nil {
+		t.Fatalf("engine.New with symlinked root: %v", err)
+	}
+	defer func() { _ = eng.Close() }()
+
+	res1, err := eng.Sync(ctx)
+	if err != nil {
+		t.Fatalf("Sync 1: %v", err)
+	}
+	if res1.Added != 2 || res1.Deleted != 0 {
+		t.Fatalf("expected Added=2 Deleted=0 on symlinked root, got %+v", res1)
+	}
+
+	// Second sync must keep all docs intact (never wipe index).
+	res2, err := eng.Sync(ctx)
+	if err != nil {
+		t.Fatalf("Sync 2: %v", err)
+	}
+	if res2.Unchanged != 2 || res2.Deleted != 0 {
+		t.Fatalf("expected Unchanged=2 Deleted=0 on re-sync, got %+v", res2)
+	}
+
+	listRes, err := eng.List(ctx, model.ListRequest{})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if listRes.Count != 2 {
+		t.Fatalf("expected 2 docs listed, got %d", listRes.Count)
+	}
+
+	got, err := eng.Get(ctx, model.GetRequest{Path: "sub/nested.md"})
+	if err != nil {
+		t.Fatalf("Get sub/nested.md: %v", err)
+	}
+	if got.NotIndexed || got.ModifiedSinceSync || !strings.Contains(got.Content, "Nested content") {
+		t.Fatalf("unexpected Get result on symlinked root: %+v", got)
+	}
+
+	status, err := eng.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status: %v", err)
+	}
+	if status.PendingAdded != 0 || status.PendingModified != 0 || status.PendingDeleted != 0 {
+		t.Fatalf("expected zero pending changes on symlinked root, got %+v", status)
+	}
+}
+
+func TestGetRejectsNonMarkdownAndExcludedDirs(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	writeMD(t, root, "valid.md", "# Valid\n\nAllowed unindexed markdown.\n")
+	if err := os.WriteFile(filepath.Join(root, "secret.txt"), []byte("plain text"), 0o644); err != nil {
+		t.Fatalf("write secret.txt: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "config.json"), []byte(`{"a":1}`), 0o644); err != nil {
+		t.Fatalf("write config.json: %v", err)
+	}
+	writeMD(t, root, ".git/notes.md", "# Git Note\n")
+	writeMD(t, root, ".serena/cache.md", "# Serena Note\n")
+	writeMD(t, root, "node_modules/pkg/readme.md", "# Pkg Readme\n")
+
+	st := openTestStore(t)
+	eng, err := engine.New(ctx, engine.Config{RootDir: root, Store: st})
+	if err != nil {
+		t.Fatalf("engine.New: %v", err)
+	}
+	defer func() { _ = eng.Close() }()
+
+	for _, rejected := range []string{
+		"secret.txt",
+		"config.json",
+		".git/notes.md",
+		".serena/cache.md",
+		"node_modules/pkg/readme.md",
+	} {
+		_, err := eng.Get(ctx, model.GetRequest{Path: rejected})
+		if err == nil {
+			t.Fatalf("expected Get(%q) to be rejected", rejected)
+		}
+		if !errors.Is(err, fs.ErrInvalid) {
+			t.Fatalf("expected Get(%q) error to wrap fs.ErrInvalid, got %v", rejected, err)
+		}
+	}
+
+	// Unindexed eligible .md file must still be readable with NotIndexed=true.
+	got, err := eng.Get(ctx, model.GetRequest{Path: "valid.md"})
+	if err != nil {
+		t.Fatalf("Get valid.md: %v", err)
+	}
+	if !got.NotIndexed || !strings.Contains(got.Content, "Allowed unindexed markdown") {
+		t.Fatalf("expected unindexed valid.md content, got %+v", got)
+	}
+}
+
+func TestVaultRootMismatchOnNew(t *testing.T) {
+	ctx := context.Background()
+	rootA := t.TempDir()
+	rootB := t.TempDir()
+	writeMD(t, rootA, "a.md", "# Vault A\n\nContent A.\n")
+	writeMD(t, rootB, "b.md", "# Vault B\n\nContent B.\n")
+
+	st := openTestStore(t)
+	engA, err := engine.New(ctx, engine.Config{RootDir: rootA, Store: st})
+	if err != nil {
+		t.Fatalf("engine.New rootA: %v", err)
+	}
+	if _, err := engA.Sync(ctx); err != nil {
+		t.Fatalf("Sync rootA: %v", err)
+	}
+	_ = engA.Close()
+
+	// Opening another vault against rootA's store must fail immediately.
+	if engB, err := engine.New(ctx, engine.Config{RootDir: rootB, Store: st}); err == nil {
+		_ = engB.Close()
+		t.Fatal("expected engine.New to reject mismatched VaultRoot")
+	}
+
+	// Re-opening rootA via a symlink resolving to the same real path must succeed.
+	linkParent := t.TempDir()
+	linkA := filepath.Join(linkParent, "link-a")
+	if err := os.Symlink(rootA, linkA); err != nil {
+		t.Fatalf("symlink rootA: %v", err)
+	}
+	engA2, err := engine.New(ctx, engine.Config{RootDir: linkA, Store: st})
+	if err != nil {
+		t.Fatalf("engine.New symlink to rootA: %v", err)
+	}
+	_ = engA2.Close()
+}
+
+func TestSearchFailFastOnEmbeddingFingerprintMismatch(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeMD(t, root, "doc.md", "# Fingerprint Test\n\nVector search safety check.\n")
+
+	st := openTestStore(t)
+	embV1 := &fakeEmbedder{fp: "fp-v1", modelName: "embed-v1"}
+	eng1, err := engine.New(ctx, engine.Config{RootDir: root, Store: st, Embedder: embV1})
+	if err != nil {
+		t.Fatalf("engine.New v1: %v", err)
+	}
+	if _, err := eng1.Sync(ctx); err != nil {
+		t.Fatalf("Sync v1: %v", err)
+	}
+	_ = eng1.Close()
+
+	var queryCalled atomic.Bool
+	embV2 := &fakeEmbedder{
+		fp:        "fp-v2",
+		modelName: "embed-v2",
+		embedQueryFn: func(ctx context.Context, query string) ([]float32, error) {
+			queryCalled.Store(true)
+			return []float32{1, 0, 0}, nil
+		},
+	}
+	eng2, err := engine.New(ctx, engine.Config{RootDir: root, Store: st, Embedder: embV2})
+	if err != nil {
+		t.Fatalf("engine.New v2: %v", err)
+	}
+	defer func() { _ = eng2.Close() }()
+
+	_, err = eng2.Search(ctx, model.SearchRequest{Question: "safety"})
+	if err == nil {
+		t.Fatal("expected Search to fail fast on embedding fingerprint mismatch")
+	}
+	if !strings.Contains(err.Error(), "embedding fingerprint mismatch") {
+		t.Fatalf("unexpected error message: %v", err)
+	}
+	if queryCalled.Load() {
+		t.Fatal("EmbedQuery should not be invoked when fingerprint mismatches")
+	}
+
+	// After syncing with v2, Search succeeds.
+	if _, err := eng2.Sync(ctx); err != nil {
+		t.Fatalf("Sync v2: %v", err)
+	}
+	res, err := eng2.Search(ctx, model.SearchRequest{Question: "safety"})
+	if err != nil {
+		t.Fatalf("Search after v2 sync: %v", err)
+	}
+	if len(res.Hits) == 0 || res.Hits[0].Path != "doc.md" {
+		t.Fatalf("expected doc.md hit after v2 sync, got %+v", res.Hits)
+	}
+}
+
+func TestCloseRejectsNewAndPendingSyncUnderRace(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeMD(t, root, "doc.md", "# Close Test\n\nTesting shutdown boundary.\n")
+
+	passEntered := make(chan struct{})
+	emb := &fakeEmbedder{
+		fp: "fp-close",
+		embedDocsFn: func(ctx context.Context, texts []string) ([][]float32, error) {
+			select {
+			case <-passEntered:
+			default:
+				close(passEntered)
+			}
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	}
+
+	st := openTestStore(t)
+	eng, err := engine.New(ctx, engine.Config{RootDir: root, Store: st, Embedder: emb})
+	if err != nil {
+		t.Fatalf("engine.New: %v", err)
+	}
+
+	// Start in-flight pass 1.
+	pass1Err := make(chan error, 1)
+	go func() {
+		_, err := eng.Sync(ctx)
+		pass1Err <- err
+	}()
+	<-passEntered
+
+	// Enqueue pending pass 2 while pass 1 is blocked.
+	pendingErr := make(chan error, 1)
+	go func() {
+		_, err := eng.Sync(ctx)
+		pendingErr <- err
+	}()
+	time.Sleep(30 * time.Millisecond)
+
+	// Hammer Sync concurrently with Close under -race.
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				_, _ = eng.Sync(ctx)
+			}
+		}()
+	}
+
+	if err := eng.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	wg.Wait()
+
+	if err := <-pass1Err; err == nil {
+		t.Fatal("expected in-flight Sync to fail when Close cancels runCtx")
+	}
+	if err := <-pendingErr; !errors.Is(err, engine.ErrClosed) {
+		t.Fatalf("expected pending Sync to fail with ErrClosed, got %v", err)
+	}
+	if _, err := eng.Sync(ctx); !errors.Is(err, engine.ErrClosed) {
+		t.Fatalf("expected Sync after Close to return ErrClosed, got %v", err)
+	}
+}
+
+func TestStartupAutoSyncRecordsError(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeMD(t, root, "a.md", "# Startup Fail\n\nBody.\n")
+
+	emb := &fakeEmbedder{
+		fp: "fp-startup-err",
+		embedDocsFn: func(ctx context.Context, texts []string) ([][]float32, error) {
+			return nil, errors.New("upstream embedder down")
+		},
+	}
+
+	st := openTestStore(t)
+	eng, err := engine.New(ctx, engine.Config{
+		RootDir:       root,
+		Store:         st,
+		Embedder:      emb,
+		StartAutoSync: true,
+	})
+	if err != nil {
+		t.Fatalf("engine.New: %v", err)
+	}
+	defer func() { _ = eng.Close() }()
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if syncErr := eng.LastSyncErr(); syncErr != nil {
+			if !strings.Contains(syncErr.Error(), "upstream embedder down") {
+				t.Fatalf("unexpected LastSyncErr: %v", syncErr)
+			}
+			return
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	t.Fatal("expected LastSyncErr to record startup background sync failure")
 }

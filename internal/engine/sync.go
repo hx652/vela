@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -33,9 +34,13 @@ func (e *Engine) Sync(ctx context.Context) (model.SyncResult, error) {
 	}
 
 	e.syncMu.Lock()
+	if e.closing {
+		e.syncMu.Unlock()
+		return model.SyncResult{}, ErrClosed
+	}
 	var batch *syncBatch
 	if e.running == nil {
-		runCtx, cancel := context.WithCancel(context.Background())
+		passCtx, cancel := context.WithCancel(e.runCtx)
 		batch = &syncBatch{
 			done:    make(chan struct{}),
 			waiters: 1,
@@ -43,7 +48,7 @@ func (e *Engine) Sync(ctx context.Context) (model.SyncResult, error) {
 		}
 		e.running = batch
 		e.syncWG.Add(1)
-		go e.runSyncLoop(batch, runCtx)
+		go e.runSyncLoop(batch, passCtx)
 	} else {
 		if e.pending == nil {
 			e.pending = &syncBatch{
@@ -75,19 +80,33 @@ func (e *Engine) leaveSyncBatch(batch *syncBatch) {
 	e.syncMu.Unlock()
 }
 
-func (e *Engine) runSyncLoop(batch *syncBatch, runCtx context.Context) {
+func (e *Engine) runSyncLoop(batch *syncBatch, passCtx context.Context) {
 	defer e.syncWG.Done()
 
 	for {
-		res, err := e.executeSyncPass(runCtx)
+		res, err := e.executeSyncPass(passCtx)
 		if batch.cancel != nil {
 			batch.cancel()
+		}
+		if err == nil {
+			e.setLastSyncErr(nil)
 		}
 		batch.result = res
 		batch.err = err
 		close(batch.done)
 
 		e.syncMu.Lock()
+		if e.closing {
+			if e.pending != nil {
+				stale := e.pending
+				e.pending = nil
+				stale.err = ErrClosed
+				close(stale.done)
+			}
+			e.running = nil
+			e.syncMu.Unlock()
+			return
+		}
 		for e.pending != nil && e.pending.waiters == 0 {
 			stale := e.pending
 			e.pending = nil
@@ -101,13 +120,13 @@ func (e *Engine) runSyncLoop(batch *syncBatch, runCtx context.Context) {
 		}
 		next := e.pending
 		e.pending = nil
-		nextCtx, cancel := context.WithCancel(context.Background())
+		nextCtx, cancel := context.WithCancel(e.runCtx)
 		next.cancel = cancel
 		e.running = next
 		e.syncMu.Unlock()
 
 		batch = next
-		runCtx = nextCtx
+		passCtx = nextCtx
 	}
 }
 
@@ -115,7 +134,6 @@ type parsedFile struct {
 	doc     model.Document
 	chunks  []model.Chunk
 	links   []model.Link
-	absPath string
 	rawHash string
 	isNew   bool
 }
@@ -129,7 +147,7 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 	curSnap := e.snap.Load()
 	curMeta := curSnap.Meta()
 
-	diskFiles, err := scanDiskFiles(ctx, e.rootDir, e.rootReal)
+	diskFiles, err := scanDiskFiles(ctx, e.rootReal)
 	if err != nil {
 		return model.SyncResult{}, fmt.Errorf("engine: sync scan: %w", err)
 	}
@@ -175,9 +193,9 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 			return model.SyncResult{}, err
 		}
 
-		raw, err := os.ReadFile(df.absPath)
+		raw, err := e.readRegularFile(df.relPath)
 		if err != nil {
-			if os.IsNotExist(err) {
+			if errors.Is(err, os.ErrNotExist) {
 				if _, existed := existingByPath[df.relPath]; existed {
 					deleteSet[df.relPath] = struct{}{}
 				}
@@ -207,7 +225,6 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 			doc:     doc,
 			chunks:  chunks,
 			links:   links,
-			absPath: df.absPath,
 			rawHash: contentHash,
 			isNew:   !existed,
 		})
@@ -269,8 +286,9 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 
 	// Optimistic concurrency re-verification before committing to SQLite.
 	var (
-		added    int
-		modified int
+		added            int
+		modified         int
+		skippedMidFlight bool
 	)
 	upsertDocs := make([]model.Document, 0, len(parsed)+len(touchedDocs))
 	upsertDocs = append(upsertDocs, touchedDocs...)
@@ -281,9 +299,9 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 		if err := ctx.Err(); err != nil {
 			return model.SyncResult{}, err
 		}
-		rawNow, err := os.ReadFile(pf.absPath)
+		rawNow, err := e.readRegularFile(pf.doc.Path)
 		if err != nil {
-			if os.IsNotExist(err) {
+			if errors.Is(err, os.ErrNotExist) {
 				if !pf.isNew {
 					deleteSet[pf.doc.Path] = struct{}{}
 				}
@@ -293,6 +311,7 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 		}
 		if model.SHA256Hex(rawNow) != pf.rawHash {
 			// File changed mid-flight; skip to guarantee stale data is never committed.
+			skippedMidFlight = true
 			continue
 		}
 
@@ -312,6 +331,11 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 	}
 	sort.Strings(deletePaths)
 
+	metaEmbedFingerprint := embedFingerprint
+	if fullReembed && skippedMidFlight {
+		metaEmbedFingerprint = curMeta.EmbedFingerprint
+	}
+
 	now := time.Now().UTC()
 	diff := store.Diff{
 		UpsertDocs:   upsertDocs,
@@ -320,7 +344,8 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 		DeletePaths:  deletePaths,
 		Meta: model.Meta{
 			SchemaVersion:    store.SchemaVersion,
-			EmbedFingerprint: embedFingerprint,
+			VaultRoot:        e.rootReal,
+			EmbedFingerprint: metaEmbedFingerprint,
 			LastSyncAt:       &now,
 		},
 	}
@@ -329,7 +354,9 @@ func (e *Engine) executeSyncPass(ctx context.Context) (model.SyncResult, error) 
 		return model.SyncResult{}, fmt.Errorf("engine: apply diff: %w", err)
 	}
 
-	newSnap, newVecCache, err := e.loadSnapshotFromStore(ctx)
+	// Reload with context.Background() so a committed SQLite transaction is
+	// always published to memory even if ctx was canceled right after commit.
+	newSnap, newVecCache, err := e.loadSnapshotFromStore(context.Background())
 	if err != nil {
 		return model.SyncResult{}, err
 	}

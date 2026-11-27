@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -23,6 +24,10 @@ import (
 )
 
 const healthCheckTimeout = 500 * time.Millisecond
+
+// ErrClosed is returned when an operation (such as Sync) is attempted after
+// Engine.Close has started.
+var ErrClosed = errors.New("engine: closed")
 
 // Embedder is the consumer interface for an optional external embedding client.
 type Embedder interface {
@@ -53,6 +58,7 @@ type Config struct {
 type Engine struct {
 	rootDir  string
 	rootReal string
+	rootFS   *os.Root
 	store    *store.Store
 	embedder Embedder
 	reranker Reranker
@@ -63,18 +69,24 @@ type Engine struct {
 	vecCache map[string][]float32
 
 	syncMu  sync.Mutex
+	closing bool
 	running *syncBatch
 	pending *syncBatch
 	syncWG  sync.WaitGroup
 
-	bgCtx     context.Context
-	bgCancel  context.CancelFunc
+	lastSyncErrMu sync.RWMutex
+	lastSyncErr   error
+
+	runCtx    context.Context
+	runCancel context.CancelFunc
 	bgWG      sync.WaitGroup
 	closeOnce sync.Once
 }
 
-// New validates cfg, loads existing index state from Store into an initial
-// immutable Snapshot, and optionally kicks off an asynchronous incremental Sync.
+// New validates cfg, opens a root-confined handle on the resolved vault root,
+// loads existing index state from Store into an initial immutable Snapshot
+// (verifying VaultRoot identity binding), and optionally kicks off an
+// asynchronous incremental Sync.
 func New(ctx context.Context, cfg Config) (*Engine, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -101,25 +113,38 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("engine: eval symlinks for RootDir: %w", err)
 	}
+	rootReal = filepath.Clean(rootReal)
 	if cfg.Store == nil {
 		return nil, errors.New("engine: Store is required")
 	}
 
-	bgCtx, bgCancel := context.WithCancel(context.Background())
+	rootFS, err := os.OpenRoot(rootReal)
+	if err != nil {
+		return nil, fmt.Errorf("engine: open root %q: %w", rootReal, err)
+	}
+
+	runCtx, runCancel := context.WithCancel(context.Background())
 	e := &Engine{
-		rootDir:  absRoot,
-		rootReal: filepath.Clean(rootReal),
-		store:    cfg.Store,
-		embedder: cfg.Embedder,
-		reranker: cfg.Reranker,
-		bgCtx:    bgCtx,
-		bgCancel: bgCancel,
+		rootDir:   absRoot,
+		rootReal:  rootReal,
+		rootFS:    rootFS,
+		store:     cfg.Store,
+		embedder:  cfg.Embedder,
+		reranker:  cfg.Reranker,
+		runCtx:    runCtx,
+		runCancel: runCancel,
 	}
 
 	snap, vecCache, err := e.loadSnapshotFromStore(ctx)
 	if err != nil {
-		bgCancel()
+		_ = rootFS.Close()
+		runCancel()
 		return nil, err
+	}
+	if metaRoot := snap.Meta().VaultRoot; metaRoot != "" && metaRoot != e.rootReal {
+		_ = rootFS.Close()
+		runCancel()
+		return nil, fmt.Errorf("engine: store vault_root %q does not match root %q", metaRoot, e.rootReal)
 	}
 	e.vecCache = vecCache
 	e.snap.Store(snap)
@@ -128,22 +153,54 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 		e.bgWG.Add(1)
 		go func() {
 			defer e.bgWG.Done()
-			_, _ = e.Sync(e.bgCtx)
+			if _, err := e.Sync(e.runCtx); err != nil {
+				e.setLastSyncErr(err)
+			}
 		}()
 	}
 
 	return e, nil
 }
 
-// Close cancels the background sync context and waits for any in-flight
-// background sync goroutines to finish cleanly.
+// Close marks the engine as closing, cancels in-flight sync passes, fails any
+// unstarted pending sync waiters with ErrClosed, waits for active sync
+// goroutines to exit, and closes the root filesystem handle.
 func (e *Engine) Close() error {
+	var closeErr error
 	e.closeOnce.Do(func() {
-		e.bgCancel()
+		e.syncMu.Lock()
+		e.closing = true
+		if e.pending != nil {
+			pending := e.pending
+			e.pending = nil
+			pending.err = ErrClosed
+			close(pending.done)
+		}
+		e.syncMu.Unlock()
+
+		e.runCancel()
 		e.bgWG.Wait()
 		e.syncWG.Wait()
+
+		if e.rootFS != nil {
+			closeErr = e.rootFS.Close()
+		}
 	})
-	return nil
+	return closeErr
+}
+
+// LastSyncErr returns the error from the most recent failed startup background
+// sync, or nil if startup sync succeeded or was not enabled.
+func (e *Engine) LastSyncErr() error {
+	e.lastSyncErrMu.RLock()
+	defer e.lastSyncErrMu.RUnlock()
+	return e.lastSyncErr
+}
+
+func (e *Engine) setLastSyncErr(err error) {
+	e.lastSyncErrMu.Lock()
+	e.lastSyncErr = err
+	e.lastSyncErrMu.Unlock()
 }
 
 // List returns indexed documents matching an optional relative directory prefix
@@ -197,30 +254,17 @@ func (e *Engine) Get(ctx context.Context, req model.GetRequest) (model.GetResult
 	if err != nil {
 		return model.GetResult{}, fmt.Errorf("engine: invalid get path: %w", err)
 	}
+	if !isEligibleMarkdownPath(relPath) {
+		return model.GetResult{}, fmt.Errorf("engine: path %q is not an eligible markdown file: %w", req.Path, fs.ErrInvalid)
+	}
 	if req.StartLine < 0 || req.EndLine < 0 {
-		return model.GetResult{}, errors.New("engine: start_line and end_line must be non-negative")
+		return model.GetResult{}, fmt.Errorf("engine: start_line and end_line must be non-negative: %w", fs.ErrInvalid)
 	}
 	if req.StartLine > 0 && req.EndLine > 0 && req.StartLine > req.EndLine {
-		return model.GetResult{}, fmt.Errorf("engine: start_line (%d) > end_line (%d)", req.StartLine, req.EndLine)
+		return model.GetResult{}, fmt.Errorf("engine: start_line (%d) > end_line (%d): %w", req.StartLine, req.EndLine, fs.ErrInvalid)
 	}
 
-	absPath := filepath.Join(e.rootDir, filepath.FromSlash(relPath))
-	resolved, err := filepath.EvalSymlinks(absPath)
-	if err != nil {
-		return model.GetResult{}, fmt.Errorf("engine: resolve %q: %w", relPath, err)
-	}
-	if !isWithinRoot(e.rootReal, resolved) {
-		return model.GetResult{}, fmt.Errorf("engine: path %q escapes root directory", req.Path)
-	}
-	info, err := os.Stat(resolved)
-	if err != nil {
-		return model.GetResult{}, fmt.Errorf("engine: stat %q: %w", relPath, err)
-	}
-	if info.IsDir() {
-		return model.GetResult{}, fmt.Errorf("engine: path %q is a directory", relPath)
-	}
-
-	raw, err := os.ReadFile(resolved)
+	raw, err := e.readRegularFile(relPath)
 	if err != nil {
 		return model.GetResult{}, fmt.Errorf("engine: read %q: %w", relPath, err)
 	}
@@ -272,7 +316,7 @@ func (e *Engine) Status(ctx context.Context) (model.StatusResult, error) {
 	syncing := e.running != nil
 	e.syncMu.Unlock()
 
-	diskFiles, err := scanDiskFiles(ctx, e.rootDir, e.rootReal)
+	diskFiles, err := scanDiskFiles(ctx, e.rootReal)
 	if err != nil {
 		return model.StatusResult{}, fmt.Errorf("engine: scan disk for status: %w", err)
 	}
@@ -366,36 +410,96 @@ func (e *Engine) checkInferenceHealth(ctx context.Context) (model.HealthState, m
 
 type diskFile struct {
 	relPath       string
-	absPath       string
 	mtimeUnixNano int64
 	size          int64
 }
 
-// scanDiskFiles walks rootDir for .md files using only directory entries and
-// os.Stat (never reading file contents). Hidden directories, node_modules, and
-// symlinks escaping rootReal are skipped.
-func scanDiskFiles(ctx context.Context, rootDir, rootReal string) ([]diskFile, error) {
+// readRegularFile safely opens and reads a regular file confined to e.rootFS.
+// It verifies the target is a regular file before opening (avoiding FIFO blocks)
+// and again on the opened descriptor before reading.
+func (e *Engine) readRegularFile(relPath string) ([]byte, error) {
+	nativeRel := filepath.FromSlash(relPath)
+	st, err := e.rootFS.Stat(nativeRel)
+	if err != nil {
+		return nil, err
+	}
+	if st.IsDir() {
+		return nil, fmt.Errorf("path %q is a directory: %w", relPath, fs.ErrInvalid)
+	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("path %q is not a regular file: %w", relPath, fs.ErrInvalid)
+	}
+
+	f, err := e.rootFS.Open(nativeRel)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("path %q is not a regular file: %w", relPath, fs.ErrInvalid)
+	}
+	return io.ReadAll(f)
+}
+
+func isExcludedDirName(name string) bool {
+	return strings.HasPrefix(name, ".") || name == "node_modules"
+}
+
+// isEligibleMarkdownPath reports whether a normalized slash-separated relative
+// path is a .md file outside excluded hidden directories and node_modules.
+func isEligibleMarkdownPath(relSlash string) bool {
+	parts := strings.Split(relSlash, "/")
+	if len(parts) == 0 {
+		return false
+	}
+	for _, dir := range parts[:len(parts)-1] {
+		if isExcludedDirName(dir) {
+			return false
+		}
+	}
+	return strings.EqualFold(path.Ext(parts[len(parts)-1]), ".md")
+}
+
+// scanDiskFiles walks rootReal for eligible regular .md files using only
+// directory entries and os.Stat (never reading file contents). Hidden
+// directories, node_modules, non-regular files, and symlinks escaping rootReal
+// are skipped. Unexpected I/O or permission errors are returned rather than
+// silently treating files as deleted.
+func scanDiskFiles(ctx context.Context, rootReal string) ([]diskFile, error) {
 	var files []diskFile
-	err := filepath.WalkDir(rootDir, func(p string, d fs.DirEntry, walkErr error) error {
+	err := filepath.WalkDir(rootReal, func(p string, d fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if walkErr != nil {
 			return walkErr
 		}
-		if p == rootDir {
+		if p == rootReal {
+			if !d.IsDir() {
+				return fmt.Errorf("root %q is not a directory", rootReal)
+			}
 			return nil
 		}
 
 		name := d.Name()
 		if d.IsDir() {
-			if strings.HasPrefix(name, ".") || name == "node_modules" {
+			if isExcludedDirName(name) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
 
-		if !strings.EqualFold(filepath.Ext(name), ".md") {
+		rel, err := filepath.Rel(rootReal, p)
+		if err != nil {
+			return err
+		}
+		relSlash := filepath.ToSlash(rel)
+		if !isEligibleMarkdownPath(relSlash) {
 			return nil
 		}
 
@@ -403,13 +507,22 @@ func scanDiskFiles(ctx context.Context, rootDir, rootReal string) ([]diskFile, e
 		if d.Type()&os.ModeSymlink != 0 {
 			resolved, err := filepath.EvalSymlinks(p)
 			if err != nil {
-				return nil
+				if errors.Is(err, os.ErrNotExist) {
+					return nil
+				}
+				return err
 			}
 			if !isWithinRoot(rootReal, resolved) {
 				return nil
 			}
 			st, err := os.Stat(resolved)
-			if err != nil || st.IsDir() {
+			if err != nil {
+				if errors.Is(err, os.ErrNotExist) {
+					return nil
+				}
+				return err
+			}
+			if !st.Mode().IsRegular() {
 				return nil
 			}
 			info = st
@@ -419,7 +532,7 @@ func scanDiskFiles(ctx context.Context, rootDir, rootReal string) ([]diskFile, e
 			}
 			st, err := d.Info()
 			if err != nil {
-				if os.IsNotExist(err) {
+				if errors.Is(err, os.ErrNotExist) {
 					return nil
 				}
 				return err
@@ -427,14 +540,8 @@ func scanDiskFiles(ctx context.Context, rootDir, rootReal string) ([]diskFile, e
 			info = st
 		}
 
-		rel, err := filepath.Rel(rootDir, p)
-		if err != nil {
-			return err
-		}
-		relSlash := filepath.ToSlash(rel)
 		files = append(files, diskFile{
 			relPath:       relSlash,
-			absPath:       p,
 			mtimeUnixNano: info.ModTime().UnixNano(),
 			size:          info.Size(),
 		})
