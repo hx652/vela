@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -18,7 +19,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hx652/vela/internal/index"
 	"github.com/hx652/vela/internal/model"
 	"github.com/hx652/vela/internal/store"
 )
@@ -52,18 +52,23 @@ type Config struct {
 	Embedder      Embedder
 	Reranker      Reranker
 	StartAutoSync bool
+	// LowConfidenceThreshold sets the reranker score cutoff below which
+	// SearchResult.LowConfidence is flagged. Values <= 0 default to 0.25;
+	// values > 1 (or NaN) are rejected by New.
+	LowConfidenceThreshold float64
 }
 
 // Engine owns the live index snapshot and coordinates all read and sync operations.
 type Engine struct {
-	rootDir  string
-	rootReal string
-	rootFS   *os.Root
-	store    *store.Store
-	embedder Embedder
-	reranker Reranker
+	rootDir                string
+	rootReal               string
+	rootFS                 *os.Root
+	store                  *store.Store
+	embedder               Embedder
+	reranker               Reranker
+	lowConfidenceThreshold float64
 
-	snap atomic.Pointer[index.Snapshot]
+	snap atomic.Pointer[engineSnapshot]
 
 	// vecCache is read and replaced exclusively by New and the single-writer sync loop.
 	vecCache map[string][]float32
@@ -117,6 +122,13 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("engine: Store is required")
 	}
+	if math.IsNaN(cfg.LowConfidenceThreshold) || cfg.LowConfidenceThreshold > 1 {
+		return nil, fmt.Errorf("engine: LowConfidenceThreshold %v must be <= 1", cfg.LowConfidenceThreshold)
+	}
+	lowConfThresh := cfg.LowConfidenceThreshold
+	if lowConfThresh <= 0 {
+		lowConfThresh = defaultLowConfThresh
+	}
 
 	rootFS, err := os.OpenRoot(rootReal)
 	if err != nil {
@@ -125,14 +137,15 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 
 	runCtx, runCancel := context.WithCancel(context.Background())
 	e := &Engine{
-		rootDir:   absRoot,
-		rootReal:  rootReal,
-		rootFS:    rootFS,
-		store:     cfg.Store,
-		embedder:  cfg.Embedder,
-		reranker:  cfg.Reranker,
-		runCtx:    runCtx,
-		runCancel: runCancel,
+		rootDir:                absRoot,
+		rootReal:               rootReal,
+		rootFS:                 rootFS,
+		store:                  cfg.Store,
+		embedder:               cfg.Embedder,
+		reranker:               cfg.Reranker,
+		lowConfidenceThreshold: lowConfThresh,
+		runCtx:                 runCtx,
+		runCancel:              runCancel,
 	}
 
 	snap, vecCache, err := e.loadSnapshotFromStore(ctx)

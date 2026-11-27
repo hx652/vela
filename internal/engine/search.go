@@ -18,10 +18,9 @@ const (
 	retrievalLegTopKScale = 25
 	rrfK                  = 60.0
 	maxChunksPerDoc       = 3
-	maxRerankCandidates   = 25
-	rerankLowConfThresh   = 0.25
-	bm25LowConfThresh     = 0.50
-	vectorLowConfThresh   = 0.30
+	maxRerankCandidates   = 36
+	maxOtherLocations     = 3
+	defaultLowConfThresh  = 0.25
 	lowConfidenceMaxHits  = 3
 )
 
@@ -39,20 +38,6 @@ type fusedCandidate struct {
 	hasBM25     bool
 	hasVector   bool
 	hasRerank   bool
-}
-
-func (c *fusedCandidate) matchedBy() []string {
-	out := make([]string, 0, 3)
-	if c.hasBM25 {
-		out = append(out, "bm25")
-	}
-	if c.hasVector {
-		out = append(out, "vector")
-	}
-	if c.hasRerank {
-		out = append(out, "rerank")
-	}
-	return out
 }
 
 // Search retrieves document-level hits from the current immutable snapshot.
@@ -112,22 +97,25 @@ func (e *Engine) Search(ctx context.Context, req model.SearchRequest) (model.Sea
 		vecHits = snap.SearchVector(qVec, legTopK)
 	}
 
-	candidates := fuseCandidates(bm25Hits, vecHits, e.embedder != nil)
-	if len(candidates) == 0 {
+	allCandidates := fuseCandidates(bm25Hits, vecHits, e.embedder != nil)
+	if len(allCandidates) == 0 {
 		return model.SearchResult{
-			Hits:                []model.SearchHit{},
-			LowConfidence:       true,
-			LowConfidenceReason: "no matching documents found",
-			Capabilities:        caps,
+			Hits:                 []model.SearchHit{},
+			ConfidenceCalibrated: e.reranker != nil,
+			LowConfidence:        true,
+			LowConfidenceReason:  "no matching documents found",
+			Capabilities:         caps,
 		}, nil
 	}
 
-	// Cap chunks per document before reranking (or final collapse) so long
-	// documents cannot crowd out shorter notes.
-	candidates = capChunksPerDoc(candidates, maxChunksPerDoc)
+	candidates := allCandidates
+	var extraCandidates []*fusedCandidate
 
 	// Reranker leg (strict fail-fast).
 	if e.reranker != nil {
+		// Cap chunks per document before reranking so long documents cannot
+		// crowd out shorter notes within the reranker candidate budget.
+		candidates = capChunksPerDoc(allCandidates, maxChunksPerDoc)
 		if len(candidates) > maxRerankCandidates {
 			candidates = candidates[:maxRerankCandidates]
 		}
@@ -153,21 +141,23 @@ func (e *Engine) Search(ctx context.Context, req model.SearchRequest) (model.Sea
 		sort.Slice(candidates, func(i, j int) bool {
 			return compareReranked(candidates[i], candidates[j])
 		})
+		extraCandidates = allCandidates
 	}
 
 	// Collapse chunk candidates to document-level SearchHits.
-	hits, topCand := collapseToDocuments(snap, candidates, limit, e.embedder != nil, e.reranker != nil)
+	hits := collapseToDocuments(snap, candidates, extraCandidates, limit, e.embedder != nil, e.reranker != nil)
 
-	lowConf, reason := assessConfidence(hits, topCand, e.embedder != nil, e.reranker != nil)
+	calibrated, lowConf, reason := assessConfidence(hits, e.reranker != nil, e.lowConfidenceThreshold)
 	if lowConf && len(hits) > lowConfidenceMaxHits {
 		hits = hits[:lowConfidenceMaxHits]
 	}
 
 	return model.SearchResult{
-		Hits:                hits,
-		LowConfidence:       lowConf,
-		LowConfidenceReason: reason,
-		Capabilities:        caps,
+		Hits:                 hits,
+		ConfidenceCalibrated: calibrated,
+		LowConfidence:        lowConf,
+		LowConfidenceReason:  reason,
+		Capabilities:         caps,
 	}, nil
 }
 
@@ -264,70 +254,147 @@ func capChunksPerDoc(candidates []*fusedCandidate, maxPerDoc int) []*fusedCandid
 	return out
 }
 
+type docCandidateGroup struct {
+	best       *fusedCandidate
+	bodyChunks []model.Chunk
+	hasBM25    bool
+	hasVector  bool
+	hasRerank  bool
+}
+
+func (g *docCandidateGroup) matchedBy() []string {
+	out := make([]string, 0, 3)
+	if g.hasBM25 {
+		out = append(out, "bm25")
+	}
+	if g.hasVector {
+		out = append(out, "vector")
+	}
+	if g.hasRerank {
+		out = append(out, "rerank")
+	}
+	return out
+}
+
 func collapseToDocuments(
-	snap *index.Snapshot,
+	snap *engineSnapshot,
 	candidates []*fusedCandidate,
+	extraCandidates []*fusedCandidate,
 	limit int,
 	useEmbedding bool,
 	useRerank bool,
-) ([]model.SearchHit, *fusedCandidate) {
-	seen := make(map[string]struct{}, limit)
-	hits := make([]model.SearchHit, 0, min(limit, len(candidates)))
-	var topCand *fusedCandidate
+) []model.SearchHit {
+	docOrder := make([]string, 0, min(limit, len(candidates)))
+	groups := make(map[string]*docCandidateGroup, min(limit, len(candidates)))
 
 	for _, c := range candidates {
-		if _, ok := seen[c.chunk.DocPath]; ok {
+		g, ok := groups[c.chunk.DocPath]
+		if !ok {
+			if len(docOrder) >= limit {
+				continue
+			}
+			g = &docCandidateGroup{best: c}
+			groups[c.chunk.DocPath] = g
+			docOrder = append(docOrder, c.chunk.DocPath)
+		}
+		g.hasBM25 = g.hasBM25 || c.hasBM25
+		g.hasVector = g.hasVector || c.hasVector
+		g.hasRerank = g.hasRerank || c.hasRerank
+		if !c.chunk.IsSummary {
+			g.bodyChunks = append(g.bodyChunks, c.chunk)
+		}
+	}
+
+	// Supplement body chunks from the pre-cap fused pool so long documents with
+	// more than maxChunksPerDoc matching sections can still surface up to
+	// maxOtherLocations additional ranges.
+	for _, c := range extraCandidates {
+		if c.chunk.IsSummary {
 			continue
 		}
-		seen[c.chunk.DocPath] = struct{}{}
-
-		doc, _ := snap.Document(c.chunk.DocPath)
-		score := c.bm25Score
-		if useRerank {
-			score = c.rerankScore
-		} else if useEmbedding {
-			score = c.rrfScore
+		g, ok := groups[c.chunk.DocPath]
+		if !ok {
+			continue
 		}
-
-		if topCand == nil {
-			topCand = c
-		}
-		hits = append(hits, model.SearchHit{
-			Path:         c.chunk.DocPath,
-			Title:        doc.Title,
-			HeadingChain: c.chunk.HeadingChain,
-			StartLine:    c.chunk.StartLine,
-			EndLine:      c.chunk.EndLine,
-			Snippet:      c.chunk.Text,
-			Score:        score,
-			MatchedBy:    c.matchedBy(),
-		})
-		if len(hits) >= limit {
-			break
-		}
+		g.bodyChunks = append(g.bodyChunks, c.chunk)
 	}
 
-	return hits, topCand
+	type lineRange struct {
+		start int
+		end   int
+	}
+
+	hits := make([]model.SearchHit, 0, len(docOrder))
+	for _, docPath := range docOrder {
+		g := groups[docPath]
+		doc, _ := snap.Document(docPath)
+
+		score := g.best.bm25Score
+		if useRerank {
+			score = g.best.rerankScore
+		} else if useEmbedding {
+			score = g.best.rrfScore
+		}
+
+		// Pick the highest-scoring body chunk as representative position; fall
+		// back to the document's first body chunk in snap if only the summary
+		// matched, and only to the summary chunk if the doc has no body chunks.
+		var primary model.Chunk
+		if len(g.bodyChunks) > 0 {
+			primary = g.bodyChunks[0]
+		} else if fb, ok := snap.firstBodyChunk(docPath); ok {
+			primary = fb
+		} else {
+			primary = g.best.chunk
+		}
+
+		seenRanges := map[lineRange]struct{}{
+			{start: primary.StartLine, end: primary.EndLine}: {},
+		}
+		var otherLocations []model.HitLocation
+		for _, bc := range g.bodyChunks {
+			r := lineRange{start: bc.StartLine, end: bc.EndLine}
+			if _, exists := seenRanges[r]; exists {
+				continue
+			}
+			seenRanges[r] = struct{}{}
+			otherLocations = append(otherLocations, model.HitLocation{
+				HeadingChain: bc.HeadingChain,
+				StartLine:    bc.StartLine,
+				EndLine:      bc.EndLine,
+			})
+			if len(otherLocations) >= maxOtherLocations {
+				break
+			}
+		}
+
+		hits = append(hits, model.SearchHit{
+			Path:           docPath,
+			Title:          doc.Title,
+			Summary:        doc.Summary,
+			TotalLines:     doc.TotalLines,
+			HeadingChain:   primary.HeadingChain,
+			StartLine:      primary.StartLine,
+			EndLine:        primary.EndLine,
+			Snippet:        primary.Text,
+			OtherLocations: otherLocations,
+			Score:          score,
+			MatchedBy:      g.matchedBy(),
+		})
+	}
+
+	return hits
 }
 
-func assessConfidence(hits []model.SearchHit, topCand *fusedCandidate, useEmbedding, useRerank bool) (bool, string) {
-	if len(hits) == 0 || topCand == nil {
-		return true, "no matching documents found"
+func assessConfidence(hits []model.SearchHit, useRerank bool, threshold float64) (calibrated bool, lowConf bool, reason string) {
+	if len(hits) == 0 {
+		return useRerank, true, "no matching documents found"
 	}
 	if useRerank {
-		if hits[0].Score < rerankLowConfThresh {
-			return true, fmt.Sprintf("top rerank score %.3f is below confidence threshold %.2f", hits[0].Score, rerankLowConfThresh)
+		if hits[0].Score < threshold {
+			return true, true, fmt.Sprintf("top rerank score %.3f is below confidence threshold %.2f", hits[0].Score, threshold)
 		}
-		return false, ""
+		return true, false, ""
 	}
-	if useEmbedding {
-		if topCand.bm25Score < bm25LowConfThresh && topCand.vecScore < vectorLowConfThresh {
-			return true, fmt.Sprintf("weak lexical (%.3f) and vector (%.3f) match", topCand.bm25Score, topCand.vecScore)
-		}
-		return false, ""
-	}
-	if topCand.bm25Score < bm25LowConfThresh {
-		return true, fmt.Sprintf("top bm25 score %.3f is below confidence threshold %.2f", topCand.bm25Score, bm25LowConfThresh)
-	}
-	return false, ""
+	return false, false, "reranker disabled; scores are relative and not confidence-calibrated"
 }

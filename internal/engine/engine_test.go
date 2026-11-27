@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -585,6 +586,9 @@ func TestSearchRRFPerDocCapRerankAndLowConfidence(t *testing.T) {
 	}
 
 	// Verify document-level collapse (1 hit per doc) and monotonic rerank ordering.
+	if !res.ConfidenceCalibrated {
+		t.Fatalf("expected ConfidenceCalibrated=true when reranker is enabled")
+	}
 	if res.LowConfidence {
 		t.Fatalf("expected high confidence search, got LowConfidence=true (%s)", res.LowConfidenceReason)
 	}
@@ -611,6 +615,9 @@ func TestSearchRRFPerDocCapRerankAndLowConfidence(t *testing.T) {
 	lowRes, err := eng.Search(ctx, model.SearchRequest{Question: "alpha", Limit: 5})
 	if err != nil {
 		t.Fatalf("Search low confidence: %v", err)
+	}
+	if !lowRes.ConfidenceCalibrated {
+		t.Fatalf("expected ConfidenceCalibrated=true in low-confidence rerank result")
 	}
 	if !lowRes.LowConfidence || lowRes.LowConfidenceReason == "" {
 		t.Fatalf("expected LowConfidence=true with reason, got %+v", lowRes)
@@ -1126,4 +1133,332 @@ func TestStartupAutoSyncRecordsError(t *testing.T) {
 		time.Sleep(15 * time.Millisecond)
 	}
 	t.Fatal("expected LastSyncErr to record startup background sync failure")
+}
+
+func TestSearchSummaryBoostAndBodyRepresentative(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	writeMD(t, root, "boosted.md", `---
+summary: quantum flux overview
+---
+# Boosted Doc
+
+## Overview
+
+General flux introduction notes.
+
+## Deep Dive
+
+Detailed quantum flux calibration guide.
+`)
+	writeMD(t, root, "other.md", "# Other Doc\n\nQuantum flux notes.\n")
+	writeMD(t, root, "summary_only.md", `---
+summary: xylophone zephyr unique
+---
+# Summary Only
+
+## First Section
+
+Completely unrelated gardening paragraph.
+`)
+
+	rr := &fakeReranker{
+		rerankFn: func(ctx context.Context, query string, docs []string) ([]float64, error) {
+			scores := make([]float64, len(docs))
+			for i, d := range docs {
+				switch {
+				case strings.Contains(d, "quantum flux overview"):
+					// Summary pseudo-chunk gets the highest score.
+					scores[i] = 0.95
+				case strings.Contains(d, "Other Doc"):
+					scores[i] = 0.80
+				case strings.Contains(d, "Detailed quantum flux calibration guide"):
+					scores[i] = 0.70
+				case strings.Contains(d, "General flux introduction notes"):
+					scores[i] = 0.50
+				default:
+					scores[i] = 0.40
+				}
+			}
+			return scores, nil
+		},
+	}
+
+	st := openTestStore(t)
+	eng, err := engine.New(ctx, engine.Config{RootDir: root, Store: st, Reranker: rr})
+	if err != nil {
+		t.Fatalf("engine.New: %v", err)
+	}
+	defer func() { _ = eng.Close() }()
+
+	if _, err := eng.Sync(ctx); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	// Summary chunk boosts boosted.md above other.md (0.95 > 0.80), while
+	// representative position & snippet come from the highest-scoring body chunk.
+	res, err := eng.Search(ctx, model.SearchRequest{Question: "quantum flux"})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if len(res.Hits) < 2 {
+		t.Fatalf("expected at least 2 hits, got %+v", res.Hits)
+	}
+	top := res.Hits[0]
+	if top.Path != "boosted.md" {
+		t.Fatalf("expected boosted.md ranked first via summary boost, got %q (hits=%+v)", top.Path, res.Hits)
+	}
+	if top.Score != 0.95 {
+		t.Fatalf("expected boosted.md to keep summary best score 0.95, got %v", top.Score)
+	}
+	if top.Summary != "quantum flux overview" {
+		t.Fatalf("expected hit.Summary populated, got %q", top.Summary)
+	}
+	if !strings.Contains(top.Snippet, "Detailed quantum flux calibration guide") {
+		t.Fatalf("expected representative snippet from best body chunk, got %q", top.Snippet)
+	}
+	if strings.Contains(top.Snippet, "quantum flux overview") {
+		t.Fatalf("summary pseudo-chunk must not steal representative snippet, got %q", top.Snippet)
+	}
+	if !strings.Contains(top.HeadingChain, "Deep Dive") {
+		t.Fatalf("expected HeadingChain from best body chunk (Deep Dive), got %q", top.HeadingChain)
+	}
+	if top.StartLine <= 1 || top.EndLine < top.StartLine {
+		t.Fatalf("expected body chunk line range, got %d..%d", top.StartLine, top.EndLine)
+	}
+
+	// When ONLY the summary chunk matches in candidates, fall back to the
+	// document's first body chunk in the snapshot.
+	sumOnlyRes, err := eng.Search(ctx, model.SearchRequest{Question: "xylophone zephyr"})
+	if err != nil {
+		t.Fatalf("Search summary_only: %v", err)
+	}
+	if len(sumOnlyRes.Hits) != 1 || sumOnlyRes.Hits[0].Path != "summary_only.md" {
+		t.Fatalf("expected summary_only.md hit, got %+v", sumOnlyRes.Hits)
+	}
+	hit := sumOnlyRes.Hits[0]
+	if hit.Summary != "xylophone zephyr unique" {
+		t.Fatalf("expected hit.Summary populated, got %q", hit.Summary)
+	}
+	if !strings.Contains(hit.Snippet, "Completely unrelated gardening paragraph") {
+		t.Fatalf("expected fallback to first body chunk, got snippet=%q", hit.Snippet)
+	}
+	if hit.StartLine <= 1 || hit.EndLine < hit.StartLine {
+		t.Fatalf("expected body line range on fallback, got %d..%d", hit.StartLine, hit.EndLine)
+	}
+}
+
+func TestSearchDocPanoramaAndOtherLocations(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	var b strings.Builder
+	b.WriteString("---\nsummary: Complete storage architecture overview\n---\n# Storage Manual\n\n")
+	for i := 1; i <= 6; i++ {
+		fmt.Fprintf(&b, "## Section %d\n\nStorage engine architecture details for section %d with enough text.\n\n", i, i)
+	}
+	writeMD(t, root, "storage.md", b.String())
+
+	// Also add 14 more multi-section docs to verify the wider 36-chunk rerank pool.
+	for d := 1; d <= 14; d++ {
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "# Extra Doc %d\n\n", d)
+		for s := 1; s <= 3; s++ {
+			fmt.Fprintf(&sb, "## Part %d\n\nStorage notes for extra doc %d part %d.\n\n", s, d, s)
+		}
+		writeMD(t, root, fmt.Sprintf("extra_%02d.md", d), sb.String())
+	}
+
+	var rerankPoolSize int
+	rr := &fakeReranker{
+		rerankFn: func(ctx context.Context, query string, docs []string) ([]float64, error) {
+			rerankPoolSize = len(docs)
+			scores := make([]float64, len(docs))
+			for i, d := range docs {
+				if strings.Contains(d, "Storage Manual") {
+					scores[i] = 0.90 - float64(i)*0.01
+				} else {
+					scores[i] = 0.50
+				}
+			}
+			return scores, nil
+		},
+	}
+
+	st := openTestStore(t)
+	eng, err := engine.New(ctx, engine.Config{RootDir: root, Store: st, Reranker: rr})
+	if err != nil {
+		t.Fatalf("engine.New: %v", err)
+	}
+	defer func() { _ = eng.Close() }()
+
+	if _, err := eng.Sync(ctx); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	res, err := eng.Search(ctx, model.SearchRequest{Question: "storage", Limit: 5})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if rerankPoolSize != 36 {
+		t.Fatalf("expected wider rerank candidate pool of 36 chunks, got %d", rerankPoolSize)
+	}
+	if len(res.Hits) == 0 || res.Hits[0].Path != "storage.md" {
+		t.Fatalf("expected storage.md first, got %+v", res.Hits)
+	}
+	hit := res.Hits[0]
+	if hit.Summary != "Complete storage architecture overview" {
+		t.Fatalf("expected hit.Summary populated, got %q", hit.Summary)
+	}
+	if len(hit.OtherLocations) != 3 {
+		t.Fatalf("expected 3 OtherLocations for 6-section doc, got %d (%+v)", len(hit.OtherLocations), hit.OtherLocations)
+	}
+	type rng struct{ s, e int }
+	seen := map[rng]bool{{hit.StartLine, hit.EndLine}: true}
+	for _, loc := range hit.OtherLocations {
+		if loc.StartLine <= 0 || loc.EndLine < loc.StartLine {
+			t.Fatalf("invalid OtherLocation line range: %+v", loc)
+		}
+		k := rng{loc.StartLine, loc.EndLine}
+		if seen[k] {
+			t.Fatalf("duplicate or primary range in OtherLocations: %+v (primary=%d..%d)", loc, hit.StartLine, hit.EndLine)
+		}
+		seen[k] = true
+	}
+}
+
+func TestSearchBM25HonestConfidenceCalibration(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	// Create 10 documents where every chunk contains "common" so IDF is tiny and
+	// BM25 score is a weak positive value (< 0.5), which must NOT trigger LowConfidence.
+	for i := 0; i < 10; i++ {
+		writeMD(t, root, fmt.Sprintf("doc%d.md", i), fmt.Sprintf("# Common Doc %d\n\nThis note mentions common topic %d.\n", i, i))
+	}
+
+	st := openTestStore(t)
+	eng, err := engine.New(ctx, engine.Config{RootDir: root, Store: st})
+	if err != nil {
+		t.Fatalf("engine.New: %v", err)
+	}
+	defer func() { _ = eng.Close() }()
+
+	if _, err := eng.Sync(ctx); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	res, err := eng.Search(ctx, model.SearchRequest{Question: "common"})
+	if err != nil {
+		t.Fatalf("Search common: %v", err)
+	}
+	if len(res.Hits) == 0 {
+		t.Fatal("expected hits for common")
+	}
+	if res.Hits[0].Score <= 0 || res.Hits[0].Score >= 0.5 {
+		t.Fatalf("test setup expected weak positive BM25 score in (0, 0.5), got %v", res.Hits[0].Score)
+	}
+	if res.ConfidenceCalibrated {
+		t.Fatal("expected ConfidenceCalibrated=false in BM25-only mode")
+	}
+	if res.LowConfidence {
+		t.Fatalf("expected LowConfidence=false on positive BM25 hits, got true (%q)", res.LowConfidenceReason)
+	}
+	const wantReason = "reranker disabled; scores are relative and not confidence-calibrated"
+	if res.LowConfidenceReason != wantReason {
+		t.Fatalf("expected LowConfidenceReason=%q, got %q", wantReason, res.LowConfidenceReason)
+	}
+
+	// Zero hits must set LowConfidence=true and ConfidenceCalibrated=false.
+	emptyRes, err := eng.Search(ctx, model.SearchRequest{Question: "nonexistenttermxyz"})
+	if err != nil {
+		t.Fatalf("Search nonexistent: %v", err)
+	}
+	if len(emptyRes.Hits) != 0 {
+		t.Fatalf("expected 0 hits, got %d", len(emptyRes.Hits))
+	}
+	if emptyRes.ConfidenceCalibrated {
+		t.Fatal("expected ConfidenceCalibrated=false on zero-hit BM25 search")
+	}
+	if !emptyRes.LowConfidence || emptyRes.LowConfidenceReason != "no matching documents found" {
+		t.Fatalf("expected LowConfidence=true with no-match reason, got %+v", emptyRes)
+	}
+}
+
+func TestSearchCustomLowConfidenceThreshold(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeMD(t, root, "a.md", "# Alpha\n\nKubernetes networking guide.\n")
+	writeMD(t, root, "b.md", "# Beta\n\nKubernetes scheduling guide.\n")
+
+	st := openTestStore(t)
+
+	// Invalid thresholds (> 1 or NaN) must be rejected by New.
+	for _, bad := range []float64{1.01, 2.5, math.NaN()} {
+		if eng, err := engine.New(ctx, engine.Config{
+			RootDir:                root,
+			Store:                  st,
+			LowConfidenceThreshold: bad,
+		}); err == nil {
+			_ = eng.Close()
+			t.Fatalf("expected engine.New to reject LowConfidenceThreshold=%v", bad)
+		}
+	}
+
+	var score atomic.Int64 // stored as milli-units
+	score.Store(500)       // 0.50: above default 0.25, below custom 0.60
+	rr := &fakeReranker{
+		rerankFn: func(ctx context.Context, query string, docs []string) ([]float64, error) {
+			s := float64(score.Load()) / 1000.0
+			out := make([]float64, len(docs))
+			for i := range docs {
+				out[i] = s
+			}
+			return out, nil
+		},
+	}
+
+	eng, err := engine.New(ctx, engine.Config{
+		RootDir:                root,
+		Store:                  st,
+		Reranker:               rr,
+		LowConfidenceThreshold: 0.60,
+	})
+	if err != nil {
+		t.Fatalf("engine.New custom threshold: %v", err)
+	}
+	defer func() { _ = eng.Close() }()
+
+	if _, err := eng.Sync(ctx); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	// Score 0.50 < custom threshold 0.60 -> LowConfidence=true, ConfidenceCalibrated=true.
+	lowRes, err := eng.Search(ctx, model.SearchRequest{Question: "kubernetes"})
+	if err != nil {
+		t.Fatalf("Search 0.50: %v", err)
+	}
+	if !lowRes.ConfidenceCalibrated || !lowRes.LowConfidence || !strings.Contains(lowRes.LowConfidenceReason, "0.60") {
+		t.Fatalf("expected calibrated low confidence against 0.60 threshold, got %+v", lowRes)
+	}
+
+	// Score 0.70 >= custom threshold 0.60 -> LowConfidence=false, ConfidenceCalibrated=true.
+	score.Store(700)
+	okRes, err := eng.Search(ctx, model.SearchRequest{Question: "kubernetes"})
+	if err != nil {
+		t.Fatalf("Search 0.70: %v", err)
+	}
+	if !okRes.ConfidenceCalibrated || okRes.LowConfidence || okRes.LowConfidenceReason != "" {
+		t.Fatalf("expected calibrated high confidence at 0.70, got %+v", okRes)
+	}
+
+	// Zero hits with reranker enabled -> ConfidenceCalibrated=true, LowConfidence=true.
+	zeroRes, err := eng.Search(ctx, model.SearchRequest{Question: "nonexistenttermxyz"})
+	if err != nil {
+		t.Fatalf("Search zero hits: %v", err)
+	}
+	if !zeroRes.ConfidenceCalibrated || !zeroRes.LowConfidence || zeroRes.LowConfidenceReason != "no matching documents found" {
+		t.Fatalf("expected calibrated low confidence on zero hits, got %+v", zeroRes)
+	}
 }
