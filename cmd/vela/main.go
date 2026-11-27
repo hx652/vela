@@ -80,10 +80,11 @@ func printRootUsage(w io.Writer) {
 }
 
 type serveConfig struct {
-	Root          string
-	DB            string
-	Listen        string
-	NoStartupSync bool
+	Root                   string
+	DB                     string
+	Listen                 string
+	NoStartupSync          bool
+	LowConfidenceThreshold float64
 
 	EmbedEnabled bool
 	Embed        inference.EmbedConfig
@@ -101,6 +102,7 @@ func parseServeFlags(args []string, stderr io.Writer) (serveConfig, error) {
 	fs.StringVar(&cfg.DB, "db", "", "SQLite cache database path (required)")
 	fs.StringVar(&cfg.Listen, "listen", defaultListenAddr, "HTTP listen address")
 	fs.BoolVar(&cfg.NoStartupSync, "no-startup-sync", false, "Disable asynchronous startup sync")
+	fs.Float64Var(&cfg.LowConfidenceThreshold, "low-confidence-threshold", 0.25, "Calibrated reranker score threshold below which search flags low_confidence (0, 1]")
 
 	fs.StringVar(&cfg.Embed.BaseURL, "embed-url", "", "External /v1/embeddings base URL")
 	fs.StringVar(&cfg.Embed.Model, "embed-model", "", "External embedding model name")
@@ -160,6 +162,10 @@ func parseServeFlags(args []string, stderr io.Writer) (serveConfig, error) {
 		}
 	}
 
+	if cfg.LowConfidenceThreshold <= 0 || cfg.LowConfidenceThreshold > 1 {
+		return serveConfig{}, fmt.Errorf("serve: --low-confidence-threshold must be in (0, 1] (got %v)", cfg.LowConfidenceThreshold)
+	}
+
 	return cfg, nil
 }
 
@@ -193,11 +199,12 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	}
 
 	eng, err := engine.New(ctx, engine.Config{
-		RootDir:       cfg.Root,
-		Store:         st,
-		Embedder:      embedder,
-		Reranker:      reranker,
-		StartAutoSync: !cfg.NoStartupSync,
+		RootDir:                cfg.Root,
+		Store:                  st,
+		Embedder:               embedder,
+		Reranker:               reranker,
+		StartAutoSync:          !cfg.NoStartupSync,
+		LowConfidenceThreshold: cfg.LowConfidenceThreshold,
 	})
 	if err != nil {
 		_ = st.Close()
