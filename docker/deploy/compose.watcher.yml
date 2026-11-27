@@ -30,7 +30,6 @@ services:
           create_host_path: false
     networks:
       - default
-      - inference
     depends_on:
       vela:
         condition: service_healthy

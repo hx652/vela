@@ -21,6 +21,7 @@ services:
       - "${KB_ROOT:?KB_ROOT must point to a Markdown directory}:/kb:ro"
       - vela-data:/home/vela
     networks:
+      - default
       - inference
     command:
       - serve

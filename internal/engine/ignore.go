@@ -12,12 +12,15 @@ import (
 	"strings"
 )
 
-const velaIgnoreFile = ".velaignore"
+const (
+	velaIgnoreFile     = ".velaignore"
+	maxVelaIgnoreBytes = 1 << 20 // 1 MiB
+)
 
 type ignoreRule struct {
 	pattern  string
 	dirOnly  bool
-	hasSlash bool
+	anchored bool
 }
 
 // ignoreMatcher evaluates combined CLI --ignore and .velaignore patterns
@@ -34,6 +37,7 @@ func newIgnoreMatcher(patterns []string) (*ignoreMatcher, error) {
 			continue
 		}
 		line = strings.ReplaceAll(line, "\\", "/")
+		leadingSlash := strings.HasPrefix(line, "/")
 		dirOnly := strings.HasSuffix(line, "/")
 		line = strings.TrimPrefix(line, "/")
 		line = strings.TrimSuffix(line, "/")
@@ -48,7 +52,7 @@ func newIgnoreMatcher(patterns []string) (*ignoreMatcher, error) {
 		rules = append(rules, ignoreRule{
 			pattern:  line,
 			dirOnly:  dirOnly,
-			hasSlash: strings.Contains(line, "/"),
+			anchored: leadingSlash || strings.Contains(line, "/"),
 		})
 	}
 	return &ignoreMatcher{rules: rules}, nil
@@ -62,21 +66,37 @@ func (e *Engine) loadIgnoreMatcher() (*ignoreMatcher, error) {
 	patterns = append(patterns, e.ignorePatterns...)
 
 	if e.rootFS != nil {
-		f, err := e.rootFS.Open(velaIgnoreFile)
-		if err != nil {
-			if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, fs.ErrNotExist) {
-				return nil, fmt.Errorf("engine: open %s: %w", velaIgnoreFile, err)
-			}
-		} else {
-			defer f.Close()
-			info, statErr := f.Stat()
-			if statErr != nil {
+		// Stat before Open so non-regular files (such as FIFOs or directories)
+		// never block Open or get silently skipped.
+		preInfo, statErr := e.rootFS.Stat(velaIgnoreFile)
+		if statErr != nil {
+			if !errors.Is(statErr, os.ErrNotExist) && !errors.Is(statErr, fs.ErrNotExist) {
 				return nil, fmt.Errorf("engine: stat %s: %w", velaIgnoreFile, statErr)
 			}
-			if info.Mode().IsRegular() {
-				data, readErr := io.ReadAll(io.LimitReader(f, 1<<20))
+		} else {
+			if !preInfo.Mode().IsRegular() {
+				return nil, fmt.Errorf("engine: %s is not a regular file", velaIgnoreFile)
+			}
+			f, err := e.rootFS.Open(velaIgnoreFile)
+			if err != nil {
+				if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, fs.ErrNotExist) {
+					return nil, fmt.Errorf("engine: open %s: %w", velaIgnoreFile, err)
+				}
+			} else {
+				defer f.Close()
+				info, fStatErr := f.Stat()
+				if fStatErr != nil {
+					return nil, fmt.Errorf("engine: stat %s: %w", velaIgnoreFile, fStatErr)
+				}
+				if !info.Mode().IsRegular() {
+					return nil, fmt.Errorf("engine: %s is not a regular file", velaIgnoreFile)
+				}
+				data, readErr := io.ReadAll(io.LimitReader(f, maxVelaIgnoreBytes+1))
 				if readErr != nil {
 					return nil, fmt.Errorf("engine: read %s: %w", velaIgnoreFile, readErr)
+				}
+				if len(data) > maxVelaIgnoreBytes {
+					return nil, fmt.Errorf("engine: %s exceeds maximum size (%d bytes)", velaIgnoreFile, maxVelaIgnoreBytes)
 				}
 				sc := bufio.NewScanner(bytes.NewReader(data))
 				for sc.Scan() {
@@ -100,7 +120,7 @@ func (m *ignoreMatcher) MatchDir(relDirSlash string) bool {
 	}
 	base := path.Base(relDirSlash)
 	for _, r := range m.rules {
-		if r.hasSlash {
+		if r.anchored {
 			if matched, _ := path.Match(r.pattern, relDirSlash); matched {
 				return true
 			}
@@ -136,7 +156,7 @@ func (m *ignoreMatcher) MatchFile(relFileSlash string) bool {
 		if r.dirOnly {
 			continue
 		}
-		if r.hasSlash {
+		if r.anchored {
 			if matched, _ := path.Match(r.pattern, relFileSlash); matched {
 				return true
 			}

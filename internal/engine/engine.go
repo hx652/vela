@@ -286,6 +286,9 @@ func (e *Engine) Get(ctx context.Context, req model.GetRequest) (model.GetResult
 	if matcher.MatchFile(relPath) {
 		return model.GetResult{}, fmt.Errorf("engine: path %q is ignored: %w", req.Path, fs.ErrInvalid)
 	}
+	if err := e.verifyNoSymlinkBypass(relPath, matcher); err != nil {
+		return model.GetResult{}, err
+	}
 	if req.StartLine < 0 || req.EndLine < 0 {
 		return model.GetResult{}, fmt.Errorf("engine: start_line and end_line must be non-negative: %w", fs.ErrInvalid)
 	}
@@ -483,6 +486,55 @@ func isExcludedDirName(name string) bool {
 	return strings.HasPrefix(name, ".") || name == "node_modules"
 }
 
+// verifyNoSymlinkBypass rejects directory symlinks (matching filepath.WalkDir)
+// and ensures file symlinks within rootReal also point to an eligible,
+// non-ignored Markdown file.
+func (e *Engine) verifyNoSymlinkBypass(relSlash string, matcher *ignoreMatcher) error {
+	parts := strings.Split(relSlash, "/")
+	for i := 1; i < len(parts); i++ {
+		dirRel := filepath.FromSlash(strings.Join(parts[:i], "/"))
+		info, err := e.rootFS.Lstat(dirRel)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) || errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("engine: symlink directory in path %q is not allowed: %w", relSlash, fs.ErrInvalid)
+		}
+	}
+	full := filepath.Join(e.rootReal, filepath.FromSlash(relSlash))
+	linfo, err := os.Lstat(full)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if linfo.Mode()&os.ModeSymlink != 0 {
+		resolved, err := filepath.EvalSymlinks(full)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) || errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if !isWithinRoot(e.rootReal, resolved) {
+			return fmt.Errorf("engine: path %q escapes root: %w", relSlash, fs.ErrInvalid)
+		}
+		resolvedRel, err := filepath.Rel(e.rootReal, resolved)
+		if err != nil {
+			return err
+		}
+		resolvedSlash := filepath.ToSlash(resolvedRel)
+		if !isEligibleMarkdownPath(resolvedSlash) || (matcher != nil && matcher.MatchFile(resolvedSlash)) {
+			return fmt.Errorf("engine: symlink target of %q is ignored or ineligible: %w", relSlash, fs.ErrInvalid)
+		}
+	}
+	return nil
+}
+
 // isEligibleMarkdownPath reports whether a normalized slash-separated relative
 // path is a .md file outside excluded hidden directories and node_modules.
 func isEligibleMarkdownPath(relSlash string) bool {
@@ -553,6 +605,14 @@ func scanDiskFiles(ctx context.Context, rootReal string, matcher *ignoreMatcher)
 				return err
 			}
 			if !isWithinRoot(rootReal, resolved) {
+				return nil
+			}
+			resolvedRel, relErr := filepath.Rel(rootReal, resolved)
+			if relErr != nil {
+				return relErr
+			}
+			resolvedSlash := filepath.ToSlash(resolvedRel)
+			if !isEligibleMarkdownPath(resolvedSlash) || (matcher != nil && matcher.MatchFile(resolvedSlash)) {
 				return nil
 			}
 			st, err := os.Stat(resolved)
