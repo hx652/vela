@@ -267,15 +267,12 @@ func (e *Engine) Get(ctx context.Context, req model.GetRequest) (model.GetResult
 	if err != nil {
 		return model.GetResult{}, fmt.Errorf("engine: invalid get path: %w", err)
 	}
-	if !isEligibleMarkdownPath(relPath) {
-		return model.GetResult{}, fmt.Errorf("engine: path %q is not an eligible markdown file: %w", req.Path, fs.ErrInvalid)
-	}
 	matcher, err := e.loadIgnoreMatcher()
 	if err != nil {
 		return model.GetResult{}, err
 	}
-	if matcher.MatchFile(relPath) {
-		return model.GetResult{}, fmt.Errorf("engine: path %q is ignored: %w", req.Path, fs.ErrInvalid)
+	if !matcher.AllowsFile(relPath) {
+		return model.GetResult{}, fmt.Errorf("engine: path %q is not an eligible knowledge base file: %w", req.Path, fs.ErrInvalid)
 	}
 	if req.StartLine < 0 || req.EndLine < 0 {
 		return model.GetResult{}, fmt.Errorf("engine: start_line and end_line must be non-negative: %w", fs.ErrInvalid)
@@ -474,21 +471,6 @@ func isExcludedDirName(name string) bool {
 	return strings.HasPrefix(name, ".") || name == "node_modules"
 }
 
-// isEligibleMarkdownPath reports whether a normalized slash-separated relative
-// path is a .md file outside excluded hidden directories and node_modules.
-func isEligibleMarkdownPath(relSlash string) bool {
-	parts := strings.Split(relSlash, "/")
-	if len(parts) == 0 {
-		return false
-	}
-	for _, dir := range parts[:len(parts)-1] {
-		if isExcludedDirName(dir) {
-			return false
-		}
-	}
-	return strings.EqualFold(path.Ext(parts[len(parts)-1]), ".md")
-}
-
 // scanDiskFiles walks rootReal for eligible regular .md files using only
 // directory entries and os.Stat (never reading file contents). Hidden
 // directories, node_modules, non-regular files, and symlinks escaping rootReal
@@ -530,7 +512,7 @@ func scanDiskFiles(ctx context.Context, rootReal string, matcher *ignoreMatcher)
 			return err
 		}
 		relSlash := filepath.ToSlash(rel)
-		if !isEligibleMarkdownPath(relSlash) || (matcher != nil && matcher.MatchFile(relSlash)) {
+		if !matcher.AllowsFile(relSlash) {
 			return nil
 		}
 

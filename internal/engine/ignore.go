@@ -141,3 +141,23 @@ func (m *ignoreMatcher) MatchFile(relFileSlash string) bool {
 	}
 	return false
 }
+
+// AllowsFile reports whether a normalized slash-separated relative path belongs
+// to the knowledge base: it must be a .md file outside hidden directories and
+// node_modules, and not excluded by .velaignore rules. A nil matcher enforces
+// built-in eligibility rules only.
+func (m *ignoreMatcher) AllowsFile(relSlash string) bool {
+	if relSlash == "" {
+		return false
+	}
+	parts := strings.Split(relSlash, "/")
+	for _, dir := range parts[:len(parts)-1] {
+		if isExcludedDirName(dir) {
+			return false
+		}
+	}
+	if !strings.EqualFold(path.Ext(parts[len(parts)-1]), ".md") {
+		return false
+	}
+	return !m.MatchFile(relSlash)
+}

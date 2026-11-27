@@ -71,6 +71,55 @@ func TestIgnoreMatcherRejectsUnsupportedSyntax(t *testing.T) {
 	}
 }
 
+func TestIgnoreMatcherAllowsFile(t *testing.T) {
+	m, err := newIgnoreMatcher([]string{
+		"/AGENTS.md",
+		"docker/",
+		"topics/drafts/*.md",
+	})
+	if err != nil {
+		t.Fatalf("newIgnoreMatcher: %v", err)
+	}
+
+	allowed := []string{
+		"README.md",
+		"sub/AGENTS.md",
+		"topics/vela.md",
+		"topics/NOTES.MD",
+		"topics/drafts/sub/keep.md",
+	}
+	for _, p := range allowed {
+		if !m.AllowsFile(p) {
+			t.Errorf("AllowsFile(%q) = false, want true", p)
+		}
+	}
+
+	rejected := []string{
+		"",
+		"notes.txt",
+		"assets/image.png",
+		".git/README.md",
+		"topics/.hidden/note.md",
+		"node_modules/pkg/README.md",
+		"AGENTS.md",
+		"docker/README.md",
+		"topics/drafts/wip.md",
+	}
+	for _, p := range rejected {
+		if m.AllowsFile(p) {
+			t.Errorf("AllowsFile(%q) = true, want false", p)
+		}
+	}
+
+	var nilMatcher *ignoreMatcher
+	if !nilMatcher.AllowsFile("topics/note.md") {
+		t.Errorf("nil matcher should allow eligible markdown file")
+	}
+	if nilMatcher.AllowsFile(".git/note.md") || nilMatcher.AllowsFile("image.png") {
+		t.Errorf("nil matcher should still enforce built-in markdown and dir eligibility")
+	}
+}
+
 func TestEngineIgnoreViaVelaIgnoreFile(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
