@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/vela-icon.svg" width="128" alt="vela">
+</p>
+
 # vela
 
 `vela` 是一个纯 CPU、单二进制、自包含的本地 Markdown 知识库检索服务（Go），通过 **Streamable HTTP MCP** 为 AI Agent 提供高速、诚实的知识检索能力。
