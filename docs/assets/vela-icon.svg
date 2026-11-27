@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-labelledby="vela-icon-title">
+  <title id="vela-icon-title">vela</title>
+  <!-- Tile -->
+  <rect x="0" y="0" width="200" height="200" rx="44" fill="#F3EEE4"/>
+  <!-- Color fills, slightly offset from the ink lines (misregistration) -->
+  <g transform="translate(4,3) rotate(-1.5 100 110)">
+    <path d="M28 116 Q100 102 176 106 Q100 130 28 116Z" fill="#8F4430"/>
+    <path d="M104 38 Q84 80 64 122 Q88 127 110 126 Q106 80 104 38Z" fill="#EBA585"/>
+    <path d="M104 38 Q124 78 142 116 Q126 123 110 126 Q106 80 104 38Z" fill="#B85C3E"/>
+    <path d="M28 116 Q100 134 176 106 Q160 132 142 150 Q103 157 64 152 Q44 136 28 116Z" fill="#D97757"/>
+  </g>
+  <!-- Brush-style ink lines (tapered strokes drawn as filled shapes) -->
+  <g fill="#3B2A22" stroke="#3B2A22" stroke-width="1.1" stroke-linejoin="round">
+    <path d="M105 35 C95.2 65.5 76.8 96.9 62 124 C73.7 95.4 91.1 63.6 105 35Z"/>
+    <path d="M103 36 C114.9 64.6 128.2 92.9 144 117 C131.1 91.5 118.7 62.6 103 36Z"/>
+    <path d="M104 43 C106.5 70 107.5 100 111 124 C108 100 104.5 70 104 43Z"/>
+    <path d="M26 117 C75 132.5 127 126 178 105 C127 122.3 75 127.8 26 117Z"/>
+    <path d="M177 104 C168 124.5 154.9 139.2 141 151 C152.9 137.7 165.1 122.2 177 104Z"/>
+    <path d="M144 150 C117 159 89 157.5 62 153 C89 153.5 117 153.8 144 150Z"/>
+    <path d="M65 153 C52.8 139.9 39.4 127.9 27 115 C37.6 129.7 50.3 142.4 65 153Z"/>
+    <path d="M29 116 C40 112 54 110 69 109.5 C54 108.6 40 110 29 116Z"/>
+    <path d="M141 106.5 C152 105 164 104.5 176 106 C164 103 152 103.5 141 106.5Z"/>
+    <path d="M110 129 C110 137 108.5 145 104 154 C105.5 145 107 137 110 129Z"/>
+    <path d="M43 175 C55 169 72 167 97 172 C72 165 55 166 43 175Z"/>
+    <path d="M109 176 C121 171 136 169 155 174 C136 167 121 168 109 176Z"/>
+  </g>
+  <!-- Faint second strokes for a sketchy feel -->
+  <path d="M140 153.5 C116 160.5 90 159.5 67 156.5 M107 41 C117 63 129 89 141 112" fill="none" stroke="#3B2A22" stroke-width="1.4" stroke-linecap="round" opacity="0.35"/>
+  <!-- Markdown hash, monoline -->
+  <path d="M64 135 Q78 133.5 92 132 M64.5 144 Q78 142.5 91 141.5 M74.5 127.5 Q73.5 137 71.5 148 M85.5 127 Q84.5 136.5 82.5 147.5" fill="none" stroke="#FBEDE4" stroke-width="3.6" stroke-linecap="round"/>
+</svg>
