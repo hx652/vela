@@ -1,0 +1,36 @@
+{
+  "files_read": [
+    "halfrost/contents/Protocol/HTTPS-one-way-hash.md",
+    "halfrost/contents/Protocol/HTTPS-random-number.md",
+    "halfrost/contents/Protocol/HTTPS-record-layer.md",
+    "halfrost/contents/Protocol/HTTPS-related-terms.md",
+    "halfrost/contents/Protocol/HTTP_2-Frequently-Asked-Questions.md",
+    "halfrost/contents/Protocol/HTTP_2-HTTP-Frames.md",
+    "halfrost/contents/Protocol/HTTP_2-HTTP-Semantics.md",
+    "halfrost/contents/Protocol/HTTP_2-begin.md",
+    "halfrost/contents/Protocol/HTTP_2_RFC7540.md",
+    "halfrost/contents/Protocol/HTTP_2_RFC7541.md"
+  ],
+  "labels": [
+    {
+      "path": "halfrost/contents/Protocol/HTTPS-one-way-hash.md",
+      "qid": "v3_57",
+      "reason": "该文档专门介绍单向散列函数（消息“指纹”），直接且完整地阐述了其弱抗碰撞性、强抗碰撞性以及不可逆的单向性等核心性质，完全回答了问题。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "collision_resistance",
+          "end_line": 50,
+          "quote": "密码技术中所使用的单向散列函数，不仅要具备弱抗碰撞性，还必须具备强抗碰撞性。",
+          "start_line": 32
+        },
+        {
+          "aspect": "one_wayness",
+          "end_line": 64,
+          "quote": "单向性指的是无法通过散列值反算出消息的性质。",
+          "start_line": 52
+        }
+      ]
+    }
+  ]
+}

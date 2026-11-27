@@ -1,0 +1,146 @@
+{
+  "files_read": [
+    "wikipedia-culture-cn/jingdezhen-porcelain.md",
+    "wikipedia-culture-cn/kunqu.md",
+    "wikipedia-culture-cn/mogao-caves.md",
+    "wikipedia-culture-cn/palace-museum.md",
+    "wikipedia-culture-cn/qingming-scroll.md",
+    "wikipedia-culture-cn/ukiyo-e.md",
+    "gym-guide/exercises/arms/Alternate_Hammer_Curl.md",
+    "gym-guide/exercises/arms/Dumbbell_Alternate_Bicep_Curl.md",
+    "gym-guide/exercises/arms/Incline_Dumbbell_Curl.md",
+    "gym-guide/exercises/arms/Reverse_Barbell_Curl.md",
+    "gym-guide/exercises/arms/Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench.md",
+    "gym-guide/exercises/arms/Wrist_Circles.md"
+  ],
+  "labels": [
+    {
+      "path": "wikipedia-culture-cn/kunqu.md",
+      "qid": "v3_39",
+      "reason": "该条目全面介绍了起源于元末明初江南昆山、被誉为“百戏之母”的昆曲，直接覆盖唱腔风格（中州韵、水磨腔、曲韵字音延展及地方派别）、代表剧目（《琵琶记》《浣纱记》《牡丹亭》《长生殿》《桃花扇》《十五贯》等）及历史传承（顾坚创始、魏良辅改良、明清全盛、当代复兴与入遗及演出团体）。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "vocal_style",
+          "end_line": 12,
+          "quote": "风格缠绵婉转细腻，故又有“水磨腔”之雅称",
+          "start_line": 10
+        },
+        {
+          "aspect": "vocal_style",
+          "end_line": 42,
+          "quote": "昆曲的曲唱，会将每一字的字音延展开来",
+          "start_line": 34
+        },
+        {
+          "aspect": "vocal_style",
+          "end_line": 73,
+          "quote": "南昆：流行于长三角地区，柔婉缠绵，抒情性强。",
+          "start_line": 66
+        },
+        {
+          "aspect": "repertoire",
+          "end_line": 22,
+          "quote": "作品方面，继《浣纱记》之后出现了《鸣凤记》",
+          "start_line": 18
+        },
+        {
+          "aspect": "repertoire",
+          "end_line": 26,
+          "quote": "你们浙江做了一件好事，一出戏救活了一个剧种。",
+          "start_line": 24
+        },
+        {
+          "aspect": "heritage",
+          "end_line": 28,
+          "quote": "昆曲教学讲究“口传心授”，民国时期成立的",
+          "start_line": 14
+        },
+        {
+          "aspect": "heritage",
+          "end_line": 87,
+          "quote": "并称为“六团（院）一所”。",
+          "start_line": 75
+        }
+      ]
+    },
+    {
+      "path": "gym-guide/exercises/arms/Alternate_Hammer_Curl.md",
+      "qid": "v3_44",
+      "reason": "multi_doc 对比题的核心篇目之一，说明对握锤式弯举的目标肌群（主要肱二头肌、协同前臂）以及掌心相对（对握）的动作要领与常见错误。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "muscles",
+          "end_line": 10,
+          "quote": "- **主要**：肱二头肌",
+          "start_line": 1
+        },
+        {
+          "aspect": "technique",
+          "end_line": 38,
+          "quote": "大臂夹紧躯干两侧，手肘固定成一个「铰链」",
+          "start_line": 25
+        },
+        {
+          "aspect": "technique",
+          "end_line": 54,
+          "quote": "The palms of the hands should be facing",
+          "start_line": 44
+        }
+      ]
+    },
+    {
+      "path": "gym-guide/exercises/arms/Incline_Dumbbell_Curl.md",
+      "qid": "v3_44",
+      "reason": "multi_doc 对比题的核心篇目之一，说明仰躺在上斜凳上的哑铃弯举（Incline Dumbbell Curl）的目标肌群（主要肱二头肌、无前臂协同标注）及靠坐上斜板、掌心朝前弯举的动作要领。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "muscles",
+          "end_line": 10,
+          "quote": "- **主要**：肱二头肌",
+          "start_line": 1
+        },
+        {
+          "aspect": "technique",
+          "end_line": 38,
+          "quote": "上斜握住哑铃，大臂夹紧躯干两侧",
+          "start_line": 25
+        },
+        {
+          "aspect": "technique",
+          "end_line": 52,
+          "quote": "Sit back on an incline bench with a",
+          "start_line": 44
+        }
+      ]
+    },
+    {
+      "path": "gym-guide/exercises/arms/Reverse_Barbell_Curl.md",
+      "qid": "v3_44",
+      "reason": "multi_doc 对比题的核心篇目之一，说明反握杠铃弯举（Reverse Barbell Curl）的目标肌群（主要肱二头肌、协同前臂）及掌心朝下（旋前反握）的动作要领与常见错误。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "muscles",
+          "end_line": 10,
+          "quote": "- **主要**：肱二头肌",
+          "start_line": 1
+        },
+        {
+          "aspect": "technique",
+          "end_line": 38,
+          "quote": "握住杠铃，大臂夹紧躯干两侧",
+          "start_line": 25
+        },
+        {
+          "aspect": "technique",
+          "end_line": 52,
+          "quote": "The palm of your hands should be facing",
+          "start_line": 44
+        }
+      ]
+    }
+  ]
+}

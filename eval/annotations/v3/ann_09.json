@@ -1,0 +1,95 @@
+{
+  "files_read": [
+    "zhangjunhd-humanities/literature/muxin3.md",
+    "zhangjunhd-humanities/literature/muxin4.md",
+    "zhangjunhd-humanities/literature/nan2.md",
+    "zhangjunhd-humanities/literature/why-do-people-live.md",
+    "zhangjunhd-humanities/psychology/Existential-Psychology.md",
+    "zhangjunhd-humanities/psychology/MommaAndTheMeaningOfLife.md",
+    "zhangjunhd-humanities/psychology/Procrastination.md",
+    "zhangjunhd-humanities/psychology/Psychology5th.md",
+    "zhangjunhd-humanities/psychology/StructureThinking.md",
+    "zhangjunhd-humanities/psychology/TheEvolutionOfDesire.md",
+    "zhangjunhd-humanities/psychology/TheSchopenhauerCure.md"
+  ],
+  "labels": [
+    {
+      "path": "zhangjunhd-humanities/psychology/StructureThinking.md",
+      "qid": "v3_33",
+      "reason": "该文档为《结构思考力》读书笔记，系统拆解了金字塔原理的四个基本特点（结论先行、以上统下、归类分组、逻辑递进）、结构化接收信息的三个步骤、纵向结构（自上而下分解与自下而上概括聚合）及横向结构（演绎论证、归纳三顺序与MECE原则），直接且完整地回答了问题。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "core_principles",
+          "end_line": 65,
+          "quote": "结构思考力的核心理念源于芭芭拉·明托的《金字塔原理》一书",
+          "start_line": 52
+        },
+        {
+          "aspect": "core_principles",
+          "end_line": 88,
+          "quote": "“结论先行”、“以上统下”、“归类分组”和“逻辑递进”",
+          "start_line": 72
+        },
+        {
+          "aspect": "core_principles",
+          "end_line": 110,
+          "quote": "识别信息中的事实、理由及结论。找出信息中哪些是观点类的",
+          "start_line": 89
+        },
+        {
+          "aspect": "vertical_framework",
+          "end_line": 307,
+          "quote": "自上而下疑问回答做分解构建金字塔结构的两个步骤",
+          "start_line": 284
+        },
+        {
+          "aspect": "vertical_framework",
+          "end_line": 368,
+          "quote": "答案是结论才符合“结论先行”和“以上统下”这两条标准的要求",
+          "start_line": 335
+        },
+        {
+          "aspect": "vertical_framework",
+          "end_line": 479,
+          "quote": "这个环节的原则是“归类分组”，确保同一组的思想都属于同一个范畴",
+          "start_line": 425
+        },
+        {
+          "aspect": "horizontal_logic",
+          "end_line": 544,
+          "quote": "归纳结构共有三种子顺序。同一个任务可以按照时间、结构和重要性",
+          "start_line": 480
+        }
+      ]
+    },
+    {
+      "path": "zhangjunhd-humanities/psychology/Existential-Psychology.md",
+      "qid": "v3_26",
+      "reason": "在第十章“世俗的个人意义”小节中简要概括了加缪面对荒谬世界的态度（从虚无主义出发发展出勇气、高傲的反抗、爱等个人意义系统，并强调人必须创造并全然投入自己的意义），可作为加缪专著笔记之外的补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 211,
+          "quote": "加缪起始的立场是虚无主义（因为世界缺少意义、目的和价值而绝望）",
+          "start_line": 206
+        }
+      ]
+    },
+    {
+      "path": "zhangjunhd-humanities/literature/muxin4.md",
+      "qid": "v3_26",
+      "reason": "在第七十八讲讨论荒诞派思想来源时引用了加缪关于“荒诞的感觉”的经典表述，可作为理解加缪“荒诞”概念的补充背景，但并非加缪两本专著的读书笔记。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 491,
+          "quote": "人感到自己是一个局外人，没有家乡，没有回忆，像个无望回归的流浪汉",
+          "start_line": 486
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "files_read": [
+    "music-theory-cn/rondo-form.md",
+    "music-theory-cn/sequence.md",
+    "music-theory-cn/song-form.md",
+    "music-theory-cn/ternary-form.md",
+    "music-theory-cn/third-species.md",
+    "music-theory-cn/whole-tone.md",
+    "wikivoyage-cn/chengdu.md",
+    "wikivoyage-cn/dali.md",
+    "wikivoyage-cn/dunhuang.md",
+    "wikivoyage-cn/g318.md",
+    "wikivoyage-cn/hangzhou.md"
+  ],
+  "labels": [
+    {
+      "path": "music-theory-cn/rondo-form.md",
+      "qid": "v3_28",
+      "reason": "直接且系统地讲解了回旋曲式（ABACA）如何以主部 A 反复回归并穿插各不相同的插部来组织段落，以及简单回旋、完整古典回旋、回旋奏鸣曲式等变体，是回答 v3_28 多文档曲式题的核心篇目之一。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "rondo",
+          "end_line": 47,
+          "quote": "回旋曲式的结构是 **A B A C A** —— 一个主题反复回来",
+          "start_line": 30
+        },
+        {
+          "aspect": "rondo",
+          "end_line": 60,
+          "quote": "| 简单回旋 | **A B A C A** | 五个部分，最标准 |",
+          "start_line": 49
+        },
+        {
+          "aspect": "rondo",
+          "end_line": 168,
+          "quote": "Rondo form is **A B A C A** — one theme",
+          "start_line": 139
+        }
+      ]
+    },
+    {
+      "path": "music-theory-cn/ternary-form.md",
+      "qid": "v3_28",
+      "reason": "直接且系统地讲解了三段体（ABA / ABA′）如何以陈述—对比—回归三段组织结构，包括 B 段的对比功能、变化回归以及单三段体与复三段体的区别，是回答 v3_28 多文档曲式题的核心篇目之一。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "ternary",
+          "end_line": 52,
+          "quote": "三段体是最常见的曲式，结构就是三个字母：**A B A —— 出去，再回来。**",
+          "start_line": 31
+        },
+        {
+          "aspect": "ternary",
+          "end_line": 73,
+          "quote": "**ABA′ 比 ABA 更常见**，因为完全重复会显得机械",
+          "start_line": 54
+        },
+        {
+          "aspect": "ternary",
+          "end_line": 181,
+          "quote": "Ternary form is the commonest form of",
+          "start_line": 140
+        }
+      ]
+    },
+    {
+      "path": "music-theory-cn/song-form.md",
+      "qid": "v3_28",
+      "reason": "补充说明了现代歌曲形式（主歌—副歌循环、AABA、桥段）与回旋曲式、三段体之间的结构对应关系，可作背景参考但非必需。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 71,
+          "quote": "近似**回旋曲式**（副歌 = A，主歌 = 插部）",
+          "start_line": 60
+        }
+      ]
+    },
+    {
+      "path": "wikivoyage-cn/g318.md",
+      "qid": "v3_36",
+      "reason": "完整介绍了横贯中国东西部、从上海人民广场延伸至青藏高原及中尼边境的 318 国道，涵盖途经省份、四大地理风貌路段、川藏段十日代表性节点与沿途景观以及主要高山垭口，直接回答 v3_36。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 32,
+          "quote": "这条路线穿越了极其多样的地理区域：从海平面的都市三角洲景观",
+          "start_line": 12
+        },
+        {
+          "aspect": "main",
+          "end_line": 63,
+          "quote": "Day 1：成都-康定（270km）：可欣赏雅安上里古镇",
+          "start_line": 50
+        },
+        {
+          "aspect": "main",
+          "end_line": 160,
+          "quote": "折多山（4298米）：被称为“康巴第一关”，是地理和文化上的重要分界线。",
+          "start_line": 139
+        }
+      ]
+    }
+  ]
+}

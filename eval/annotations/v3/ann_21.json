@@ -1,0 +1,65 @@
+{
+  "files_read": [
+    "yihui-en/content/en/2023-09-20-copy-button.md",
+    "yihui-en/content/en/2023-10-09-shorten-code.md",
+    "yihui-en/content/en/2023-10-21-markdown-complete.md",
+    "yihui-en/content/en/2024-01-03-bye-rstudio.md",
+    "halfrost/contents/Go/LRU_LFU_interview.md",
+    "halfrost/contents/Go/go_channel.md",
+    "halfrost/contents/Go/go_command.md",
+    "halfrost/contents/Go/go_reflection.md",
+    "halfrost/contents/Go/go_s2_CellID.md"
+  ],
+  "labels": [
+    {
+      "path": "halfrost/contents/Go/go_channel.md",
+      "qid": "v3_52",
+      "reason": "文章直接且详细地源码级解析了 Go Channel 的底层数据结构（hchan、waitq、sudog），以及发送与接收在同步唤醒（goready/runqput）和阻塞挂起（enqueue + gopark）时的调度与唤醒机制。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "structure",
+          "end_line": 224,
+          "quote": "channel 最核心的数据结构是 sudog。",
+          "start_line": 163
+        },
+        {
+          "aspect": "send",
+          "end_line": 524,
+          "quote": "将等待接收的阻塞 goroutine 的状态从 Gwaiting",
+          "start_line": 453
+        },
+        {
+          "aspect": "send",
+          "end_line": 697,
+          "quote": "调用 gopark 方法挂起当前 goroutine",
+          "start_line": 570
+        },
+        {
+          "aspect": "send",
+          "end_line": 774,
+          "quote": "channel 发送过程中包含 2 次有关 goroutine 调度过程：",
+          "start_line": 757
+        },
+        {
+          "aspect": "recv",
+          "end_line": 1055,
+          "quote": "下一轮调度时会唤醒这个发送的 goroutine。",
+          "start_line": 979
+        },
+        {
+          "aspect": "recv",
+          "end_line": 1158,
+          "quote": "状态为 waitReasonChanReceive，阻塞等待",
+          "start_line": 1099
+        },
+        {
+          "aspect": "recv",
+          "end_line": 1196,
+          "quote": "channel 接收过程中包含 2 次有关 goroutine 调度过程：",
+          "start_line": 1163
+        }
+      ]
+    }
+  ]
+}

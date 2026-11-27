@@ -1,0 +1,99 @@
+{
+  "files_read": [
+    "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+    "travel-notes/苏州及周边40个室外遛娃地推荐/readme.md",
+    "yihui-cn/content/cn/2022-01-01-miracle.md",
+    "yihui-cn/content/cn/2022-01-23-half-moon.md",
+    "yihui-cn/content/cn/2022-01-31-affirmation.md",
+    "yihui-cn/content/cn/2022-02-17-blind-self.md",
+    "yihui-cn/content/cn/2022-03-05-pink-elephant.md",
+    "yihui-cn/content/cn/2022-03-14-split-water.md",
+    "yihui-cn/content/cn/2022-03-30-light-taste.md",
+    "yihui-cn/content/cn/2022-04-21-distance.md",
+    "yihui-cn/content/cn/2022-04-23-ichiko.md",
+    "yihui-cn/content/cn/2022-05-08-coffee.md",
+    "yihui-cn/content/cn/2022-05-27-empty-sky.md",
+    "yihui-cn/content/cn/2022-07-01-privacy.md",
+    "yihui-cn/content/cn/2022-07-05-festival.md",
+    "yihui-cn/content/cn/2022-07-25-grass-generation.md",
+    "yihui-cn/content/cn/2022-09-03-off-tune.md",
+    "yihui-cn/content/cn/2022-09-28-key.md",
+    "yihui-cn/content/cn/2022-12-29-silent-bye.md",
+    "yihui-cn/content/cn/2023-02-14-denver-poem.md",
+    "yihui-cn/content/cn/2023-12-31-unreachable.md"
+  ],
+  "labels": [
+    {
+      "path": "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+      "qid": "v3_12",
+      "reason": "全文系统介绍公共假期自驾游的实操省钱策略，涵盖错峰/自驾私家车以及大交通（火车优先、候补抢票、空铁联运、中转弃程）、租车（避开热门起点城市、异地还车、不买附加险）、酒店（提前低价日历预定、电话/现场询价、住周边城镇）与景区门票（少进景区、找当地人代订、免费替代观景点）四大方面，直接完整回答问题。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 22,
+          "quote": "开自己的车出游可以节省大交通和租车两大开销",
+          "start_line": 1
+        },
+        {
+          "aspect": "main",
+          "end_line": 221,
+          "quote": "火车票在公共假期一般不涨价。",
+          "start_line": 24
+        },
+        {
+          "aspect": "main",
+          "end_line": 283,
+          "quote": "要想方设法避开最热门的城市，选择附近的低价城市。",
+          "start_line": 223
+        },
+        {
+          "aspect": "main",
+          "end_line": 317,
+          "quote": "想要在长假期间住酒店省钱，最有效的办法就是提前预定。",
+          "start_line": 285
+        },
+        {
+          "aspect": "main",
+          "end_line": 353,
+          "quote": "还有一种更简单也更省钱的办法：让当地人帮你订门票。",
+          "start_line": 319
+        },
+        {
+          "aspect": "main",
+          "end_line": 421,
+          "quote": "一趟原计划一万元的旅程也许你能省下来一两千元。",
+          "start_line": 413
+        }
+      ]
+    },
+    {
+      "path": "yihui-cn/content/cn/2022-07-05-festival.md",
+      "qid": "v3_13",
+      "reason": "短诗《过节》及文末注释直接描写身在异乡“不在中国所以不过中国的节、不是美国人所以不过美国的节”的心态，并借“过节”的双重含义对比过去在“小过节”中期盼过节、如今与朋友在“大过节”中忘却一切过节的转变。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 32,
+          "quote": "于是不过任何节；真是无可辩驳的理由啊，哈哈，社恐无敌",
+          "start_line": 8
+        }
+      ]
+    },
+    {
+      "path": "yihui-cn/content/cn/2022-09-03-off-tune.md",
+      "qid": "v3_18",
+      "reason": "幽默短诗《跑调》直接写作者唱田馥甄的《你就不要想起我》唱了快三分钟还没找着调，并拿歌名自嘲“田馥甄她可能还真是叫我不要想起她”，还调侃像唱《大约在冬季》的郭德纲，完全命中题目。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 21,
+          "quote": "一首《你就不要想起我》",
+          "start_line": 8
+        }
+      ]
+    }
+  ]
+}

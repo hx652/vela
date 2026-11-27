@@ -1,0 +1,284 @@
+{
+  "files_read": [
+    "howtocook/dishes/aquatic/咖喱炒蟹.md",
+    "howtocook/dishes/aquatic/糖醋鲤鱼/糖醋鲤鱼.md",
+    "howtocook/dishes/aquatic/芥末黄油罗氏虾/芥末黄油罗氏虾.md",
+    "howtocook/dishes/aquatic/鳊鱼炖豆腐/鳊鱼炖豆腐.md",
+    "howtocook/dishes/breakfast/微波炉蒸蛋.md",
+    "howtocook/dishes/breakfast/牛奶燕麦.md",
+    "howtocook/dishes/condiment/山西炒西红柿酱.md",
+    "howtocook/dishes/condiment/糖醋汁.md",
+    "howtocook/dishes/dessert/无厨师机蜂蜜面包/无厨师机蜂蜜面包.md",
+    "howtocook/dishes/dessert/雪花酥/雪花酥.md",
+    "howtocook/dishes/drink/冬瓜茶.md",
+    "howtocook/dishes/drink/百香果橙子特调/百香果橙子特调.md",
+    "howtocook/dishes/drink/酸梅汤/酸梅汤.md",
+    "howtocook/dishes/meat_dish/卤菜/卤菜.md",
+    "howtocook/dishes/meat_dish/奥尔良风味烤鸡腿/奥尔良风味烤鸡腿.md",
+    "howtocook/dishes/meat_dish/宫保鸡丁/宫保鸡丁.md",
+    "howtocook/dishes/meat_dish/干煸仔鸡/干煸仔鸡.md",
+    "howtocook/dishes/meat_dish/无骨鸡爪/无骨鸡爪.md",
+    "howtocook/dishes/meat_dish/清蒸鳜鱼/清蒸鳜鱼.md",
+    "howtocook/dishes/meat_dish/田螺酿/田螺酿.md",
+    "howtocook/dishes/meat_dish/糖醋排骨/糖醋排骨.md",
+    "howtocook/dishes/meat_dish/腐乳肉.md",
+    "howtocook/dishes/meat_dish/西红柿土豆炖牛肉/西红柿土豆炖牛肉.md",
+    "howtocook/dishes/meat_dish/贵州辣子鸡/贵州辣子鸡.md",
+    "howtocook/dishes/meat_dish/香菇滑鸡/香菇滑鸡.md",
+    "howtocook/dishes/meat_dish/黄油鸡.md",
+    "howtocook/dishes/semi-finished/空气炸锅羊排/空气炸锅羊排.md",
+    "howtocook/dishes/soup/昂刺鱼豆腐汤/昂刺鱼豆腐汤.md",
+    "howtocook/dishes/soup/白萝卜丝清汤.md",
+    "howtocook/dishes/soup/陈皮排骨汤/陈皮排骨汤.md",
+    "howtocook/dishes/staple/印度烤饼.md",
+    "howtocook/dishes/staple/日式咖喱饭/日式咖喱饭.md",
+    "howtocook/dishes/staple/炒馍.md",
+    "howtocook/dishes/staple/照烧鸡腿饭.md",
+    "howtocook/dishes/staple/茄子肉煎饼/茄子肉煎饼.md",
+    "howtocook/dishes/staple/螺蛳粉.md"
+  ],
+  "labels": [
+    {
+      "path": "howtocook/dishes/aquatic/咖喱炒蟹.md",
+      "qid": "v3_01",
+      "reason": "直接对应泰式风味咖喱椰浆炒蟹，详细说明了蘸/撒生粉并油煎泼油封住蟹黄的做法，以及先炒化咖喱块焖煮再关火倒入椰浆和蛋清翻炒至浓稠的酱汁下锅时机。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "seal_crab_roe",
+          "end_line": 40,
+          "quote": "将螃蟹切口朝下，轻轻放入锅中，煎 20 秒，这一步主要是封住蟹黄",
+          "start_line": 34
+        },
+        {
+          "aspect": "sauce_timing",
+          "end_line": 45,
+          "quote": "焖煮完后，倒入椰浆和蛋清，关火，关火后不断翻炒，一直到酱汁变浓稠。",
+          "start_line": 41
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/dessert/无厨师机蜂蜜面包/无厨师机蜂蜜面包.md",
+      "qid": "v3_02",
+      "reason": "直接回答无厨师机全手揉制作松软脆底蜂蜜小面包的完整流程，并明确说明二次醒发时可放入冰箱冷藏、第二天再烤。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "making_process",
+          "end_line": 52,
+          "quote": "烤盘放入油纸并倒入花生油, （每份卷好的）底部蘸水 + 面粉后放入烤盘。",
+          "start_line": 36
+        },
+        {
+          "aspect": "overnight_ferment",
+          "end_line": 5,
+          "quote": "发酵时间灵活，甚至可以提前一晚放入冰箱冷藏，第二天再烘烤",
+          "start_line": 5
+        },
+        {
+          "aspect": "overnight_ferment",
+          "end_line": 52,
+          "quote": "再次醒发（盖上保鲜膜）, 这一步可以放入冰箱, 第二天再烤。",
+          "start_line": 48
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/drink/冬瓜茶.md",
+      "qid": "v3_05",
+      "reason": "库中非酒精消暑冰饮核心篇目之一，介绍了以冬瓜和冰糖为主料、冷藏腌渍加慢熬共约 4-5 小时、口感甘甜柔和清香的浓缩冬瓜茶。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "flavor_time",
+          "end_line": 3,
+          "quote": "冬瓜茶是一款清爽解暑的传统饮品，口感甘甜柔和，带有冬瓜特有的清香",
+          "start_line": 3
+        },
+        {
+          "aspect": "flavor_time",
+          "end_line": 33,
+          "quote": "大火煮开，然后转中小火慢慢熬制 1~2 个小时，中途多搅拌防止糊锅。",
+          "start_line": 26
+        },
+        {
+          "aspect": "ingredients",
+          "end_line": 24,
+          "quote": "每次制作前需要确定计划做几份。一份正好够 4-5 个人饮用。",
+          "start_line": 9
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/drink/百香果橙子特调/百香果橙子特调.md",
+      "qid": "v3_05",
+      "reason": "库中非酒精消暑冰饮核心篇目之一，介绍了以百香果、橙子配茉莉绿茶或苏打气泡水、提前腌制总耗时约 24 小时（实际动手约 30 分钟）、酸甜冰爽层次分明的夏日特调。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "flavor_time",
+          "end_line": 3,
+          "quote": "需提前一天腌制百香果，总耗时约 24 小时，实际动手时间仅",
+          "start_line": 3
+        },
+        {
+          "aspect": "flavor_time",
+          "end_line": 73,
+          "quote": "容器保鲜膜封口，放入冰箱中进行 12~24 小时的腌制",
+          "start_line": 39
+        },
+        {
+          "aspect": "ingredients",
+          "end_line": 37,
+          "quote": "茉莉绿茶茶叶/苏打气泡水二选一",
+          "start_line": 13
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/drink/酸梅汤/酸梅汤.md",
+      "qid": "v3_05",
+      "reason": "库中非酒精消暑冰饮核心篇目之一，介绍了以乌梅、乌枣、山楂片、甘草、陈皮、红豆蔻、黄冰糖、干桂花为原料、经浸泡和两次煎煮加冷藏需 6 小时以上、酸甜沁人的传统冰饮。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "flavor_time",
+          "end_line": 5,
+          "quote": "制作全程包括浸泡、两次煎煮和冷藏，大约需要 6 小时以上",
+          "start_line": 5
+        },
+        {
+          "aspect": "flavor_time",
+          "end_line": 44,
+          "quote": "如饮茶般细啜，冰凉振齿，酸醒人、甜适度，滋味丰满而悠长",
+          "start_line": 37
+        },
+        {
+          "aspect": "ingredients",
+          "end_line": 35,
+          "quote": "上述所有用量可以等比例增加或减小。",
+          "start_line": 11
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/aquatic/糖醋鲤鱼/糖醋鲤鱼.md",
+      "qid": "v3_06",
+      "reason": "对比酸甜口中式硬菜的核心篇目之一，详述整条鲤鱼的挂厚糊配方（面粉+淀粉+水+盐+鸡蛋）、200-240℃ 高温淋油定型油炸以及番茄酱+白糖+白醋+水淀粉勾芡的糖醋汁配比。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "batter_frying",
+          "end_line": 58,
+          "quote": "加入 100g 面粉、200g 淀粉、180g 水、5g 盐",
+          "start_line": 51
+        },
+        {
+          "aspect": "sauce",
+          "end_line": 35,
+          "quote": "- 番茄酱 = 40g",
+          "start_line": 29
+        },
+        {
+          "aspect": "sauce",
+          "end_line": 64,
+          "quote": "将 50g 清水、40g 番茄酱、20g 白糖、10g 白醋放入小碗中",
+          "start_line": 60
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/meat_dish/糖醋排骨/糖醋排骨.md",
+      "qid": "v3_06",
+      "reason": "对比酸甜口中式硬菜的核心篇目之一，详述排骨不挂厚糊（最多轻撒少量干淀粉）、170℃ 深炸 3-5 分钟，以及以白砂糖炒糖水搭配香醋、生抽、蚝油、老抽、番茄酱和五香粉的调味配比。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "batter_frying",
+          "end_line": 48,
+          "quote": "待油温升至约 170°C 后，下排骨炸制 3–5 分钟，直至表面略呈金黄色",
+          "start_line": 48
+        },
+        {
+          "aspect": "batter_frying",
+          "end_line": 59,
+          "quote": "炸排骨时可根据实际情况轻撒少量干淀粉于排骨表面，以提升酥脆口感。",
+          "start_line": 54
+        },
+        {
+          "aspect": "sauce",
+          "end_line": 42,
+          "quote": "食用油 300–350 ml  （油量需根据锅具大小调整",
+          "start_line": 31
+        },
+        {
+          "aspect": "sauce",
+          "end_line": 51,
+          "quote": "依次加入香醋 5 ml、生抽 5 ml、蚝油 5 ml、鸡精 2 g",
+          "start_line": 49
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/condiment/糖醋汁.md",
+      "qid": "v3_06",
+      "reason": "提供通用基础糖醋汁的经典比例（清水、生抽、白糖、白醋、料酒），可作为排骨与整条鱼酸甜调味汁对比的补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "sauce",
+          "end_line": 30,
+          "quote": "按照比例将各调料在小碗中搅拌均匀",
+          "start_line": 17
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/meat_dish/干煸仔鸡/干煸仔鸡.md",
+      "qid": "v3_07",
+      "reason": "直接对应源自北大食堂、搭配土豆和青椒的甜辣口鸡肉菜，完整记录了鸡腿肉的切块腌制方法以及土豆、鸡块 180℃ 初炸与复炸、过油断生青椒的炸制步骤。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "marinate",
+          "end_line": 49,
+          "quote": "抓拌至粘手时加入淀粉拌匀，加入食用油防止粘连，腌制 30 分钟。",
+          "start_line": 48
+        },
+        {
+          "aspect": "frying",
+          "end_line": 55,
+          "quote": "待油温再次升高到 180℃时，下入鸡块炸 2 分钟后捞出。",
+          "start_line": 50
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/meat_dish/卤菜/卤菜.md",
+      "qid": "v3_09",
+      "reason": "直接对应可反复循环使用、越陈越香的中式老卤汤底，详述了卤料包、酱料、香料与糖色啤酒的配比，以及过滤杀菌冷藏、续料和素菜需另取卤水且不可复用的日常维护要点。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "spices_ratio",
+          "end_line": 52,
+          "quote": "卤料包 1 包（约 10g）",
+          "start_line": 35
+        },
+        {
+          "aspect": "spices_ratio",
+          "end_line": 69,
+          "quote": "加入黄豆酱、豆瓣酱、蚝油和南腐乳各 15ml，搅拌均匀",
+          "start_line": 60
+        },
+        {
+          "aspect": "maintenance",
+          "end_line": 84,
+          "quote": "每次卤完肉后，将卤水过滤，去除所有固体内容物，重新烧开杀菌",
+          "start_line": 80
+        }
+      ]
+    }
+  ]
+}

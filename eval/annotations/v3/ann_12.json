@@ -1,0 +1,187 @@
+{
+  "files_read": [
+    "yanglbme-reading/docs/other/2019-05-27.md",
+    "yanglbme-reading/docs/other/2019-06-01.md",
+    "yanglbme-reading/docs/other/2019-06-09.md",
+    "yanglbme-reading/docs/other/2019-06-16.md",
+    "yanglbme-reading/docs/other/2019-06-24.md",
+    "yanglbme-reading/docs/other/2019-07-14.md",
+    "yanglbme-reading/docs/other/2019-07-22.md",
+    "yanglbme-reading/docs/other/2019-07-28.md",
+    "yanglbme-reading/docs/other/2019-08-04.md",
+    "daodejing/notes/1.md",
+    "daodejing/notes/14.md",
+    "daodejing/notes/19.md",
+    "daodejing/notes/20.md",
+    "daodejing/notes/25.md",
+    "daodejing/notes/3.md",
+    "daodejing/notes/34.md",
+    "daodejing/notes/38.md",
+    "daodejing/notes/40.md",
+    "daodejing/notes/45.md",
+    "daodejing/notes/49.md",
+    "daodejing/notes/53.md",
+    "daodejing/notes/56.md",
+    "daodejing/notes/6.md",
+    "daodejing/notes/64.md",
+    "daodejing/notes/69.md",
+    "daodejing/notes/73.md",
+    "daodejing/notes/75.md"
+  ],
+  "labels": [
+    {
+      "path": "yanglbme-reading/docs/other/2019-06-16.md",
+      "qid": "v3_23",
+      "reason": "《稀缺：我们是如何陷入贫穷与忙碌的》读书笔记，完整阐释了时间或金钱稀缺如何俘获大脑、造成心理带宽负担与管窥之见、降低认知能力与执行控制力，进而引发借用与短视、落入越忙越穷的稀缺陷阱。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "bandwidth_mechanism",
+          "end_line": 7,
+          "quote": "但也导致了“**带宽负担**”，从而使我们有了“**管窥之见**”",
+          "start_line": 3
+        },
+        {
+          "aspect": "bandwidth_mechanism",
+          "end_line": 36,
+          "quote": "稀缺会降低所有这些带宽的容量，致使我们缺乏洞察力和前瞻性",
+          "start_line": 15
+        },
+        {
+          "aspect": "bandwidth_mechanism",
+          "end_line": 80,
+          "quote": "指的是人们的视野会因稀缺问题变得狭窄，形成管窥之见",
+          "start_line": 58
+        },
+        {
+          "aspect": "bandwidth_mechanism",
+          "end_line": 94,
+          "quote": "稀缺会导致人们的认知能力下降，削弱人们的分析、判断和逻辑推理能力",
+          "start_line": 82
+        },
+        {
+          "aspect": "short_sighted_trap",
+          "end_line": 160,
+          "quote": "当稀缺成为带宽负担时，我们会对当下更加关注，从而导致我们产生借用行为",
+          "start_line": 142
+        },
+        {
+          "aspect": "short_sighted_trap",
+          "end_line": 196,
+          "quote": "对稀缺进行放大的行为，就像复利一样，会使最初的稀缺变本加厉",
+          "start_line": 162
+        },
+        {
+          "aspect": "short_sighted_trap",
+          "end_line": 214,
+          "quote": "穷人不仅缺钱，更缺带宽。反过来，带宽负担会致使他们的智力下降",
+          "start_line": 206
+        }
+      ]
+    },
+    {
+      "path": "yanglbme-reading/docs/other/2019-08-04.md",
+      "qid": "v3_31",
+      "reason": "《如何成为一个有趣的人》读书笔记，开篇明确将“有趣”拆解为 interested（对生活有好奇心）与 interesting（让别人觉得有趣）两层含义，并在正文中给出了重塑好奇心、视角陌生化、信息储备与管理、严谨的想象力、培养特长、适度自嘲、情绪沟通及主动寻找不适感等具体建议。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "two_meanings",
+          "end_line": 5,
+          "quote": "即“我认为活着挺有趣，我对生活感兴趣”",
+          "start_line": 3
+        },
+        {
+          "aspect": "advice",
+          "end_line": 28,
+          "quote": "没有探索的好奇心，就没有经历的意义。",
+          "start_line": 19
+        },
+        {
+          "aspect": "advice",
+          "end_line": 47,
+          "quote": "我们需要偶尔把自己陌生化。把自己当作一个客体去看待",
+          "start_line": 36
+        },
+        {
+          "aspect": "advice",
+          "end_line": 76,
+          "quote": "知识结构的“广度”是一个人“有聊”还是“无聊”的关键",
+          "start_line": 49
+        },
+        {
+          "aspect": "advice",
+          "end_line": 92,
+          "quote": "如果你想让别人觉得你挺有趣的，那么去培养能力发展特长",
+          "start_line": 90
+        },
+        {
+          "aspect": "advice",
+          "end_line": 106,
+          "quote": "自嘲的底线是拉近距离，把双方扯进同一条战壕内即可",
+          "start_line": 94
+        },
+        {
+          "aspect": "advice",
+          "end_line": 128,
+          "quote": "努力在非常舒服的时候自己去找不适感，去分析思考问题",
+          "start_line": 112
+        }
+      ]
+    },
+    {
+      "path": "daodejing/notes/40.md",
+      "qid": "v3_34",
+      "reason": "《道德经》第四十章完整收录并逐句解读了“反者道之动，弱者道之用。天下万物生于有，有生于无。”直接回答了道家关于物极必反、柔弱胜刚强以及万物从无到有的原文与解读。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "original_text",
+          "end_line": 13,
+          "quote": "反者道之动，弱者道之用。",
+          "start_line": 3
+        },
+        {
+          "aspect": "interpretation",
+          "end_line": 34,
+          "quote": "而一旦到达极限，则物极必反，最后回到事物的本根。",
+          "start_line": 18
+        },
+        {
+          "aspect": "interpretation",
+          "end_line": 47,
+          "quote": "用弱反而能强，用强则反而变弱。",
+          "start_line": 39
+        }
+      ]
+    },
+    {
+      "path": "daodejing/notes/1.md",
+      "qid": "v3_34",
+      "reason": "《道德经》第一章阐释了“无，名天地之始，有，名万物之母”以及“无中生有，有生于无”，与第四十章“天下万物生于有，有生于无”直接呼应，可作为补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 52,
+          "quote": "道无名，道之无即无状态亦无形态，却是万物的起始",
+          "start_line": 49
+        }
+      ]
+    },
+    {
+      "path": "daodejing/notes/45.md",
+      "qid": "v3_34",
+      "reason": "《道德经》第四十五章心得总结明确呼应“反者道之动”，解释了事物达到圆满极致时就会走向对立面的辩证思想，可作为“物极必反”的补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 52,
+          "quote": "当一件事物快要达到圆满完美的状态时，就会走向对立面",
+          "start_line": 48
+        }
+      ]
+    }
+  ]
+}

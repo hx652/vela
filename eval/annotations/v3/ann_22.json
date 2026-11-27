@@ -1,0 +1,84 @@
+{
+  "files_read": [
+    "halfrost/contents/Go/go_s2_De_Bruijn.md",
+    "halfrost/contents/Go/go_s2_fast_find.md",
+    "halfrost/contents/Go/go_s2_regionCoverer.md",
+    "halfrost/contents/Go/go_slice.md",
+    "halfrost/contents/Go/n-dimensional_space_and_n-dimensional_space-time.md",
+    "halfrost/contents/Go/new_gopher_suggest.md",
+    "halfrost/contents/Protocol/Advance_TCP.md",
+    "halfrost/contents/Protocol/FlatBuffers-encode.md"
+  ],
+  "labels": [
+    {
+      "path": "halfrost/contents/Protocol/FlatBuffers-encode.md",
+      "qid": "v3_55",
+      "reason": "作为 multi_doc 题的核心篇目之一，系统讲解了 FlatBuffers 的二进制编码/解码原理，并在性能与优缺点章节中直接对比了 FlatBuffers 与 Protobuf 在编码压缩、数据长度以及零拷贝随机读取解码性能上的设计取舍。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "encode_and_size",
+          "end_line": 1038,
+          "quote": "因为二进制流内部填充了很多字节对齐的 0，并且原始数据也没有采取特殊的压缩处理",
+          "start_line": 1017
+        },
+        {
+          "aspect": "encode_and_size",
+          "end_line": 1068,
+          "quote": "序列化的数据长度最长，性能也最差。",
+          "start_line": 1041
+        },
+        {
+          "aspect": "decode_and_tradeoff",
+          "end_line": 1015,
+          "quote": "整个反序列化的过程零拷贝，不消耗占用任何内存资源。",
+          "start_line": 999
+        },
+        {
+          "aspect": "decode_and_tradeoff",
+          "end_line": 1038,
+          "quote": "flatbuffer 是一种无需解码的二进制格式，因而解码性能要高许多",
+          "start_line": 1017
+        },
+        {
+          "aspect": "decode_and_tradeoff",
+          "end_line": 1068,
+          "quote": "不需要解析/拆包就可以访问序列化数据",
+          "start_line": 1041
+        }
+      ]
+    },
+    {
+      "path": "halfrost/contents/Go/go_s2_De_Bruijn.md",
+      "qid": "v3_56",
+      "reason": "直接回答了 Go Google S2 空间搜索系列文章中用于快速定位二进制最低位 1 位置的循环序列名称（德布鲁因序列 De Bruijn sequence）、数学定义，以及通过 x & -x 提取最低位 1 后乘以德布鲁因常量并右移查表实现 O(1) 完美哈希位扫描的原理。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "name_definition",
+          "end_line": 9,
+          "quote": "这个序列就是德布鲁因序列 De Bruijn。",
+          "start_line": 1
+        },
+        {
+          "aspect": "name_definition",
+          "end_line": 110,
+          "quote": "德布鲁因序列(De Bruijn sequence)，记为B(k, n)",
+          "start_line": 97
+        },
+        {
+          "aspect": "bit_scan_principle",
+          "end_line": 671,
+          "quote": "德布鲁因序列相当于是全排列，枚举了所有的情况。",
+          "start_line": 549
+        },
+        {
+          "aspect": "bit_scan_principle",
+          "end_line": 729,
+          "quote": "于是末尾1所在的位置就被转换成德布鲁因序列左移多少位的问题了。",
+          "start_line": 673
+        }
+      ]
+    }
+  ]
+}

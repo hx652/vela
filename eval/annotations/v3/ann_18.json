@@ -1,0 +1,156 @@
+{
+  "files_read": [
+    "gym-guide/exercises/back/Full_Range-Of-Motion_Lat_Pulldown.md",
+    "gym-guide/exercises/back/Pyramid.md",
+    "gym-guide/exercises/back/V-Bar_Pullup.md",
+    "gym-guide/exercises/chest/Cable_Iron_Cross.md",
+    "gym-guide/exercises/chest/Incline_Push-Up_Reverse_Grip.md",
+    "gym-guide/exercises/core/3_4_Sit-Up.md",
+    "gym-guide/exercises/core/Cable_Russian_Twists.md",
+    "gym-guide/exercises/core/One-Arm_Medicine_Ball_Slam.md",
+    "gym-guide/exercises/core/Weighted_Ball_Side_Bend.md",
+    "gym-guide/exercises/full-body/Clean_and_Jerk.md",
+    "gym-guide/exercises/full-body/Rack_Delivery.md",
+    "gym-guide/exercises/legs/Ankle_On_The_Knee.md",
+    "gym-guide/exercises/legs/Bench_Jump.md",
+    "gym-guide/exercises/legs/Elevated_Back_Lunge.md",
+    "gym-guide/exercises/legs/Jefferson_Squats.md",
+    "gym-guide/exercises/legs/Linear_3-Part_Start_Technique.md",
+    "gym-guide/exercises/legs/Piriformis-SMR.md",
+    "gym-guide/exercises/legs/Single-Leg_Lateral_Hop.md",
+    "gym-guide/exercises/legs/Standing_Soleus_And_Achilles_Stretch.md",
+    "gym-guide/exercises/legs/Weighted_Jump_Squat.md",
+    "gym-guide/exercises/shoulders/Dumbbell_Lying_One-Arm_Rear_Lateral_Raise.md",
+    "gym-guide/exercises/shoulders/One-Arm_Incline_Lateral_Raise.md",
+    "gym-guide/exercises/shoulders/Seated_Bent-Over_Rear_Delt_Raise.md",
+    "gym-guide/exercises/shoulders/Upward_Stretch.md",
+    "based-cooking-en/content/aelplermagronen.md",
+    "based-cooking-en/content/beef-kidney.md",
+    "based-cooking-en/content/challah-bread.md",
+    "based-cooking-en/content/cochinita-pibil.md",
+    "based-cooking-en/content/creme-brulee.md",
+    "based-cooking-en/content/french-crepes.md",
+    "based-cooking-en/content/hamburger-patties.md",
+    "based-cooking-en/content/lemon-juice-salad-dressing.md",
+    "based-cooking-en/content/newfoundland-cod-chowder.md",
+    "based-cooking-en/content/pavlova.md",
+    "based-cooking-en/content/rabbit-onions.md",
+    "based-cooking-en/content/salsa.md"
+  ],
+  "labels": [
+    {
+      "path": "gym-guide/exercises/legs/Piriformis-SMR.md",
+      "qid": "v3_42",
+      "reason": "直接讲解梨状肌泡沫轴放松（Piriformis-SMR）的坐姿翘腿摆位、重心偏移滚压与激痛点静压要点。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 31,
+          "quote": "把泡沫轴放在目标区域下方，用身体重量控制压力大小",
+          "start_line": 25
+        },
+        {
+          "aspect": "main",
+          "end_line": 50,
+          "quote": "buttocks on top of a foam roll",
+          "start_line": 44
+        }
+      ]
+    },
+    {
+      "path": "gym-guide/exercises/full-body/Clean_and_Jerk.md",
+      "qid": "v3_43",
+      "reason": "完整拆解奥林匹克举重动作挺举（Clean and Jerk）从地面翻铃接杠到分腿挺举过头顶的全套技术步骤。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "clean",
+          "end_line": 31,
+          "quote": "用腿把杠「推离」地面，保持背角不变，杠贴腿上行",
+          "start_line": 25
+        },
+        {
+          "aspect": "clean",
+          "end_line": 51,
+          "quote": "Begin the first pull by driving through",
+          "start_line": 47
+        },
+        {
+          "aspect": "jerk",
+          "end_line": 54,
+          "quote": "The second phase is the jerk, which",
+          "start_line": 52
+        }
+      ]
+    },
+    {
+      "path": "gym-guide/exercises/full-body/Rack_Delivery.md",
+      "qid": "v3_43",
+      "reason": "举重高翻接杠到肩前架位的专项分解练习，可作为挺举前半程接杠动作的补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "clean",
+          "end_line": 51,
+          "quote": "delivery of the barbell to the rack",
+          "start_line": 44
+        }
+      ]
+    },
+    {
+      "path": "gym-guide/exercises/legs/Jefferson_Squats.md",
+      "qid": "v3_45",
+      "reason": "专门介绍杰斐逊深蹲（Jefferson Squats）骑跨杠铃的站位握法、下蹲起身步骤以及保持核心收紧与腰背竖直不弓腰的护腰要点。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 38,
+          "quote": "底部弓腰（俗称「屁股眨眼」） → 腰椎受剪切力",
+          "start_line": 25
+        },
+        {
+          "aspect": "main",
+          "end_line": 55,
+          "quote": "Keep your back as vertical as possible",
+          "start_line": 44
+        }
+      ]
+    },
+    {
+      "path": "based-cooking-en/content/cochinita-pibil.md",
+      "qid": "v3_46",
+      "reason": "尤卡坦传统慢烤猪肉 Cochinita Pibil 的英文菜谱，详述了胭脂树籽酱（achiote paste）配酸橙汁与香料调制腌料、冷藏腌制及芭蕉叶包裹烘烤的完整做法。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "ingredients",
+          "end_line": 31,
+          "quote": "7 oz achiote paste (annatto paste",
+          "start_line": 14
+        },
+        {
+          "aspect": "directions",
+          "end_line": 49,
+          "quote": "Dissolve achiote paste in sour orange",
+          "start_line": 41
+        }
+      ]
+    },
+    {
+      "path": "based-cooking-en/content/aelplermagronen.md",
+      "qid": "v3_51",
+      "reason": "瑞士阿尔卑斯通心粉（Älplermagronen）英文菜谱，详细说明了培根、洋葱、土豆、牛奶、通心粉与奶酪的分步入锅与烹煮流程。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 39,
+          "quote": "Add macaroni and the remaining milk to",
+          "start_line": 28
+        }
+      ]
+    }
+  ]
+}

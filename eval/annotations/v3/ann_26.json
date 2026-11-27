@@ -1,0 +1,95 @@
+{
+  "files_read": [
+    "halfrost/contents/Protocol/TLS_Heartbeat.md",
+    "halfrost/contents/Protocol/WebSocket.md",
+    "modern-cpp/book/zh-cn/01-intro.md",
+    "modern-cpp/book/zh-cn/02-usability.md",
+    "modern-cpp/book/zh-cn/03-runtime.md",
+    "modern-cpp/book/zh-cn/04-containers.md",
+    "modern-cpp/book/zh-cn/05-pointers.md",
+    "modern-cpp/book/zh-cn/06-regex.md",
+    "modern-cpp/book/zh-cn/07-thread.md",
+    "modern-cpp/book/zh-cn/09-others.md",
+    "modern-cpp/book/zh-cn/10-cpp20.md",
+    "modern-cpp/book/zh-cn/11-cpp23.md",
+    "modern-cpp/book/zh-cn/12-cpp26.md",
+    "modern-cpp/book/zh-cn/appendix1.md",
+    "modern-cpp/book/zh-cn/appendix2.md",
+    "modern-cpp/book/zh-cn/appendix3.md",
+    "modern-cpp/book/zh-cn/toc.md"
+  ],
+  "labels": [
+    {
+      "path": "modern-cpp/book/zh-cn/05-pointers.md",
+      "qid": "v3_54",
+      "reason": "系统讲解了现代 C++ 的 std::shared_ptr（引用计数共享所有权）、std::unique_ptr（独占所有权及 std::move 转移）以及使用 std::weak_ptr 打破循环引用的完整用法与示例。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "shared_ptr",
+          "end_line": 81,
+          "quote": "`std::shared_ptr` 是一种智能指针",
+          "start_line": 28
+        },
+        {
+          "aspect": "unique_ptr",
+          "end_line": 142,
+          "quote": "`std::unique_ptr` 是一种独占的智能指针",
+          "start_line": 83
+        },
+        {
+          "aspect": "weak_ptr_cycle",
+          "end_line": 184,
+          "quote": "解决这个问题的办法就是使用弱引用指针",
+          "start_line": 144
+        }
+      ]
+    },
+    {
+      "path": "modern-cpp/book/zh-cn/appendix2.md",
+      "qid": "v3_54",
+      "reason": "在“代码安全”最佳实践部分简要建议用 RAII 管理资源并优先使用 std::unique_ptr、std::shared_ptr 替代裸 new/delete，可作为补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 42,
+          "quote": "优先使用智能指针**（`std::unique_ptr`",
+          "start_line": 37
+        }
+      ]
+    },
+    {
+      "path": "modern-cpp/book/zh-cn/07-thread.md",
+      "qid": "v3_58",
+      "reason": "现代 C++ 并发编程专章，逐节详述了互斥锁（std::mutex、lock_guard、unique_lock）、条件变量（std::condition_variable 生产者消费者同步）、std::future（配合 packaged_task 异步获取结果）以及 std::atomic 原子操作的基本用法。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "mutex",
+          "end_line": 123,
+          "quote": "`std::mutex` 是 C++11 中最基本的互斥量类",
+          "start_line": 33
+        },
+        {
+          "aspect": "future",
+          "end_line": 167,
+          "quote": "它提供了一个访问异步操作结果的途径",
+          "start_line": 125
+        },
+        {
+          "aspect": "condition_variable",
+          "end_line": 243,
+          "quote": "是为了解决死锁而生，当互斥操作不够用而引入的",
+          "start_line": 169
+        },
+        {
+          "aspect": "atomic",
+          "end_line": 348,
+          "quote": "C++11 中还引入了 `std::atomic` 模板",
+          "start_line": 286
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "files_read": [
+    "wikivoyage-cn/hiroshima.md",
+    "wikivoyage-cn/kyoto.md",
+    "wikivoyage-cn/lhasa.md",
+    "wikivoyage-cn/lijiang.md",
+    "wikivoyage-cn/orient-express.md",
+    "wikivoyage-cn/paris.md"
+  ],
+  "labels": [
+    {
+      "path": "wikivoyage-cn/kyoto.md",
+      "qid": "v3_37",
+      "reason": "直接介绍京都五大主要旅游区域（洛中、岚山、东山、北山、洛南）及其代表景点分布，并详细说明JR西日本、京都市营地铁、京阪电铁、叡山电铁、近铁及市营/京都/京阪巴士等当地交通方式（饮食小节为空）。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "districts_sights",
+          "end_line": 86,
+          "quote": "京都一般可以分为这样几个旅游区域：",
+          "start_line": 14
+        },
+        {
+          "aspect": "transport",
+          "end_line": 166,
+          "quote": "需要转车前往其他地区，因此巴士成为了京都观光的主力。",
+          "start_line": 134
+        }
+      ]
+    },
+    {
+      "path": "wikivoyage-cn/orient-express.md",
+      "qid": "v3_38",
+      "reason": "专篇介绍欧洲传奇豪华列车“东方快车”，详述其1883年开通至2009年退出的历史背景、《东方快车谋杀案》等文学影视关联，以及历史三大主支路线与现代旅游专列及多段火车重走路线。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "background",
+          "end_line": 34,
+          "quote": "直至2009年12月，东方快车的名字也终于从主要的欧洲铁路时刻表上永远消失了。",
+          "start_line": 32
+        },
+        {
+          "aspect": "background",
+          "end_line": 40,
+          "quote": "最初的东方快车服务于1883年6月由**国际货运公司**（CIWL）开通",
+          "start_line": 36
+        },
+        {
+          "aspect": "background",
+          "end_line": 52,
+          "quote": "东方快车因在电影和文学作品中多次出现而闻名。",
+          "start_line": 50
+        },
+        {
+          "aspect": "route",
+          "end_line": 48,
+          "quote": "其中主要的路线是（在两次世界大战期间都被中断了）：",
+          "start_line": 42
+        },
+        {
+          "aspect": "route",
+          "end_line": 96,
+          "quote": "这辆“威尼斯辛普伦东方快车”是一辆旅游专列。",
+          "start_line": 64
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3262 @@
+{
+  "version": "v3",
+  "corpus_sha": "7b61c58d911168e7",
+  "total_corpus_files": 443,
+  "evidence_format": "aspect_spans",
+  "methodology": "Two isolated Agent contexts: a questioner that saw only titles/tags/first paragraphs (eval/.tmp/catalog.json), and per-batch annotators that read every corpus file in full with line numbers and annotated aspect-grouped evidence spans verified by verbatim quotes. Merged by eval/merge_annotations.py.",
+  "questions": [
+    {
+      "id": "v3_01",
+      "category": "paraphrase",
+      "question": "家里买了螃蟹，想做成带点东南亚辛香和椰奶顺滑口感的炒菜，蟹黄怎么锁住不散、酱汁什么时候下锅比较合适？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtocook/dishes/aquatic/咖喱炒蟹.md",
+          "doc_lines": 52,
+          "spans": [
+            {
+              "aspect": "seal_crab_roe",
+              "start_line": 34,
+              "end_line": 40,
+              "quote": "将螃蟹切口朝下，轻轻放入锅中，煎 20 秒，这一步主要是封住蟹黄"
+            },
+            {
+              "aspect": "sauce_timing",
+              "start_line": 41,
+              "end_line": 45,
+              "quote": "焖煮完后，倒入椰浆和蛋清，关火，关火后不断翻炒，一直到酱汁变浓稠。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_02",
+      "category": "paraphrase",
+      "question": "没有揉面机器的情况下，怎么全靠手揉做出松软带点焦底的甜餐包？能不能前一天晚上放冰箱冷发酵、隔天再烤？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtocook/dishes/dessert/无厨师机蜂蜜面包/无厨师机蜂蜜面包.md",
+          "doc_lines": 61,
+          "spans": [
+            {
+              "aspect": "making_process",
+              "start_line": 36,
+              "end_line": 52,
+              "quote": "烤盘放入油纸并倒入花生油, （每份卷好的）底部蘸水 + 面粉后放入烤盘。"
+            },
+            {
+              "aspect": "overnight_ferment",
+              "start_line": 5,
+              "end_line": 5,
+              "quote": "发酵时间灵活，甚至可以提前一晚放入冰箱冷藏，第二天再烘烤"
+            },
+            {
+              "aspect": "overnight_ferment",
+              "start_line": 48,
+              "end_line": 52,
+              "quote": "再次醒发（盖上保鲜膜）, 这一步可以放入冰箱, 第二天再烤。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_03",
+      "category": "paraphrase",
+      "question": "有款调酒喝的时候要点火、还得配根短吸管一口闷，它的分层配料和饮用步骤是怎样的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtodrink/drink/cocktail/B52轰炸机.md",
+          "doc_lines": 43,
+          "spans": [
+            {
+              "aspect": "layering",
+              "start_line": 29,
+              "end_line": 35,
+              "quote": "顺着吧勺缓缓倒入爱尔兰百利甜酒，也是 1/3 处 (10ml)"
+            },
+            {
+              "aspect": "drinking",
+              "start_line": 4,
+              "end_line": 8,
+              "quote": "把酒点燃，用吸管一口气喝完，然后就能体验到先冷后热"
+            },
+            {
+              "aspect": "drinking",
+              "start_line": 37,
+              "end_line": 40,
+              "quote": "提供一个吸管，在火还燃烧的时候插入，然后快速全部吸入"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_04",
+      "category": "paraphrase",
+      "question": "大热天想在家快速打一杯冰冰凉凉、带着椰香的无酒精下午茶沙冰，具体怎么配料？为什么说最好白天做？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtodrink/drink/soft-drink/砂糖椰子冰沙/砂糖椰子冰沙.md",
+          "doc_lines": 38,
+          "spans": [
+            {
+              "aspect": "ingredients",
+              "start_line": 14,
+              "end_line": 31,
+              "quote": "咖啡调糖 10g（两包太古咖啡调糖）"
+            },
+            {
+              "aspect": "why_daytime",
+              "start_line": 5,
+              "end_line": 5,
+              "quote": "然而制作时动静较大，适合白天在家制作以作为下午茶。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_05",
+      "category": "multi_doc",
+      "question": "夏天想自己熬点或者调点解暑的冰饮，库里存的那几款非酒精消暑饮料在耗时、原料和风味上各自有什么特点？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtocook/dishes/drink/冬瓜茶.md",
+          "doc_lines": 41,
+          "spans": [
+            {
+              "aspect": "flavor_time",
+              "start_line": 3,
+              "end_line": 3,
+              "quote": "冬瓜茶是一款清爽解暑的传统饮品，口感甘甜柔和，带有冬瓜特有的清香"
+            },
+            {
+              "aspect": "flavor_time",
+              "start_line": 26,
+              "end_line": 33,
+              "quote": "大火煮开，然后转中小火慢慢熬制 1~2 个小时，中途多搅拌防止糊锅。"
+            },
+            {
+              "aspect": "ingredients",
+              "start_line": 9,
+              "end_line": 24,
+              "quote": "每次制作前需要确定计划做几份。一份正好够 4-5 个人饮用。"
+            }
+          ]
+        },
+        {
+          "path": "howtocook/dishes/drink/百香果橙子特调/百香果橙子特调.md",
+          "doc_lines": 76,
+          "spans": [
+            {
+              "aspect": "flavor_time",
+              "start_line": 3,
+              "end_line": 3,
+              "quote": "需提前一天腌制百香果，总耗时约 24 小时，实际动手时间仅"
+            },
+            {
+              "aspect": "flavor_time",
+              "start_line": 39,
+              "end_line": 73,
+              "quote": "容器保鲜膜封口，放入冰箱中进行 12~24 小时的腌制"
+            },
+            {
+              "aspect": "ingredients",
+              "start_line": 13,
+              "end_line": 37,
+              "quote": "茉莉绿茶茶叶/苏打气泡水二选一"
+            }
+          ]
+        },
+        {
+          "path": "howtocook/dishes/drink/酸梅汤/酸梅汤.md",
+          "doc_lines": 51,
+          "spans": [
+            {
+              "aspect": "flavor_time",
+              "start_line": 5,
+              "end_line": 5,
+              "quote": "制作全程包括浸泡、两次煎煮和冷藏，大约需要 6 小时以上"
+            },
+            {
+              "aspect": "flavor_time",
+              "start_line": 37,
+              "end_line": 44,
+              "quote": "如饮茶般细啜，冰凉振齿，酸醒人、甜适度，滋味丰满而悠长"
+            },
+            {
+              "aspect": "ingredients",
+              "start_line": 11,
+              "end_line": 35,
+              "quote": "上述所有用量可以等比例增加或减小。"
+            }
+          ]
+        },
+        {
+          "path": "howtodrink/drink/soft-drink/砂糖椰子冰沙/砂糖椰子冰沙.md",
+          "doc_lines": 38,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 5,
+              "end_line": 31,
+              "quote": "将这瓶椰汁放入冰箱冷冻区并冷冻 10 小时以上。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_06",
+      "category": "multi_doc",
+      "question": "同样是做酸甜口的中式硬菜，排骨和整条鱼在挂糊、油炸火候以及酸甜调味汁的配比上有什么区别？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtocook/dishes/aquatic/糖醋鲤鱼/糖醋鲤鱼.md",
+          "doc_lines": 74,
+          "spans": [
+            {
+              "aspect": "batter_frying",
+              "start_line": 51,
+              "end_line": 58,
+              "quote": "加入 100g 面粉、200g 淀粉、180g 水、5g 盐"
+            },
+            {
+              "aspect": "sauce",
+              "start_line": 29,
+              "end_line": 35,
+              "quote": "- 番茄酱 = 40g"
+            },
+            {
+              "aspect": "sauce",
+              "start_line": 60,
+              "end_line": 64,
+              "quote": "将 50g 清水、40g 番茄酱、20g 白糖、10g 白醋放入小碗中"
+            }
+          ]
+        },
+        {
+          "path": "howtocook/dishes/meat_dish/糖醋排骨/糖醋排骨.md",
+          "doc_lines": 62,
+          "spans": [
+            {
+              "aspect": "batter_frying",
+              "start_line": 48,
+              "end_line": 48,
+              "quote": "待油温升至约 170°C 后，下排骨炸制 3–5 分钟，直至表面略呈金黄色"
+            },
+            {
+              "aspect": "batter_frying",
+              "start_line": 54,
+              "end_line": 59,
+              "quote": "炸排骨时可根据实际情况轻撒少量干淀粉于排骨表面，以提升酥脆口感。"
+            },
+            {
+              "aspect": "sauce",
+              "start_line": 31,
+              "end_line": 42,
+              "quote": "食用油 300–350 ml  （油量需根据锅具大小调整"
+            },
+            {
+              "aspect": "sauce",
+              "start_line": 49,
+              "end_line": 51,
+              "quote": "依次加入香醋 5 ml、生抽 5 ml、蚝油 5 ml、鸡精 2 g"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "howtocook/dishes/condiment/糖醋汁.md",
+          "doc_lines": 35,
+          "spans": [
+            {
+              "aspect": "sauce",
+              "start_line": 17,
+              "end_line": 30,
+              "quote": "按照比例将各调料在小碗中搅拌均匀"
+            }
+          ]
+        }
+      ],
+      "domain": "food"
+    },
+    {
+      "id": "v3_07",
+      "category": "vague_memory",
+      "question": "记得存过一道据说是从高校食堂火起来的甜辣口鸡肉菜，里面还配了土豆和青椒，能帮我找找它的腌制和炸制做法吗？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtocook/dishes/meat_dish/干煸仔鸡/干煸仔鸡.md",
+          "doc_lines": 65,
+          "spans": [
+            {
+              "aspect": "marinate",
+              "start_line": 48,
+              "end_line": 49,
+              "quote": "抓拌至粘手时加入淀粉拌匀，加入食用油防止粘连，腌制 30 分钟。"
+            },
+            {
+              "aspect": "frying",
+              "start_line": 50,
+              "end_line": 55,
+              "quote": "待油温再次升高到 180℃时，下入鸡块炸 2 分钟后捞出。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_08",
+      "category": "vague_memory",
+      "question": "之前好像收过一个五分钟就能冲出来的民间润喉小食方，既能做甜口也能做咸口，喉咙干痒时喝很舒服，具体是怎么冲的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtocook/dishes/vegetable_dish/鸡蛋花/鸡蛋花.md",
+          "doc_lines": 41,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 16,
+              "end_line": 38,
+              "quote": "一边用筷子快速搅拌碗中的蛋液，一边将沸水以细流状冲入蛋液中"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_09",
+      "category": "cross_domain",
+      "question": "菜谱里讲到有一种可以反复循环使用、越用越香的中式老汤底，既能当凉菜下酒也能配主食，它的香料配比和日常维护要注意什么？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "howtocook/dishes/meat_dish/卤菜/卤菜.md",
+          "doc_lines": 101,
+          "spans": [
+            {
+              "aspect": "spices_ratio",
+              "start_line": 35,
+              "end_line": 52,
+              "quote": "卤料包 1 包（约 10g）"
+            },
+            {
+              "aspect": "spices_ratio",
+              "start_line": 60,
+              "end_line": 69,
+              "quote": "加入黄豆酱、豆瓣酱、蚝油和南腐乳各 15ml，搅拌均匀"
+            },
+            {
+              "aspect": "maintenance",
+              "start_line": 80,
+              "end_line": 84,
+              "quote": "每次卤完肉后，将卤水过滤，去除所有固体内容物，重新烧开杀菌"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "food"
+    },
+    {
+      "id": "v3_10",
+      "category": "paraphrase",
+      "question": "普通人如果想请长假或者腾出一个多月的时间开车到处跑，怎么在工作、预算和心态上做好安排？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "tinkering-joe/content/posts/long-term-travel-35-days.md",
+          "doc_lines": 112,
+          "spans": [
+            {
+              "aspect": "budget",
+              "start_line": 25,
+              "end_line": 44,
+              "quote": "但想要待得更久，在外就意味着恰如其分的成本控制。"
+            },
+            {
+              "aspect": "work",
+              "start_line": 45,
+              "end_line": 64,
+              "quote": "不过，在远程工作的四年里，我自己已经养成了一套随时随地工作的能力"
+            },
+            {
+              "aspect": "mindset",
+              "start_line": 65,
+              "end_line": 90,
+              "quote": "新鲜感都有保质期，而且很短。待得越久，越发现地方本身能给的就那么多"
+            },
+            {
+              "aspect": "mindset",
+              "start_line": 91,
+              "end_line": 112,
+              "quote": "出行最重要的是，大胆休息，以及减少透支。细水长流的不只是成本，精力也算。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "tinkering-joe/content/posts/shandong-peninsula-travel-notes.md",
+          "doc_lines": 128,
+          "spans": [
+            {
+              "aspect": "work",
+              "start_line": 22,
+              "end_line": 35,
+              "quote": "我们只是开到那座城市，白天正常打开电脑工作，只有吃饭和居住在频繁更换位置"
+            }
+          ]
+        }
+      ],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_11",
+      "category": "paraphrase",
+      "question": "之前有篇去韩国的惨痛经历，人已经到机场了却没能顺利登机，当时到底是因为什么手续出了纰漏？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "luolei-blog/content/posts/korean-seoul-travel-fail.md",
+          "doc_lines": 70,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 32,
+              "end_line": 48,
+              "quote": "C32是不能免签的，韩国那边要求是C39才能免签"
+            },
+            {
+              "aspect": "main",
+              "start_line": 50,
+              "end_line": 53,
+              "quote": "属于团签或个人担保签证，即使你可以自由行，但是并非真正的个人旅游签证"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_12",
+      "category": "paraphrase",
+      "question": "节假日出门开车玩通常机酒油费都很贵，有什么实操性强的省钱门道可以压低整趟行程的花销？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+          "doc_lines": 421,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 1,
+              "end_line": 22,
+              "quote": "开自己的车出游可以节省大交通和租车两大开销"
+            },
+            {
+              "aspect": "main",
+              "start_line": 24,
+              "end_line": 221,
+              "quote": "火车票在公共假期一般不涨价。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 223,
+              "end_line": 283,
+              "quote": "要想方设法避开最热门的城市，选择附近的低价城市。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 285,
+              "end_line": 317,
+              "quote": "想要在长假期间住酒店省钱，最有效的办法就是提前预定。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 319,
+              "end_line": 353,
+              "quote": "还有一种更简单也更省钱的办法：让当地人帮你订门票。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 413,
+              "end_line": 421,
+              "quote": "一趟原计划一万元的旅程也许你能省下来一两千元。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "travel-notes/2023-09秋游独库公路伊犁环线/readme.md",
+          "doc_lines": 275,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 3,
+              "end_line": 15,
+              "quote": "如何低成本地在公共假期进行一次自驾游"
+            },
+            {
+              "aspect": "main",
+              "start_line": 263,
+              "end_line": 270,
+              "quote": "价格极其低廉**，人均4500元"
+            }
+          ]
+        }
+      ],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_13",
+      "category": "paraphrase",
+      "question": "有篇短文吐槽身在异国他乡的尴尬：既不在国内所以不过传统节日，又不是当地人所以也不凑洋节的热闹，作者是怎么写这种心态的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yihui-cn/content/cn/2022-07-05-festival.md",
+          "doc_lines": 33,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 8,
+              "end_line": 32,
+              "quote": "于是不过任何节；真是无可辩驳的理由啊，哈哈，社恐无敌"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_14",
+      "category": "multi_doc",
+      "question": "把库里几篇关于户外骑车出游和长途半岛骑行的文章放在一起看，作者在装备选择、路线体验以及和露营结合的玩法上有哪些心得？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "tinkering-joe/content/posts/camping-and-cycling-adventure.md",
+          "doc_lines": 101,
+          "spans": [
+            {
+              "aspect": "camping_combo",
+              "start_line": 16,
+              "end_line": 26,
+              "quote": "既让骑行选择扩大到 300 公里范围内，还叠加了户外露营的元素"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 30,
+              "end_line": 62,
+              "quote": "50 公里的东北湖就真的是我的舒适区了，没有太多起伏"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 66,
+              "end_line": 100,
+              "quote": "石浦连岛是从石浦出发，坐轮渡到鹤浦，然后经过鹤浦、高塘两个岛"
+            }
+          ]
+        },
+        {
+          "path": "tinkering-joe/content/posts/cycling-adventure.md",
+          "doc_lines": 96,
+          "spans": [
+            {
+              "aspect": "equipment",
+              "start_line": 14,
+              "end_line": 21,
+              "quote": "与小红书精致的骑行不同，我不太想为骑行单独准备衣服"
+            },
+            {
+              "aspect": "equipment",
+              "start_line": 44,
+              "end_line": 47,
+              "quote": "今年我终于解决了把自行车放车上的问题，可以 24 小时放在车后备箱"
+            },
+            {
+              "aspect": "equipment",
+              "start_line": 70,
+              "end_line": 73,
+              "quote": "虽然不是装备党，但不定期更新配件确实可以让车有种常骑常新的陌生感"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 22,
+              "end_line": 27,
+              "quote": "在高德地图上打开这个开放世界，江河湖海都是我最爱的点"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 42,
+              "end_line": 45,
+              "quote": "有了更多路线之后，骑行可以被看作走马观灯式的短途旅行"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 68,
+              "end_line": 79,
+              "quote": "不过，骑行最不需要的就是，骑行搭子。不同的人，速度和体力不一样"
+            }
+          ]
+        },
+        {
+          "path": "tinkering-joe/content/posts/shandong-peninsula-travel-notes.md",
+          "doc_lines": 128,
+          "spans": [
+            {
+              "aspect": "equipment",
+              "start_line": 100,
+              "end_line": 112,
+              "quote": "大车开大道，小车走小道，无人机飞天空视角，我觉得这是探索地图的最适宜搭配"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 18,
+              "end_line": 20,
+              "quote": "另外，还短途骑行穿过了五六个城市，大概 150 公里。"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 58,
+              "end_line": 61,
+              "quote": "湖海并存，起伏不大，非常适合骑行。"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 72,
+              "end_line": 93,
+              "quote": "主要是由于地形起伏较大，早起骑车骑到一半就被迫放弃了"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "tinkering-joe/content/posts/2024-favorite-things.md",
+          "doc_lines": 146,
+          "spans": [
+            {
+              "aspect": "gear",
+              "start_line": 88,
+              "end_line": 92,
+              "quote": "即使在骑了这么长的距离之后，我依然觉得，折叠车是骑行的最佳选择"
+            },
+            {
+              "aspect": "route_experience",
+              "start_line": 54,
+              "end_line": 62,
+              "quote": "以及附近网友骑行的热度，自动计算出可以骑行的路线推荐"
+            }
+          ]
+        },
+        {
+          "path": "tinkering-joe/content/sky-eye/wuhan-jinyinhu.md",
+          "doc_lines": 14,
+          "spans": [
+            {
+              "aspect": "route_experience",
+              "start_line": 4,
+              "end_line": 14,
+              "quote": "这里应该是武汉最适合环湖骑行的地方，没有诸多限制，一圈 15 公里左右"
+            }
+          ]
+        },
+        {
+          "path": "tinkering-joe/content/sky-eye/yangcheng-lake-hairy-crab-season.md",
+          "doc_lines": 16,
+          "spans": [
+            {
+              "aspect": "camping",
+              "start_line": 4,
+              "end_line": 9,
+              "quote": "不过，这个半岛旅游区本身应该是个非常适合周末露营的地方"
+            }
+          ]
+        }
+      ],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_15",
+      "category": "multi_doc",
+      "question": "同样是从西宁出发跑西北高原自驾，传统甘青大环线和那趟雨季的青海小环线在路线走法、沿途风光和行程节奏上有什么不同？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "travel-notes/2017-08青海小环线自驾流水账/readme.md",
+          "doc_lines": 111,
+          "spans": [
+            {
+              "aspect": "overview_scenery",
+              "start_line": 1,
+              "end_line": 12,
+              "quote": "连日下雨起码使一路上的景色打了五折。"
+            },
+            {
+              "aspect": "route_and_scenery",
+              "start_line": 13,
+              "end_line": 99,
+              "quote": "该段路限行小汽车，的确是祁连山南麓草原之精华。"
+            },
+            {
+              "aspect": "pace",
+              "start_line": 107,
+              "end_line": 111,
+              "quote": "这一路上开的不快，边走边玩，媳妇一家都玩的很开心。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "travel-notes/2019-09甘青南环线之旅/readme.md",
+          "doc_lines": 621,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 5,
+              "end_line": 7,
+              "quote": "传统的甘青大环线是一条经典的自驾线路，一般由西宁出发"
+            },
+            {
+              "aspect": "main",
+              "start_line": 586,
+              "end_line": 589,
+              "quote": "甘青南环线与传统大环线相比，人文景观略逊"
+            }
+          ]
+        }
+      ],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_16",
+      "category": "vague_memory",
+      "question": "我记得有篇观后感聊了一部去电影院看的经典太空科幻恐怖系列新作，作者对它的氛围和观影体验评价怎么样？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "tinkering-joe/content/posts/alien-romulus-movie-review.md",
+          "doc_lines": 39,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 15,
+              "end_line": 39,
+              "quote": "《异形：夺命舰》大概是《异形 1》的飞船场景套路"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_17",
+      "category": "vague_memory",
+      "question": "好像有篇博客写作者坚持跑步锻炼了一两年，结果去医院检查出了一个让人挺担心的关节退化诊断，具体是什么情况？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "luolei-blog/content/posts/a-sad-news-for-run-knee-degeneration.md",
+          "doc_lines": 80,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 11,
+              "end_line": 44,
+              "quote": "另一个则是关键的左膝下部有骨质增生，他们称为「退行性形变」。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 73,
+              "end_line": 80,
+              "quote": "从X光片看左膝确实有骨质增生，以胫骨髁间棘较为突出，也就是老百姓俗称的骨刺"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_18",
+      "category": "vague_memory",
+      "question": "模糊记得有首挺幽默的打油诗或小随笔，写自己唱一首华语女歌手的情歌唱了快三分钟都没找着调，最后还拿歌名自嘲了一下，是哪篇？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yihui-cn/content/cn/2022-09-03-off-tune.md",
+          "doc_lines": 23,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 8,
+              "end_line": 21,
+              "quote": "一首《你就不要想起我》"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_19",
+      "category": "vague_memory",
+      "question": "有篇十一月休年假带家里老人和小孩去西南自驾的游记，一次把南北相隔几百公里的热带和雪山高原两块地方都串起来玩了，行程是怎么安排的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "travel-notes/2023-11云南两地深秋自驾游/readme.md",
+          "doc_lines": 326,
+          "spans": [
+            {
+              "aspect": "overview",
+              "start_line": 1,
+              "end_line": 3,
+              "quote": "云南最南部的西双版纳和最北部的丽江香格里拉"
+            },
+            {
+              "aspect": "overview",
+              "start_line": 311,
+              "end_line": 315,
+              "quote": "西双版纳4天+丽江香格里拉3天的行程"
+            },
+            {
+              "aspect": "xishuangbanna",
+              "start_line": 5,
+              "end_line": 175,
+              "quote": "我们驱车将近两个小时来到**勐远仙境**景区"
+            },
+            {
+              "aspect": "lijiang_shangrila",
+              "start_line": 175,
+              "end_line": 309,
+              "quote": "从玉龙雪山景区北门进入景区，最后自驾穿越景区"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_20",
+      "category": "cross_domain",
+      "question": "日常工作生活里事情一多就容易乱，有篇随笔提出了一套极简的个人事务管理思路，主张把一切待办统一收口，具体是怎么运转的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "tinkering-joe/content/posts/everything-is-todo-simple-task-management.md",
+          "doc_lines": 165,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 11,
+              "end_line": 20,
+              "quote": "核心目标是记录碎片化的一切事务，保持目标感，然后在碎片化的时间里逐步推进。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 21,
+              "end_line": 124,
+              "quote": "将所有需要下一步操作的事务列为待办（Todo），放在列表里"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_21",
+      "category": "cross_domain",
+      "question": "作为个人站长和数字游民，博主在个人生活开支之外，每个月花在各类在线订阅和云端托管上的固定账单都包含哪些项目？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "luolei-blog/content/posts/how-much-i-spend-on-cloud-monthly-2017.md",
+          "doc_lines": 235,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 13,
+              "end_line": 200,
+              "quote": "使用阿里云已经三年，这台服务器主要用来挂靠我的博客和备案的域名"
+            },
+            {
+              "aspect": "main",
+              "start_line": 201,
+              "end_line": 223,
+              "quote": "排除掉赞助商又拍云，印象笔记、乐视这些已经续费到N年后的"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "travel_life"
+    },
+    {
+      "id": "v3_22",
+      "category": "paraphrase",
+      "question": "社会从崇尚名牌和个性化逐渐转向注重共享、极简和人际联结的消费阶段，那本日本社会学读书笔记里是怎么概括这种时代演变的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "zhangjunhd-humanities/history/4th-consumerist.md",
+          "doc_lines": 52,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 17,
+              "end_line": 28,
+              "quote": "个性化，多样化，差别化，品牌倾向，大城市倾向"
+            },
+            {
+              "aspect": "main",
+              "start_line": 38,
+              "end_line": 44,
+              "quote": "从个人意识到社会意识，从利己主义到利他主义"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_23",
+      "category": "paraphrase",
+      "question": "为什么人一旦陷入时间或金钱极度匮乏的状态，反而更容易做出短视的决定、越忙越穷？读书笔记里怎么解释这种心理带宽被占满的机制？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yanglbme-reading/docs/other/2019-06-16.md",
+          "doc_lines": 293,
+          "spans": [
+            {
+              "aspect": "bandwidth_mechanism",
+              "start_line": 3,
+              "end_line": 7,
+              "quote": "但也导致了“**带宽负担**”，从而使我们有了“**管窥之见**”"
+            },
+            {
+              "aspect": "bandwidth_mechanism",
+              "start_line": 15,
+              "end_line": 36,
+              "quote": "稀缺会降低所有这些带宽的容量，致使我们缺乏洞察力和前瞻性"
+            },
+            {
+              "aspect": "bandwidth_mechanism",
+              "start_line": 58,
+              "end_line": 80,
+              "quote": "指的是人们的视野会因稀缺问题变得狭窄，形成管窥之见"
+            },
+            {
+              "aspect": "bandwidth_mechanism",
+              "start_line": 82,
+              "end_line": 94,
+              "quote": "稀缺会导致人们的认知能力下降，削弱人们的分析、判断和逻辑推理能力"
+            },
+            {
+              "aspect": "short_sighted_trap",
+              "start_line": 142,
+              "end_line": 160,
+              "quote": "当稀缺成为带宽负担时，我们会对当下更加关注，从而导致我们产生借用行为"
+            },
+            {
+              "aspect": "short_sighted_trap",
+              "start_line": 162,
+              "end_line": 196,
+              "quote": "对稀缺进行放大的行为，就像复利一样，会使最初的稀缺变本加厉"
+            },
+            {
+              "aspect": "short_sighted_trap",
+              "start_line": 206,
+              "end_line": 214,
+              "quote": "穷人不仅缺钱，更缺带宽。反过来，带宽负担会致使他们的智力下降"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_24",
+      "category": "paraphrase",
+      "question": "老子把最高境界的善比作水流，润泽万物却不争抢，还甘愿处在众人嫌弃的低洼之处，这章里具体列举了哪几种值得效法的品格？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "daodejing/notes/8.md",
+          "doc_lines": 53,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 3,
+              "end_line": 9,
+              "quote": "居善地，心善渊，与善仁，言善信，政善治，事善能，动善时。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 12,
+              "end_line": 20,
+              "quote": "说话善于守信、言行一致，为政善于有条不紊、治理有方"
+            },
+            {
+              "aspect": "main",
+              "start_line": 30,
+              "end_line": 32,
+              "quote": "心境明澈，如深渊一般，待人真诚，顺其自然，言而有信"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_25",
+      "category": "paraphrase",
+      "question": "古典四部和声写作里，为什么两个声部同时同向移动形成纯五度或纯八度通常会被严格禁止？背后的听觉独立性原因是什么？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "music-theory-cn/parallel-fifths.md",
+          "doc_lines": 222,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 33,
+              "end_line": 58,
+              "quote": "后果不是难听，而是声部数量凭空少了一个。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 60,
+              "end_line": 67,
+              "quote": "它在四声部写作训练里被禁，是因为那套写作的目标是"
+            },
+            {
+              "aspect": "main",
+              "start_line": 118,
+              "end_line": 123,
+              "quote": "被禁是因为声部独立性。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 130,
+              "end_line": 155,
+              "quote": "they stop being two lines and become"
+            },
+            {
+              "aspect": "main",
+              "start_line": 215,
+              "end_line": 220,
+              "quote": "avoided for the sake of voice"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "open-music-theory-en/firstSpecies.md",
+          "doc_lines": 73,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 45,
+              "end_line": 53,
+              "quote": "promote tonal fusion over melodic"
+            }
+          ]
+        }
+      ],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_26",
+      "category": "multi_doc",
+      "question": "结合加缪那两本分别从小说和哲学随笔切入的读书笔记，他是怎么理解世界的“荒诞”以及人在荒诞面前应该采取什么态度的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "zhangjunhd-humanities/literature/L'Etranger.md",
+          "doc_lines": 24,
+          "spans": [
+            {
+              "aspect": "absurdity",
+              "start_line": 17,
+              "end_line": 21,
+              "quote": "我的生活就跟从前一样，什么都没改变"
+            },
+            {
+              "aspect": "attitude",
+              "start_line": 23,
+              "end_line": 23,
+              "quote": "对自己的人生即将来临的死亡有把握"
+            }
+          ]
+        },
+        {
+          "path": "zhangjunhd-humanities/literature/The-Myth-of-Sysyphus.md",
+          "doc_lines": 20,
+          "spans": [
+            {
+              "aspect": "absurdity",
+              "start_line": 17,
+              "end_line": 17,
+              "quote": "只有到了意识出现时（这种情况很少出现），它才是悲惨的"
+            },
+            {
+              "aspect": "attitude",
+              "start_line": 17,
+              "end_line": 19,
+              "quote": "清醒的头脑是他痛苦的原因，但同时也加冕了他的胜利"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "zhangjunhd-humanities/literature/a-spiritual-journey.md",
+          "doc_lines": 82,
+          "spans": [
+            {
+              "aspect": "attitude",
+              "start_line": 72,
+              "end_line": 76,
+              "quote": "以清醒的意识来抗拒悲惨的命运并由此构成一种战胜命运的形式"
+            }
+          ]
+        },
+        {
+          "path": "zhangjunhd-humanities/literature/muxin4.md",
+          "doc_lines": 575,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 486,
+              "end_line": 491,
+              "quote": "人感到自己是一个局外人，没有家乡，没有回忆，像个无望回归的流浪汉"
+            }
+          ]
+        },
+        {
+          "path": "zhangjunhd-humanities/psychology/Existential-Psychology.md",
+          "doc_lines": 220,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 206,
+              "end_line": 211,
+              "quote": "加缪起始的立场是虚无主义（因为世界缺少意义、目的和价值而绝望）"
+            }
+          ]
+        }
+      ],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_27",
+      "category": "multi_doc",
+      "question": "库里关于“幸福”的几篇心理学笔记里，为什么有的说追寻过程比得到结果更快乐，还有的甚至提醒执着于追求快乐本身反而会掉进陷阱？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "zhangjunhd-humanities/psychology/happiness.md",
+          "doc_lines": 229,
+          "spans": [
+            {
+              "aspect": "pursuit_vs_outcome",
+              "start_line": 104,
+              "end_line": 106,
+              "quote": "我们每次朝着渴望的状态前进，都会迅速适应新的领域"
+            },
+            {
+              "aspect": "pursuit_vs_outcome",
+              "start_line": 153,
+              "end_line": 155,
+              "quote": "可能足以刺激到我们的欲求系统，但并不足以带来愉悦感"
+            },
+            {
+              "aspect": "pursuit_vs_outcome",
+              "start_line": 208,
+              "end_line": 212,
+              "quote": "多巴胺作用下的欲求系统驱使我们不断竞争来实现各种目标"
+            },
+            {
+              "aspect": "happiness_trap",
+              "start_line": 214,
+              "end_line": 216,
+              "quote": "越追求快乐，反而离快乐越远；一旦转变目标，快乐可能会出其不意地到来"
+            }
+          ]
+        },
+        {
+          "path": "zhangjunhd-humanities/psychology/the-happiness-trap.md",
+          "doc_lines": 295,
+          "spans": [
+            {
+              "aspect": "happiness_trap",
+              "start_line": 61,
+              "end_line": 80,
+              "quote": "幸福陷阱是由无效的控制策略设下的。为了感觉幸福，我们试着努力控制自己的感觉"
+            },
+            {
+              "aspect": "happiness_trap",
+              "start_line": 120,
+              "end_line": 128,
+              "quote": "如果你判断一种情感是“好的”，你可能会努力得到更多"
+            },
+            {
+              "aspect": "pursuit_vs_outcome",
+              "start_line": 254,
+              "end_line": 255,
+              "quote": "以价值观念为焦点的生活永远比以目标为焦点的生活更让人满足"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "zhangjunhd-humanities/psychology/TheWillpowerInstinct.md",
+          "doc_lines": 404,
+          "spans": [
+            {
+              "aspect": "pursuit_vs_outcome",
+              "start_line": 229,
+              "end_line": 237,
+              "quote": "证明了多巴胺会促使人们期待得到奖励，但不能感觉到获得奖励时的快乐"
+            },
+            {
+              "aspect": "pursuit_vs_outcome",
+              "start_line": 248,
+              "end_line": 250,
+              "quote": "我们的大脑错把奖励的承诺当做快乐的保证"
+            }
+          ]
+        }
+      ],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_28",
+      "category": "multi_doc",
+      "question": "在曲式结构上，声部依次模仿进入、主部反复穿插插部、以及呈示-对比-再现三段式，这三种常见音乐结构各自是怎么组织段落的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "music-theory-cn/rondo-form.md",
+          "doc_lines": 248,
+          "spans": [
+            {
+              "aspect": "rondo",
+              "start_line": 30,
+              "end_line": 47,
+              "quote": "回旋曲式的结构是 **A B A C A** —— 一个主题反复回来"
+            },
+            {
+              "aspect": "rondo",
+              "start_line": 49,
+              "end_line": 60,
+              "quote": "| 简单回旋 | **A B A C A** | 五个部分，最标准 |"
+            },
+            {
+              "aspect": "rondo",
+              "start_line": 139,
+              "end_line": 168,
+              "quote": "Rondo form is **A B A C A** — one theme"
+            }
+          ]
+        },
+        {
+          "path": "music-theory-cn/ternary-form.md",
+          "doc_lines": 249,
+          "spans": [
+            {
+              "aspect": "ternary",
+              "start_line": 31,
+              "end_line": 52,
+              "quote": "三段体是最常见的曲式，结构就是三个字母：**A B A —— 出去，再回来。**"
+            },
+            {
+              "aspect": "ternary",
+              "start_line": 54,
+              "end_line": 73,
+              "quote": "**ABA′ 比 ABA 更常见**，因为完全重复会显得机械"
+            },
+            {
+              "aspect": "ternary",
+              "start_line": 140,
+              "end_line": 181,
+              "quote": "Ternary form is the commonest form of"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "music-theory-cn/canon-form.md",
+          "doc_lines": 253,
+          "spans": [
+            {
+              "aspect": "imitative_form",
+              "start_line": 31,
+              "end_line": 42,
+              "quote": "一条旋律被另一声部严格追随。"
+            },
+            {
+              "aspect": "imitative_form",
+              "start_line": 58,
+              "end_line": 69,
+              "quote": "一句话：赋格靠\"主题去了哪里\"组织。"
+            },
+            {
+              "aspect": "imitative_form",
+              "start_line": 168,
+              "end_line": 179,
+              "quote": "a fugue is organised by where the"
+            }
+          ]
+        },
+        {
+          "path": "music-theory-cn/song-form.md",
+          "doc_lines": 266,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 60,
+              "end_line": 71,
+              "quote": "近似**回旋曲式**（副歌 = A，主歌 = 插部）"
+            }
+          ]
+        }
+      ],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_29",
+      "category": "vague_memory",
+      "question": "记得读过一篇让人心里很沉重的小说笔记，讲一个女孩被补习老师诱骗伤害的真实改编故事，书评里记了哪些让人印象深刻的感触？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yanglbme-reading/docs/other/2019-04-21.md",
+          "doc_lines": 66,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 1,
+              "end_line": 5,
+              "quote": "这是一个关于少女房思琪被补习班名师李国华诱奸的故事。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 7,
+              "end_line": 65,
+              "quote": "一个真正相信中文的人，他怎么可以背叛这个浩浩汤汤已经超过五千年的语境"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_30",
+      "category": "vague_memory",
+      "question": "以前存过一本讲现代艺术怪才的传记笔记，就是把现成品搬进美术馆彻底颠覆传统审美的那个法国艺术家，笔记里记了他哪些核心观点？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "zhangjunhd-humanities/art/duchamp.md",
+          "doc_lines": 50,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 15,
+              "end_line": 25,
+              "quote": "达达的使命在于破除艺术自治，即为艺术而艺术的思想"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_31",
+      "category": "vague_memory",
+      "question": "有篇读书笔记拆解了“有趣”这个词的两层意思，一层是自己对生活有好奇心，另一层是能让别人觉得你有意思，那本书还提了哪些具体建议？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yanglbme-reading/docs/other/2019-08-04.md",
+          "doc_lines": 129,
+          "spans": [
+            {
+              "aspect": "two_meanings",
+              "start_line": 3,
+              "end_line": 5,
+              "quote": "即“我认为活着挺有趣，我对生活感兴趣”"
+            },
+            {
+              "aspect": "advice",
+              "start_line": 19,
+              "end_line": 28,
+              "quote": "没有探索的好奇心，就没有经历的意义。"
+            },
+            {
+              "aspect": "advice",
+              "start_line": 36,
+              "end_line": 47,
+              "quote": "我们需要偶尔把自己陌生化。把自己当作一个客体去看待"
+            },
+            {
+              "aspect": "advice",
+              "start_line": 49,
+              "end_line": 76,
+              "quote": "知识结构的“广度”是一个人“有聊”还是“无聊”的关键"
+            },
+            {
+              "aspect": "advice",
+              "start_line": 90,
+              "end_line": 92,
+              "quote": "如果你想让别人觉得你挺有趣的，那么去培养能力发展特长"
+            },
+            {
+              "aspect": "advice",
+              "start_line": 94,
+              "end_line": 106,
+              "quote": "自嘲的底线是拉近距离，把双方扯进同一条战壕内即可"
+            },
+            {
+              "aspect": "advice",
+              "start_line": 112,
+              "end_line": 128,
+              "quote": "努力在非常舒服的时候自己去找不适感，去分析思考问题"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_32",
+      "category": "cross_domain",
+      "question": "在音乐分析里，和弦更换的快慢密度会直接影响听众对乐句推进速度和紧张感的体验，这个专门衡量和声变化频率的概念是怎么起作用的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "music-theory-cn/harmonic-rhythm.md",
+          "doc_lines": 226,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 31,
+              "end_line": 64,
+              "quote": "除了看\"用了哪些和弦\"，还值得看\"和弦换得有多快\""
+            },
+            {
+              "aspect": "main",
+              "start_line": 118,
+              "end_line": 123,
+              "quote": "它直接影响听者对结构的感知，是曲式分析的一部分。"
+            },
+            {
+              "aspect": "main",
+              "start_line": 127,
+              "end_line": 161,
+              "quote": "the sense of momentum often comes from"
+            },
+            {
+              "aspect": "main",
+              "start_line": 215,
+              "end_line": 224,
+              "quote": "It directly shapes how the listener"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_33",
+      "category": "cross_domain",
+      "question": "面对纷繁复杂的日常信息，怎样在表达和思考时做到结论先行、归类分组、建立清晰的逻辑框架？心理学与思维类读书笔记里是怎么拆解这套方法的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "zhangjunhd-humanities/psychology/StructureThinking.md",
+          "doc_lines": 544,
+          "spans": [
+            {
+              "aspect": "core_principles",
+              "start_line": 52,
+              "end_line": 65,
+              "quote": "结构思考力的核心理念源于芭芭拉·明托的《金字塔原理》一书"
+            },
+            {
+              "aspect": "core_principles",
+              "start_line": 72,
+              "end_line": 88,
+              "quote": "“结论先行”、“以上统下”、“归类分组”和“逻辑递进”"
+            },
+            {
+              "aspect": "core_principles",
+              "start_line": 89,
+              "end_line": 110,
+              "quote": "识别信息中的事实、理由及结论。找出信息中哪些是观点类的"
+            },
+            {
+              "aspect": "vertical_framework",
+              "start_line": 284,
+              "end_line": 307,
+              "quote": "自上而下疑问回答做分解构建金字塔结构的两个步骤"
+            },
+            {
+              "aspect": "vertical_framework",
+              "start_line": 335,
+              "end_line": 368,
+              "quote": "答案是结论才符合“结论先行”和“以上统下”这两条标准的要求"
+            },
+            {
+              "aspect": "vertical_framework",
+              "start_line": 425,
+              "end_line": 479,
+              "quote": "这个环节的原则是“归类分组”，确保同一组的思想都属于同一个范畴"
+            },
+            {
+              "aspect": "horizontal_logic",
+              "start_line": 480,
+              "end_line": 544,
+              "quote": "归纳结构共有三种子顺序。同一个任务可以按照时间、结构和重要性"
+            }
+          ]
+        },
+        {
+          "path": "zhangjunhd-humanities/psychology/pyramidCN.md",
+          "doc_lines": 530,
+          "spans": [
+            {
+              "aspect": "principles",
+              "start_line": 59,
+              "end_line": 155,
+              "quote": "即先从结论说起，把中心思想或关键论点放在口头或书面表达的开头"
+            },
+            {
+              "aspect": "logic_framework",
+              "start_line": 157,
+              "end_line": 253,
+              "quote": "意思是“相互独立，完全穷尽”"
+            },
+            {
+              "aspect": "construction",
+              "start_line": 310,
+              "end_line": 335,
+              "quote": "主体的构建方式有两种：自下而上或自上而下"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_34",
+      "category": "cross_domain",
+      "question": "道家思想里常讲事物发展到极致就会朝相反方向转化、柔弱反而能胜过刚强，经典里关于“物极必反”和万物从无到有的那几句原文与解读是什么？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "daodejing/notes/40.md",
+          "doc_lines": 60,
+          "spans": [
+            {
+              "aspect": "original_text",
+              "start_line": 3,
+              "end_line": 13,
+              "quote": "反者道之动，弱者道之用。"
+            },
+            {
+              "aspect": "interpretation",
+              "start_line": 18,
+              "end_line": 34,
+              "quote": "而一旦到达极限，则物极必反，最后回到事物的本根。"
+            },
+            {
+              "aspect": "interpretation",
+              "start_line": 39,
+              "end_line": 47,
+              "quote": "用弱反而能强，用强则反而变弱。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "daodejing/notes/1.md",
+          "doc_lines": 76,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 49,
+              "end_line": 52,
+              "quote": "道无名，道之无即无状态亦无形态，却是万物的起始"
+            }
+          ]
+        },
+        {
+          "path": "daodejing/notes/45.md",
+          "doc_lines": 68,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 48,
+              "end_line": 52,
+              "quote": "当一件事物快要达到圆满完美的状态时，就会走向对立面"
+            }
+          ]
+        },
+        {
+          "path": "zhangjunhd-humanities/eastern_philosophy/zhuang_zi_de_kuai_huo.md",
+          "doc_lines": 289,
+          "spans": [
+            {
+              "aspect": "from_nothing",
+              "start_line": 99,
+              "end_line": 102,
+              "quote": "泰初有无，无有无名；一之所起，有一而未形。"
+            },
+            {
+              "aspect": "reversal",
+              "start_line": 184,
+              "end_line": 187,
+              "quote": "从大道的观点来看，什么东西高贵，什么东西低贱的问题"
+            }
+          ]
+        },
+        {
+          "path": "zhangjunhd-humanities/literature/muxin1.md",
+          "doc_lines": 360,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 287,
+              "end_line": 291,
+              "quote": "他主张退、守、弱、柔，这在全世界的思想领域中，独一无二"
+            }
+          ]
+        }
+      ],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_35",
+      "category": "cross_lingual",
+      "question": "What are the main arguments in Ray Huang's macro-historical study of China regarding fiscal management and why imperial dynasties struggled to become mathematically manageable?",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "zhangjunhd-humanities/history/big-history.md",
+          "doc_lines": 117,
+          "spans": [
+            {
+              "aspect": "fiscal_management",
+              "start_line": 41,
+              "end_line": 44,
+              "quote": "中国是世界上唯一从公元前迄20世纪始终直接向各个农户抽税的国家"
+            },
+            {
+              "aspect": "mathematical_limits",
+              "start_line": 47,
+              "end_line": 49,
+              "quote": "税收的底册不可能随时修正反映到实际的情况"
+            },
+            {
+              "aspect": "mathematical_limits",
+              "start_line": 76,
+              "end_line": 78,
+              "quote": "当日唐朝财政的管理和统计的编算都已面临到江河日下的境界"
+            },
+            {
+              "aspect": "fiscal_management",
+              "start_line": 83,
+              "end_line": 85,
+              "quote": "这办法没有全国标准，中央政府不过将数额分配于各道"
+            },
+            {
+              "aspect": "fiscal_management",
+              "start_line": 90,
+              "end_line": 93,
+              "quote": "中国即企图以金融管制的办法操纵国事"
+            },
+            {
+              "aspect": "mathematical_limits",
+              "start_line": 94,
+              "end_line": 95,
+              "quote": "现代金融经济是一种无所不至的全能性组织力量"
+            },
+            {
+              "aspect": "fiscal_management",
+              "start_line": 100,
+              "end_line": 105,
+              "quote": "官员的俸给仍然是极度低薄，各员的额外收入"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "humanities_art"
+    },
+    {
+      "id": "v3_36",
+      "category": "paraphrase",
+      "question": "想了解那条横贯中国东西部、从东部沿海一路延伸到青藏高原的经典景观公路，沿途大致经过哪些代表性节点和风貌？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "wikivoyage-cn/g318.md",
+          "doc_lines": 212,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 12,
+              "end_line": 32,
+              "quote": "这条路线穿越了极其多样的地理区域：从海平面的都市三角洲景观"
+            },
+            {
+              "aspect": "main",
+              "start_line": 50,
+              "end_line": 63,
+              "quote": "Day 1：成都-康定（270km）：可欣赏雅安上里古镇"
+            },
+            {
+              "aspect": "main",
+              "start_line": 139,
+              "end_line": 160,
+              "quote": "折多山（4298米）：被称为“康巴第一关”，是地理和文化上的重要分界线。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "wiki_travel_culture"
+    },
+    {
+      "id": "v3_37",
+      "category": "direct_multi_aspect",
+      "question": "打算去日本古都京都自由行，既想了解市内各主要区域的景点分布，又想知道当地交通方式和特色饮食推荐，攻略里是怎么介绍的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "wikivoyage-cn/kyoto.md",
+          "doc_lines": 218,
+          "spans": [
+            {
+              "aspect": "districts_sights",
+              "start_line": 14,
+              "end_line": 86,
+              "quote": "京都一般可以分为这样几个旅游区域："
+            },
+            {
+              "aspect": "transport",
+              "start_line": 134,
+              "end_line": 166,
+              "quote": "需要转车前往其他地区，因此巴士成为了京都观光的主力。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "zhangjunhd-humanities/eastern_philosophy/yi_bu_yi_ru_lai2.md",
+          "doc_lines": 37,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 31,
+              "end_line": 36,
+              "quote": "纳经本（700日元），集印布（500日元），木片域守"
+            }
+          ]
+        }
+      ],
+      "domain": "wiki_travel_culture"
+    },
+    {
+      "id": "v3_38",
+      "category": "vague_memory",
+      "question": "印象里存过一篇介绍欧洲传奇豪华长途列车的旅行条目，它历史上连接西欧和伊斯坦布尔，后来还成了推理小说的舞台，能查下它的路线和背景吗？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "wikivoyage-cn/orient-express.md",
+          "doc_lines": 109,
+          "spans": [
+            {
+              "aspect": "background",
+              "start_line": 32,
+              "end_line": 34,
+              "quote": "直至2009年12月，东方快车的名字也终于从主要的欧洲铁路时刻表上永远消失了。"
+            },
+            {
+              "aspect": "background",
+              "start_line": 36,
+              "end_line": 40,
+              "quote": "最初的东方快车服务于1883年6月由**国际货运公司**（CIWL）开通"
+            },
+            {
+              "aspect": "background",
+              "start_line": 50,
+              "end_line": 52,
+              "quote": "东方快车因在电影和文学作品中多次出现而闻名。"
+            },
+            {
+              "aspect": "route",
+              "start_line": 42,
+              "end_line": 48,
+              "quote": "其中主要的路线是（在两次世界大战期间都被中断了）："
+            },
+            {
+              "aspect": "route",
+              "start_line": 64,
+              "end_line": 96,
+              "quote": "这辆“威尼斯辛普伦东方快车”是一辆旅游专列。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "wiki_travel_culture"
+    },
+    {
+      "id": "v3_39",
+      "category": "paraphrase",
+      "question": "起源于元末明初江南地区、被称作“百戏之祖”的传统水磨腔戏曲，它在唱腔风格、代表剧目和历史传承上有哪些特点？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "wikipedia-culture-cn/kunqu.md",
+          "doc_lines": 96,
+          "spans": [
+            {
+              "aspect": "vocal_style",
+              "start_line": 10,
+              "end_line": 12,
+              "quote": "风格缠绵婉转细腻，故又有“水磨腔”之雅称"
+            },
+            {
+              "aspect": "vocal_style",
+              "start_line": 34,
+              "end_line": 42,
+              "quote": "昆曲的曲唱，会将每一字的字音延展开来"
+            },
+            {
+              "aspect": "vocal_style",
+              "start_line": 66,
+              "end_line": 73,
+              "quote": "南昆：流行于长三角地区，柔婉缠绵，抒情性强。"
+            },
+            {
+              "aspect": "repertoire",
+              "start_line": 18,
+              "end_line": 22,
+              "quote": "作品方面，继《浣纱记》之后出现了《鸣凤记》"
+            },
+            {
+              "aspect": "repertoire",
+              "start_line": 24,
+              "end_line": 26,
+              "quote": "你们浙江做了一件好事，一出戏救活了一个剧种。"
+            },
+            {
+              "aspect": "heritage",
+              "start_line": 14,
+              "end_line": 28,
+              "quote": "昆曲教学讲究“口传心授”，民国时期成立的"
+            },
+            {
+              "aspect": "heritage",
+              "start_line": 75,
+              "end_line": 87,
+              "quote": "并称为“六团（院）一所”。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "wikivoyage-cn/suzhou.md",
+          "doc_lines": 312,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 126,
+              "end_line": 126,
+              "quote": "发源于苏州昆山的昆曲被称为“百戏之祖”"
+            }
+          ]
+        }
+      ],
+      "domain": "wiki_travel_culture"
+    },
+    {
+      "id": "v3_40",
+      "category": "multi_doc",
+      "question": "对比中世纪晚期的尖拱飞扶壁建筑风格和十七世纪欧洲华丽动感的艺术流派，两者在空间气势、装饰语言和历史宗教背景上有什么差异？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "wikipedia-culture-cn/baroque-art.md",
+          "doc_lines": 111,
+          "spans": [
+            {
+              "aspect": "background",
+              "start_line": 12,
+              "end_line": 14,
+              "quote": "流行的时间是整个17世纪以及18世纪上半叶"
+            },
+            {
+              "aspect": "background",
+              "start_line": 24,
+              "end_line": 38,
+              "quote": "被称为“反宗教改革”，巴洛克艺术风格成为当时最好表达方式"
+            },
+            {
+              "aspect": "space",
+              "start_line": 12,
+              "end_line": 14,
+              "quote": "但是巴洛克风格更加强调“运动感和豪华性”"
+            },
+            {
+              "aspect": "space",
+              "start_line": 40,
+              "end_line": 54,
+              "quote": "利用不规则的波浪状曲线和反曲线的形式赋予建筑元素以动感"
+            },
+            {
+              "aspect": "decoration",
+              "start_line": 10,
+              "end_line": 10,
+              "quote": "巴洛克的作品有大量使用金色的特征，在边框上和内容中择一留白"
+            },
+            {
+              "aspect": "decoration",
+              "start_line": 12,
+              "end_line": 14,
+              "quote": "巴洛克在各种情况中的都需要留白而非全部铺满"
+            },
+            {
+              "aspect": "decoration",
+              "start_line": 78,
+              "end_line": 90,
+              "quote": "他们的画作人体动势生动大胆，色彩明快，强调光影变化"
+            }
+          ]
+        },
+        {
+          "path": "wikipedia-culture-cn/gothic-architecture.md",
+          "doc_lines": 224,
+          "spans": [
+            {
+              "aspect": "background",
+              "start_line": 10,
+              "end_line": 12,
+              "quote": "哥特式建筑的整体风格为高耸削瘦，以卓越的建筑技艺表现了"
+            },
+            {
+              "aspect": "background",
+              "start_line": 20,
+              "end_line": 30,
+              "quote": "几乎全欧洲各地都兴起一股整修教会建筑的风潮"
+            },
+            {
+              "aspect": "space",
+              "start_line": 10,
+              "end_line": 12,
+              "quote": "哥特式建筑的整体风格为高耸削瘦，以卓越的建筑技艺表现了"
+            },
+            {
+              "aspect": "space",
+              "start_line": 48,
+              "end_line": 52,
+              "quote": "它可以把厚重的墙面减到极限，随处填充着"
+            },
+            {
+              "aspect": "space",
+              "start_line": 98,
+              "end_line": 106,
+              "quote": "这样拱顶的高度和跨度不再受限制，可以建得又大又高"
+            },
+            {
+              "aspect": "space",
+              "start_line": 136,
+              "end_line": 138,
+              "quote": "强调了垂直的线条，更加衬托了空间的高耸峻峭"
+            },
+            {
+              "aspect": "decoration",
+              "start_line": 74,
+              "end_line": 74,
+              "quote": "肋架券在哥特盛期显示出很强的装饰功能"
+            },
+            {
+              "aspect": "decoration",
+              "start_line": 104,
+              "end_line": 106,
+              "quote": "扶拱垛上往往有繁复的装饰雕刻，轻盈美观，高耸峭拔"
+            },
+            {
+              "aspect": "decoration",
+              "start_line": 118,
+              "end_line": 126,
+              "quote": "花窗玻璃以红、蓝二色为主，蓝色象征天国"
+            },
+            {
+              "aspect": "decoration",
+              "start_line": 132,
+              "end_line": 134,
+              "quote": "层层往内推进，并有大量浮雕，对于即将走入大门的人"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "zhangjunhd-humanities/art/rembrandt.md",
+          "doc_lines": 127,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 28,
+              "end_line": 49,
+              "quote": "哥特式建筑的特色，在于肋骨穹隆及高耸的塔楼"
+            }
+          ]
+        }
+      ],
+      "domain": "wiki_travel_culture"
+    },
+    {
+      "id": "v3_41",
+      "category": "cross_domain",
+      "question": "传统中式私家和皇家宅院在有限的地理空间里，是如何叠山理水、运用借景与隔景手法在人工环境里模拟自然山水的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "wikipedia-culture-cn/chinese-garden.md",
+          "doc_lines": 252,
+          "spans": [
+            {
+              "aspect": "layout_borrowing",
+              "start_line": 10,
+              "end_line": 12,
+              "quote": "中国园林的重点则在于造景的巧妙，如何模拟自然而不落痕迹"
+            },
+            {
+              "aspect": "layout_borrowing",
+              "start_line": 80,
+              "end_line": 85,
+              "quote": "在规划布局上：面积极大，中轴线明确"
+            },
+            {
+              "aspect": "layout_borrowing",
+              "start_line": 87,
+              "end_line": 97,
+              "quote": "园林造景常运用“借景”之法，将远处的山峰、古塔、流水"
+            },
+            {
+              "aspect": "layout_borrowing",
+              "start_line": 150,
+              "end_line": 158,
+              "quote": "巧妙地将园林划分为若干相互独立而又连贯的区域"
+            },
+            {
+              "aspect": "layout_borrowing",
+              "start_line": 236,
+              "end_line": 240,
+              "quote": "通过引山纳水、借邻为景，使园中天地广阔，意境深远"
+            },
+            {
+              "aspect": "rockery",
+              "start_line": 172,
+              "end_line": 180,
+              "quote": "假山或叠石是中国古典园林中不可或缺的组成部分"
+            },
+            {
+              "aspect": "water",
+              "start_line": 182,
+              "end_line": 194,
+              "quote": "园池的形状常巧妙地掩盖其边界，使观者误以为水面延绵不绝"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "wikivoyage-cn/suzhou.md",
+          "doc_lines": 312,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 212,
+              "end_line": 233,
+              "quote": "曾经是苏州大户人家的私家花园，是江南园林的代表"
+            }
+          ]
+        }
+      ],
+      "domain": "wiki_travel_culture"
+    },
+    {
+      "id": "v3_42",
+      "category": "paraphrase",
+      "question": "久坐或者跑完步臀部深处发紧发酸，想用泡沫轴自己按压放松那块靠近坐骨神经的深层小肌肉，动作姿势该怎么摆？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "gym-guide/exercises/legs/Piriformis-SMR.md",
+          "doc_lines": 56,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 25,
+              "end_line": 31,
+              "quote": "把泡沫轴放在目标区域下方，用身体重量控制压力大小"
+            },
+            {
+              "aspect": "main",
+              "start_line": 44,
+              "end_line": 50,
+              "quote": "buttocks on top of a foam roll"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "fitness"
+    },
+    {
+      "id": "v3_43",
+      "category": "paraphrase",
+      "question": "举重项目里那个先把杠铃从地面翻到胸前锁骨位置、再借助下肢发力一口气推过头顶的全身爆发力动作，完整技术步骤是什么？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "gym-guide/exercises/full-body/Clean_and_Jerk.md",
+          "doc_lines": 62,
+          "spans": [
+            {
+              "aspect": "clean",
+              "start_line": 25,
+              "end_line": 31,
+              "quote": "用腿把杠「推离」地面，保持背角不变，杠贴腿上行"
+            },
+            {
+              "aspect": "clean",
+              "start_line": 47,
+              "end_line": 51,
+              "quote": "Begin the first pull by driving through"
+            },
+            {
+              "aspect": "jerk",
+              "start_line": 52,
+              "end_line": 54,
+              "quote": "The second phase is the jerk, which"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "gym-guide/exercises/full-body/Rack_Delivery.md",
+          "doc_lines": 57,
+          "spans": [
+            {
+              "aspect": "clean",
+              "start_line": 44,
+              "end_line": 51,
+              "quote": "delivery of the barbell to the rack"
+            }
+          ]
+        }
+      ],
+      "domain": "fitness"
+    },
+    {
+      "id": "v3_44",
+      "category": "multi_doc",
+      "question": "同样是练手臂屈肘弯举，对握锤式、躺在斜板上拉长行程的哑铃弯举，以及反握杠铃这三种变式在发力侧重和动作要领上有什么区别？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "gym-guide/exercises/arms/Alternate_Hammer_Curl.md",
+          "doc_lines": 60,
+          "spans": [
+            {
+              "aspect": "muscles",
+              "start_line": 1,
+              "end_line": 10,
+              "quote": "- **主要**：肱二头肌"
+            },
+            {
+              "aspect": "technique",
+              "start_line": 25,
+              "end_line": 38,
+              "quote": "大臂夹紧躯干两侧，手肘固定成一个「铰链」"
+            },
+            {
+              "aspect": "technique",
+              "start_line": 44,
+              "end_line": 54,
+              "quote": "The palms of the hands should be facing"
+            }
+          ]
+        },
+        {
+          "path": "gym-guide/exercises/arms/Incline_Dumbbell_Curl.md",
+          "doc_lines": 58,
+          "spans": [
+            {
+              "aspect": "muscles",
+              "start_line": 1,
+              "end_line": 10,
+              "quote": "- **主要**：肱二头肌"
+            },
+            {
+              "aspect": "technique",
+              "start_line": 25,
+              "end_line": 38,
+              "quote": "上斜握住哑铃，大臂夹紧躯干两侧"
+            },
+            {
+              "aspect": "technique",
+              "start_line": 44,
+              "end_line": 52,
+              "quote": "Sit back on an incline bench with a"
+            }
+          ]
+        },
+        {
+          "path": "gym-guide/exercises/arms/Reverse_Barbell_Curl.md",
+          "doc_lines": 58,
+          "spans": [
+            {
+              "aspect": "muscles",
+              "start_line": 1,
+              "end_line": 10,
+              "quote": "- **主要**：肱二头肌"
+            },
+            {
+              "aspect": "technique",
+              "start_line": 25,
+              "end_line": 38,
+              "quote": "握住杠铃，大臂夹紧躯干两侧"
+            },
+            {
+              "aspect": "technique",
+              "start_line": 44,
+              "end_line": 52,
+              "quote": "The palm of your hands should be facing"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "fitness"
+    },
+    {
+      "id": "v3_45",
+      "category": "vague_memory",
+      "question": "记得健身库里有个名字听起来像美国总统的奇特下肢训练动作，人是骑跨在杠铃杆两侧往下蹲的，具体怎么做才不伤腰？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "gym-guide/exercises/legs/Jefferson_Squats.md",
+          "doc_lines": 61,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 25,
+              "end_line": 38,
+              "quote": "底部弓腰（俗称「屁股眨眼」） → 腰椎受剪切力"
+            },
+            {
+              "aspect": "main",
+              "start_line": 44,
+              "end_line": 55,
+              "quote": "Keep your back as vertical as possible"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "fitness"
+    },
+    {
+      "id": "v3_46",
+      "category": "cross_lingual",
+      "question": "墨西哥尤卡坦半岛有道传统慢烤猪肉菜，通常会用柑橘汁和胭脂树籽酱腌制，英文菜谱里是怎么准备腌料和烘烤的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "based-cooking-en/content/cochinita-pibil.md",
+          "doc_lines": 50,
+          "spans": [
+            {
+              "aspect": "ingredients",
+              "start_line": 14,
+              "end_line": 31,
+              "quote": "7 oz achiote paste (annatto paste"
+            },
+            {
+              "aspect": "directions",
+              "start_line": 41,
+              "end_line": 49,
+              "quote": "Dissolve achiote paste in sour orange"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "english"
+    },
+    {
+      "id": "v3_47",
+      "category": "cross_lingual",
+      "question": "巴洛克时期常在低音声部下方标上数字来指示上方和声的即兴伴奏体系，英文乐理笔记里对这种“通奏低音”的写作规则是怎么讲解的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "open-music-theory-en/bassoContinuo.md",
+          "doc_lines": 35,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 6,
+              "end_line": 6,
+              "quote": "composes a succession of chords"
+            },
+            {
+              "aspect": "main",
+              "start_line": 8,
+              "end_line": 32,
+              "quote": "two key principles of voice-leading"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "open-music-theory-en/RNfromFB.md",
+          "doc_lines": 49,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 6,
+              "end_line": 37,
+              "quote": "analyze the root progressions"
+            }
+          ]
+        }
+      ],
+      "domain": "english"
+    },
+    {
+      "id": "v3_48",
+      "category": "cross_lingual",
+      "question": "生物体如何通过不断更新内部模型来最小化预测误差和自由能，从而在环境里维持生存？英文生物学教材里怎么阐述“主动推理”这个框架的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "biology-en/docs/manuscript/unit_0/active_inference.md",
+          "doc_lines": 613,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 51,
+              "end_line": 57,
+              "quote": "minimize **variational free energy**"
+            },
+            {
+              "aspect": "main",
+              "start_line": 61,
+              "end_line": 70,
+              "quote": "maintain their internal organization"
+            },
+            {
+              "aspect": "main",
+              "start_line": 152,
+              "end_line": 180,
+              "quote": "balances prior expectations against"
+            },
+            {
+              "aspect": "main",
+              "start_line": 185,
+              "end_line": 220,
+              "quote": "maintains a hierarchical generative"
+            },
+            {
+              "aspect": "main",
+              "start_line": 265,
+              "end_line": 285,
+              "quote": "can reduce prediction error in two ways"
+            },
+            {
+              "aspect": "main",
+              "start_line": 338,
+              "end_line": 353,
+              "quote": "predicting the consequences of future"
+            },
+            {
+              "aspect": "main",
+              "start_line": 522,
+              "end_line": 533,
+              "quote": "distinguishes perceptual inference"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "biology-en/docs/manuscript/unit_0/history_philosophy_biology.md",
+          "doc_lines": 375,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 154,
+              "end_line": 165,
+              "quote": "goal-directed behavior mathematically"
+            }
+          ]
+        }
+      ],
+      "domain": "english"
+    },
+    {
+      "id": "v3_49",
+      "category": "cross_lingual",
+      "question": "人体内分泌系统是如何通过激素信号传导和反馈调节来维持内环境稳态的？英文笔记里主要讲了哪些机制？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "biology-en/docs/manuscript/unit_IX/endocrine_signaling.md",
+          "doc_lines": 762,
+          "spans": [
+            {
+              "aspect": "hormone_signaling",
+              "start_line": 43,
+              "end_line": 99,
+              "quote": "Membrane receptor signaling (peptides"
+            },
+            {
+              "aspect": "hormone_signaling",
+              "start_line": 373,
+              "end_line": 480,
+              "quote": "**Normal fasting blood glucose:** 4.0"
+            },
+            {
+              "aspect": "hormone_signaling",
+              "start_line": 729,
+              "end_line": 735,
+              "quote": "Hierarchical hypothalamic-pituitary"
+            },
+            {
+              "aspect": "feedback_regulation",
+              "start_line": 141,
+              "end_line": 176,
+              "quote": "The hypothalamus serves as the master"
+            },
+            {
+              "aspect": "feedback_regulation",
+              "start_line": 235,
+              "end_line": 265,
+              "quote": "**Negative feedback** operates at two"
+            },
+            {
+              "aspect": "feedback_regulation",
+              "start_line": 320,
+              "end_line": 352,
+              "quote": "Proportional error correction toward"
+            },
+            {
+              "aspect": "feedback_regulation",
+              "start_line": 355,
+              "end_line": 367,
+              "quote": "switches from negative to positive"
+            },
+            {
+              "aspect": "feedback_regulation",
+              "start_line": 517,
+              "end_line": 542,
+              "quote": "GH binds the GH receptor"
+            },
+            {
+              "aspect": "feedback_regulation",
+              "start_line": 729,
+              "end_line": 735,
+              "quote": "Hierarchical hypothalamic-pituitary"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "english"
+    },
+    {
+      "id": "v3_50",
+      "category": "cross_lingual",
+      "question": "网页里代码块太长出现横向滚动条时阅读体验很差，谢益辉在英文博客里分享了什么简单的 CSS 小技巧来改善这个问题？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "yihui-en/content/en/2023-08-28-css-scrollbar.md",
+          "doc_lines": 75,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 12,
+              "end_line": 52,
+              "quote": "Hard-wrap the content inside code"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "yihui-en/content/en/2023-09-14-auto-fullwidth.md",
+          "doc_lines": 53,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 7,
+              "end_line": 39,
+              "quote": "has a horizontal scrollbar, and we"
+            }
+          ]
+        }
+      ],
+      "domain": "english"
+    },
+    {
+      "id": "v3_51",
+      "category": "paraphrase",
+      "question": "I'm looking for a hearty Swiss comfort pasta recipe that mixes macaroni with potatoes, cheese, and caramelized onions—how is it layered and cooked?",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "based-cooking-en/content/aelplermagronen.md",
+          "doc_lines": 40,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 28,
+              "end_line": 39,
+              "quote": "Add macaroni and the remaining milk to"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "english"
+    },
+    {
+      "id": "v3_52",
+      "category": "paraphrase",
+      "question": "Go 语言里协程之间用来安全传递消息的管道底层数据结构长什么样？发送和接收阻塞时它是怎么调度唤醒的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/go_channel.md",
+          "doc_lines": 1432,
+          "spans": [
+            {
+              "aspect": "structure",
+              "start_line": 163,
+              "end_line": 224,
+              "quote": "channel 最核心的数据结构是 sudog。"
+            },
+            {
+              "aspect": "send",
+              "start_line": 453,
+              "end_line": 524,
+              "quote": "将等待接收的阻塞 goroutine 的状态从 Gwaiting"
+            },
+            {
+              "aspect": "send",
+              "start_line": 570,
+              "end_line": 697,
+              "quote": "调用 gopark 方法挂起当前 goroutine"
+            },
+            {
+              "aspect": "send",
+              "start_line": 757,
+              "end_line": 774,
+              "quote": "channel 发送过程中包含 2 次有关 goroutine 调度过程："
+            },
+            {
+              "aspect": "recv",
+              "start_line": 979,
+              "end_line": 1055,
+              "quote": "下一轮调度时会唤醒这个发送的 goroutine。"
+            },
+            {
+              "aspect": "recv",
+              "start_line": 1099,
+              "end_line": 1158,
+              "quote": "状态为 waitReasonChanReceive，阻塞等待"
+            },
+            {
+              "aspect": "recv",
+              "start_line": 1163,
+              "end_line": 1196,
+              "quote": "channel 接收过程中包含 2 次有关 goroutine 调度过程："
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "tech"
+    },
+    {
+      "id": "v3_53",
+      "category": "paraphrase",
+      "question": "新版加密传输协议为了提速允许客户端在第一次握手还没结束时就带上业务数据，这种零往返机制会引入什么重放安全隐患、又是怎么防御的？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+          "doc_lines": 97,
+          "spans": [
+            {
+              "aspect": "replay_risks",
+              "start_line": 8,
+              "end_line": 19,
+              "quote": "TLS不为 0-RTT 数据提供固有的重放保护"
+            },
+            {
+              "aspect": "anti_replay",
+              "start_line": 22,
+              "end_line": 30,
+              "quote": "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket"
+            },
+            {
+              "aspect": "anti_replay",
+              "start_line": 34,
+              "end_line": 54,
+              "quote": "另一种反重放形式是记录从 ClientHello 派生的唯一值"
+            },
+            {
+              "aspect": "anti_replay",
+              "start_line": 57,
+              "end_line": 80,
+              "quote": "确定 ClientHello 是否是最近合理地发送"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-extensions.md",
+          "doc_lines": 1068,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 758,
+              "end_line": 813,
+              "quote": "Client 可以在其第一个消息中发送应用数据。"
+            }
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS1.3_start.md",
+          "doc_lines": 474,
+          "spans": [
+            {
+              "aspect": "anti_replay",
+              "start_line": 447,
+              "end_line": 463,
+              "quote": "另外还建议添加 Early-Data 头告知后端, 防止重放攻击"
+            }
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+          "doc_lines": 284,
+          "spans": [
+            {
+              "aspect": "replay_risks",
+              "start_line": 228,
+              "end_line": 271,
+              "quote": "在多个连接之间不能保证不存在重放攻击"
+            }
+          ]
+        }
+      ],
+      "domain": "tech"
+    },
+    {
+      "id": "v3_54",
+      "category": "paraphrase",
+      "question": "在现代 C++ 里不用手动 delete 来管理堆内存时，独占所有权和引用计数共享所有权这两类封装指针各自怎么用，循环引用又该怎么破？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "modern-cpp/book/zh-cn/05-pointers.md",
+          "doc_lines": 201,
+          "spans": [
+            {
+              "aspect": "shared_ptr",
+              "start_line": 28,
+              "end_line": 81,
+              "quote": "`std::shared_ptr` 是一种智能指针"
+            },
+            {
+              "aspect": "unique_ptr",
+              "start_line": 83,
+              "end_line": 142,
+              "quote": "`std::unique_ptr` 是一种独占的智能指针"
+            },
+            {
+              "aspect": "weak_ptr_cycle",
+              "start_line": 144,
+              "end_line": 184,
+              "quote": "解决这个问题的办法就是使用弱引用指针"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "modern-cpp/book/zh-cn/appendix2.md",
+          "doc_lines": 64,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 37,
+              "end_line": 42,
+              "quote": "优先使用智能指针**（`std::unique_ptr`"
+            }
+          ]
+        }
+      ],
+      "domain": "tech"
+    },
+    {
+      "id": "v3_55",
+      "category": "multi_doc",
+      "question": "对比 Protobuf 和 FlatBuffers 这两种二进制数据序列化方案，它们在编码压缩方式以及解码读取性能的设计取舍上有什么不同？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/FlatBuffers-encode.md",
+          "doc_lines": 1105,
+          "spans": [
+            {
+              "aspect": "encode_and_size",
+              "start_line": 1017,
+              "end_line": 1038,
+              "quote": "因为二进制流内部填充了很多字节对齐的 0，并且原始数据也没有采取特殊的压缩处理"
+            },
+            {
+              "aspect": "encode_and_size",
+              "start_line": 1041,
+              "end_line": 1068,
+              "quote": "序列化的数据长度最长，性能也最差。"
+            },
+            {
+              "aspect": "decode_and_tradeoff",
+              "start_line": 999,
+              "end_line": 1015,
+              "quote": "整个反序列化的过程零拷贝，不消耗占用任何内存资源。"
+            },
+            {
+              "aspect": "decode_and_tradeoff",
+              "start_line": 1017,
+              "end_line": 1038,
+              "quote": "flatbuffer 是一种无需解码的二进制格式，因而解码性能要高许多"
+            },
+            {
+              "aspect": "decode_and_tradeoff",
+              "start_line": 1041,
+              "end_line": 1068,
+              "quote": "不需要解析/拆包就可以访问序列化数据"
+            }
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/FlatBuffers-schema.md",
+          "doc_lines": 447,
+          "spans": [
+            {
+              "aspect": "decode_perf",
+              "start_line": 7,
+              "end_line": 21,
+              "quote": "FlatBuffers 的主要目标是避免反序列化。"
+            },
+            {
+              "aspect": "decode_perf",
+              "start_line": 23,
+              "end_line": 38,
+              "quote": "主要的区别在于 FlatBuffers 在访问数据之前不需要解析/解包。"
+            },
+            {
+              "aspect": "encoding_tradeoff",
+              "start_line": 190,
+              "end_line": 202,
+              "quote": "为了解决数据结构变更的问题，table 通过 vtable 间接访问字段。"
+            },
+            {
+              "aspect": "encoding_tradeoff",
+              "start_line": 410,
+              "end_line": 429,
+              "quote": "与 protocol buffers 相比，FlatBuffers 的数据结构定义文件"
+            }
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+          "doc_lines": 1126,
+          "spans": [
+            {
+              "aspect": "encoding_compression",
+              "start_line": 631,
+              "end_line": 639,
+              "quote": "采用 Varint、Zigzag 方法，压缩 int 型整数和带符号的整数"
+            },
+            {
+              "aspect": "decoding_performance",
+              "start_line": 1060,
+              "end_line": 1065,
+              "quote": "反序列化直接读取二进制字节数据流，反序列化就是 encode 的反过程"
+            },
+            {
+              "aspect": "decoding_performance",
+              "start_line": 1068,
+              "end_line": 1092,
+              "quote": "Protobuf 在正文前有一个大小或者长度的标记"
+            },
+            {
+              "aspect": "decoding_performance",
+              "start_line": 1094,
+              "end_line": 1111,
+              "quote": "相同数据，传输的数据量比 JSON 小"
+            }
+          ]
+        },
+        {
+          "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+          "doc_lines": 895,
+          "spans": [
+            {
+              "aspect": "encoding_compression",
+              "start_line": 392,
+              "end_line": 783,
+              "quote": "Varint 是一种紧凑的表示数字的方法"
+            },
+            {
+              "aspect": "decoding_performance",
+              "start_line": 793,
+              "end_line": 865,
+              "quote": "更快的反序列化速度，提高 20 - 100 倍"
+            },
+            {
+              "aspect": "encoding_compression",
+              "start_line": 868,
+              "end_line": 880,
+              "quote": "利用 varint 原理压缩数据以后，二进制数据非常紧凑"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "tech"
+    },
+    {
+      "id": "v3_56",
+      "category": "vague_memory",
+      "question": "我记得 Go 地理空间索引那组文章里提到过一个特别巧妙的数学循环序列，用来快速定位二进制位里最低位 1 的位置，叫什么名字、原理是什么？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Go/go_s2_De_Bruijn.md",
+          "doc_lines": 796,
+          "spans": [
+            {
+              "aspect": "name_definition",
+              "start_line": 1,
+              "end_line": 9,
+              "quote": "这个序列就是德布鲁因序列 De Bruijn。"
+            },
+            {
+              "aspect": "name_definition",
+              "start_line": 97,
+              "end_line": 110,
+              "quote": "德布鲁因序列(De Bruijn sequence)，记为B(k, n)"
+            },
+            {
+              "aspect": "bit_scan_principle",
+              "start_line": 549,
+              "end_line": 671,
+              "quote": "德布鲁因序列相当于是全排列，枚举了所有的情况。"
+            },
+            {
+              "aspect": "bit_scan_principle",
+              "start_line": 673,
+              "end_line": 729,
+              "quote": "于是末尾1所在的位置就被转换成德布鲁因序列左移多少位的问题了。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "tech"
+    },
+    {
+      "id": "v3_57",
+      "category": "cross_domain",
+      "question": "网络安全里常给一段消息生成独一无二的“数字指纹”来校验内容有没有被篡改，这种单向散列算法必须满足哪些抗碰撞和不可逆性质？",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-one-way-hash.md",
+          "doc_lines": 286,
+          "spans": [
+            {
+              "aspect": "collision_resistance",
+              "start_line": 32,
+              "end_line": 50,
+              "quote": "密码技术中所使用的单向散列函数，不仅要具备弱抗碰撞性，还必须具备强抗碰撞性。"
+            },
+            {
+              "aspect": "one_wayness",
+              "start_line": 52,
+              "end_line": 64,
+              "quote": "单向性指的是无法通过散列值反算出消息的性质。"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [
+        {
+          "path": "halfrost/contents/Protocol/HTTPS-cryptography-overview.md",
+          "doc_lines": 250,
+          "spans": [
+            {
+              "aspect": "main",
+              "start_line": 45,
+              "end_line": 53,
+              "quote": "单向散列函数是保证信息的完整性的密码技术，它会检测数据是否被篡改。"
+            }
+          ]
+        }
+      ],
+      "domain": "tech"
+    },
+    {
+      "id": "v3_58",
+      "category": "direct_multi_aspect",
+      "question": "现代 C++ 并发编程那一章里，我既想了解互斥锁与条件变量配合实现线程同步的写法，又想看下 std::future 异步获取结果和原子操作的基本用法。",
+      "keywords": [],
+      "unanswerable": false,
+      "must_have": [
+        {
+          "path": "modern-cpp/book/zh-cn/07-thread.md",
+          "doc_lines": 581,
+          "spans": [
+            {
+              "aspect": "mutex",
+              "start_line": 33,
+              "end_line": 123,
+              "quote": "`std::mutex` 是 C++11 中最基本的互斥量类"
+            },
+            {
+              "aspect": "future",
+              "start_line": 125,
+              "end_line": 167,
+              "quote": "它提供了一个访问异步操作结果的途径"
+            },
+            {
+              "aspect": "condition_variable",
+              "start_line": 169,
+              "end_line": 243,
+              "quote": "是为了解决死锁而生，当互斥操作不够用而引入的"
+            },
+            {
+              "aspect": "atomic",
+              "start_line": 286,
+              "end_line": 348,
+              "quote": "C++11 中还引入了 `std::atomic` 模板"
+            }
+          ]
+        }
+      ],
+      "nice_to_have": [],
+      "domain": "tech"
+    },
+    {
+      "id": "v3_59",
+      "category": "unanswerable",
+      "question": "想在家里复刻一道闽菜里的硬菜佛跳墙，鲍鱼海参花胶这些干货泡发和坛煨高汤的完整步骤有记在菜谱里吗？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_60",
+      "category": "unanswerable",
+      "question": "调酒笔记里有没有记录经典的“血腥玛丽”鸡尾酒配方？番茄汁、伏特加和辣酱油的比例该怎么调？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_61",
+      "category": "unanswerable",
+      "question": "甜品菜谱里有没有写过焦香流心的巴斯克芝士蛋糕？奶油奶酪的配比和烤箱高温上色时间是多少？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_62",
+      "category": "unanswerable",
+      "question": "库里的自驾游记里有没有去冰岛一号公路环岛的行程记录？特别是租四驱车过涉水路段和追极光的注意事项。",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_63",
+      "category": "unanswerable",
+      "question": "之前有没有写过《艾尔登法环》的通关感想或者对它开放世界地图设计的评测文章？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_64",
+      "category": "unanswerable",
+      "question": "旅行攻略里有没有整理过意大利水城威尼斯的游览指南，包括主岛水上巴士路线和彩色岛的交通方式？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_65",
+      "category": "unanswerable",
+      "question": "艺术史条目里有没有系统介绍过毕加索和布拉克开创的“立体主义”画派，以及分析立体主义与综合立体主义的区别？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_66",
+      "category": "unanswerable",
+      "question": "文化遗产条目里有没有介绍秦始皇陵兵马俑的一、二、三号坑发掘历史和陶俑彩绘保护技术？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_67",
+      "category": "unanswerable",
+      "question": "读书笔记里有没有关于加西亚·马尔克斯《百年孤独》的书评，梳理布恩迪亚家族七代人的命运循环？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_68",
+      "category": "unanswerable",
+      "question": "心理学笔记里有没有记录过丹尼尔·卡尼曼《思考，快与慢》里关于系统一和系统二认知偏差的总结？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_69",
+      "category": "unanswerable",
+      "question": "乐理笔记里有没有专门讲勋伯格的“十二音技法”，以及音列原型、倒影、逆行和逆行倒影怎么构造？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_70",
+      "category": "unanswerable",
+      "question": "健身动作库里有没有详细拆解传统杠铃硬拉的启动站位、髋铰链发力和防止圆背的要点？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_71",
+      "category": "unanswerable",
+      "question": "高强度间歇训练常用的波比跳，动作指南里有没有拆解下蹲撑地、俯卧撑和纵跳衔接的呼吸节奏？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_72",
+      "category": "unanswerable",
+      "question": "英文生物学教材里有没有专门一章讲 CRISPR-Cas9 基因编辑系统的分子剪切原理以及在遗传病治疗中的应用？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_73",
+      "category": "unanswerable",
+      "question": "英文菜谱里有没有教怎么从零培养天然酵母酵种（sourdough starter）并烤出带气孔的欧式酸面包？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_74",
+      "category": "unanswerable",
+      "question": "技术笔记里有没有深入分析过 Rust 异步运行时 Tokio 的多线程工作窃取调度器和 Future 轮询机制？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    },
+    {
+      "id": "v3_75",
+      "category": "unanswerable",
+      "question": "分布式系统笔记里有没有讲过 Raft 共识算法的领导者选举、日志复制以及脑裂场景下的安全性证明？",
+      "keywords": [],
+      "unanswerable": true,
+      "must_have": [],
+      "nice_to_have": [],
+      "domain": "unanswerable"
+    }
+  ]
+}
