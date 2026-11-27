@@ -1,9 +1,12 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -43,8 +46,8 @@ func TestOpenCloseAndEmptyLoadAll(t *testing.T) {
 	if meta.SchemaVersion != store.SchemaVersion {
 		t.Fatalf("expected SchemaVersion=%d, got %d", store.SchemaVersion, meta.SchemaVersion)
 	}
-	if meta.EmbedFingerprint != "" || meta.LastSyncAt != nil {
-		t.Fatalf("expected empty embed fingerprint and nil LastSyncAt, got %+v", meta)
+	if meta.VaultRoot != "" || meta.EmbedFingerprint != "" || meta.LastSyncAt != nil {
+		t.Fatalf("expected empty vault_root, embed fingerprint, and nil LastSyncAt, got %+v", meta)
 	}
 
 	// Verify WAL mode and foreign_keys via a separate check on the file.
@@ -82,7 +85,8 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 		Frontmatter: map[string]any{
 			"tags":   []any{"go", "sqlite"},
 			"draft":  false,
-			"weight": float64(42),
+			"weight": json.Number("42"),
+			"big_id": json.Number("9007199254740993"),
 			"nested": map[string]any{"author": "alice"},
 		},
 		MtimeUnixNano: 1700000000123456789,
@@ -173,6 +177,7 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 		},
 		Meta: model.Meta{
 			SchemaVersion:    store.SchemaVersion,
+			VaultRoot:        "/srv/vault/notes",
 			EmbedFingerprint: "openai|text-embedding-3-small|1536",
 			LastSyncAt:       &syncTime1,
 		},
@@ -219,7 +224,7 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 		t.Errorf("unexpected link[1]: %+v", links[1])
 	}
 
-	if meta.SchemaVersion != store.SchemaVersion || meta.EmbedFingerprint != "openai|text-embedding-3-small|1536" {
+	if meta.SchemaVersion != store.SchemaVersion || meta.VaultRoot != "/srv/vault/notes" || meta.EmbedFingerprint != "openai|text-embedding-3-small|1536" {
 		t.Errorf("unexpected meta: %+v", meta)
 	}
 	if meta.LastSyncAt == nil || !meta.LastSyncAt.Equal(syncTime1) {
@@ -256,6 +261,7 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 			"notes/a.md": {}, // clear outgoing links
 		},
 		Meta: model.Meta{
+			VaultRoot:        "/srv/vault/notes-v2",
 			EmbedFingerprint: "openai|text-embedding-3-small|1536",
 			LastSyncAt:       &syncTime2,
 		},
@@ -287,6 +293,9 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 	}
 	if len(links) != 0 {
 		t.Fatalf("expected 0 links (docA cleared, docB cascaded), got %+v", links)
+	}
+	if meta.VaultRoot != "/srv/vault/notes-v2" {
+		t.Fatalf("expected VaultRoot=%q after reopen, got %q", "/srv/vault/notes-v2", meta.VaultRoot)
 	}
 	if meta.LastSyncAt == nil || !meta.LastSyncAt.Equal(syncTime2) {
 		t.Fatalf("expected LastSyncAt=%v, got %v", syncTime2, meta.LastSyncAt)
@@ -436,6 +445,112 @@ func TestOpenResetsIncompatibleSchemaVersion(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ApplyDiff after schema reset failed: %v", err)
 	}
+}
+
+func TestOpenResetsMissingSchemaVersionRow(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "missing-version.db")
+
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("raw sql.Open failed: %v", err)
+	}
+	if _, err := rawDB.Exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);`); err != nil {
+		t.Fatalf("create meta failed: %v", err)
+	}
+	if _, err := rawDB.Exec(`INSERT INTO meta (key, value) VALUES ('vault_root', '/old');`); err != nil {
+		t.Fatalf("insert meta failed: %v", err)
+	}
+	if err := rawDB.Close(); err != nil {
+		t.Fatalf("raw Close failed: %v", err)
+	}
+
+	s, err := store.Open(dbPath)
+	if err != nil {
+		t.Fatalf("store.Open failed: %v", err)
+	}
+	defer s.Close()
+
+	_, _, _, meta, err := s.LoadAll(ctx)
+	if err != nil {
+		t.Fatalf("LoadAll failed: %v", err)
+	}
+	if meta.SchemaVersion != store.SchemaVersion {
+		t.Fatalf("expected SchemaVersion=%d, got %d", store.SchemaVersion, meta.SchemaVersion)
+	}
+	if meta.VaultRoot != "" {
+		t.Fatalf("expected old meta cleared on reset, got VaultRoot=%q", meta.VaultRoot)
+	}
+}
+
+func TestOpenDoesNotOverwriteCorruptFile(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "corrupt.db")
+	sentinel := []byte("this is definitely not a sqlite database file")
+	if err := os.WriteFile(dbPath, sentinel, 0o600); err != nil {
+		t.Fatalf("write corrupt file: %v", err)
+	}
+
+	if _, err := store.Open(dbPath); err == nil {
+		t.Fatal("expected store.Open to fail on corrupt non-SQLite file")
+	}
+
+	got, err := os.ReadFile(dbPath)
+	if err != nil {
+		t.Fatalf("read corrupt file after Open: %v", err)
+	}
+	if !bytes.Equal(got, sentinel) {
+		t.Fatalf("corrupt file was modified by failed Open: got %q, want %q", got, sentinel)
+	}
+}
+
+func TestOpenSpecialCharactersInPathAndMemory(t *testing.T) {
+	ctx := context.Background()
+
+	// Path with spaces, '#', '?', and '%' must be properly URI-escaped in DSN.
+	dbPath := filepath.Join(t.TempDir(), "my vault #1", "vela?cache%20test.db")
+	s, err := store.Open(dbPath)
+	if err != nil {
+		t.Fatalf("Open(%q) failed: %v", dbPath, err)
+	}
+	defer s.Close()
+
+	if err := s.ApplyDiff(ctx, store.Diff{
+		UpsertDocs: []model.Document{{
+			Path:        "id.md",
+			ContentHash: "h1",
+			Title:       "BigInt",
+			Frontmatter: map[string]any{"snowflake": int64(9007199254740993)},
+		}},
+		Meta: model.Meta{VaultRoot: "/tmp/my vault #1"},
+	}); err != nil {
+		t.Fatalf("ApplyDiff failed: %v", err)
+	}
+
+	docs, _, _, meta, err := s.LoadAll(ctx)
+	if err != nil {
+		t.Fatalf("LoadAll failed: %v", err)
+	}
+	if meta.VaultRoot != "/tmp/my vault #1" {
+		t.Fatalf("expected VaultRoot preserved, got %q", meta.VaultRoot)
+	}
+	if len(docs) != 1 {
+		t.Fatalf("expected 1 doc, got %d", len(docs))
+	}
+	num, ok := docs[0].Frontmatter["snowflake"].(json.Number)
+	if !ok {
+		t.Fatalf("expected json.Number for snowflake, got %T (%#v)", docs[0].Frontmatter["snowflake"], docs[0].Frontmatter["snowflake"])
+	}
+	gotInt, err := num.Int64()
+	if err != nil || gotInt != 9007199254740993 {
+		t.Fatalf("expected exact int64 9007199254740993, got %v (err=%v)", gotInt, err)
+	}
+
+	// Verify :memory: also opens cleanly.
+	memStore, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatalf("Open(:memory:) failed: %v", err)
+	}
+	defer memStore.Close()
 }
 
 func assertFloat32BitsEqual(t *testing.T, got, want []float32) {

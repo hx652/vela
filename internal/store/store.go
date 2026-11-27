@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -30,9 +31,12 @@ const SchemaVersion = 2
 
 const (
 	metaKeySchemaVersion    = "schema_version"
+	metaKeyVaultRoot        = "vault_root"
 	metaKeyEmbedFingerprint = "embed_fingerprint"
 	metaKeyLastSyncAt       = "last_sync_at"
 )
+
+const dsnPragmas = "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 
 // Store wraps an open SQLite database connection configured for single-writer
 // WAL persistence with foreign keys enabled.
@@ -77,17 +81,19 @@ func Open(dbPath string) (*Store, error) {
 		}
 	}
 
-	db, err := sql.Open("sqlite", dbPath)
+	dsn := buildDSN(dbPath)
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("store: open sqlite %q: %w", dbPath, err)
 	}
 
-	// Pin to a single connection so connection-scoped PRAGMAs (foreign_keys,
-	// busy_timeout) always apply and concurrent callers serialize cleanly.
+	// Pin to a single connection so concurrent callers serialize cleanly on the
+	// SQLite writer; DSN-level pragmas ensure every physical connection opened
+	// (including after reconnects) applies foreign_keys, busy_timeout, and WAL.
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 
-	if err := configurePragmas(db); err != nil {
+	if err := verifyJournalMode(db, isMemoryDSN(dbPath)); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -172,29 +178,71 @@ func (s *Store) ApplyDiff(ctx context.Context, diff Diff) error {
 	return nil
 }
 
-func configurePragmas(db *sql.DB) error {
-	pragmas := []string{
-		"PRAGMA journal_mode = WAL;",
-		"PRAGMA busy_timeout = 5000;",
-		"PRAGMA foreign_keys = ON;",
+func buildDSN(dbPath string) string {
+	if dbPath == ":memory:" {
+		return "file::memory:?" + dsnPragmas
 	}
-	for _, p := range pragmas {
-		if _, err := db.Exec(p); err != nil {
-			return fmt.Errorf("store: exec %q: %w", p, err)
+	if strings.HasPrefix(dbPath, "file:") {
+		if strings.Contains(dbPath, "?") {
+			if strings.HasSuffix(dbPath, "?") || strings.HasSuffix(dbPath, "&") {
+				return dbPath + dsnPragmas
+			}
+			return dbPath + "&" + dsnPragmas
 		}
+		return dbPath + "?" + dsnPragmas
 	}
-	return nil
+	u := &url.URL{
+		Scheme:   "file",
+		Path:     filepath.ToSlash(dbPath),
+		RawQuery: dsnPragmas,
+	}
+	return u.String()
+}
+
+func isMemoryDSN(dbPath string) bool {
+	if dbPath == ":memory:" {
+		return true
+	}
+	lower := strings.ToLower(dbPath)
+	return strings.Contains(lower, ":memory:") || strings.Contains(lower, "mode=memory")
+}
+
+func verifyJournalMode(db *sql.DB, allowMemory bool) error {
+	var mode string
+	if err := db.QueryRow(`PRAGMA journal_mode;`).Scan(&mode); err != nil {
+		return fmt.Errorf("store: query journal_mode: %w", err)
+	}
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "wal" || (allowMemory && mode == "memory") {
+		return nil
+	}
+	return fmt.Errorf("store: unexpected journal_mode %q (want wal)", mode)
 }
 
 func ensureSchema(db *sql.DB) error {
-	var rawVersion string
-	err := db.QueryRow(`SELECT value FROM meta WHERE key = ?`, metaKeySchemaVersion).Scan(&rawVersion)
-	if err == nil {
-		if v, parseErr := strconv.Atoi(rawVersion); parseErr == nil && v == SchemaVersion {
-			return createTablesIfNotExist(db)
-		}
+	var tableName string
+	err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meta'`).Scan(&tableName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return resetSchema(db)
 	}
-	return resetSchema(db)
+	if err != nil {
+		return fmt.Errorf("store: check meta table existence: %w", err)
+	}
+
+	var rawVersion string
+	err = db.QueryRow(`SELECT value FROM meta WHERE key = ?`, metaKeySchemaVersion).Scan(&rawVersion)
+	if errors.Is(err, sql.ErrNoRows) {
+		return resetSchema(db)
+	}
+	if err != nil {
+		return fmt.Errorf("store: query schema_version: %w", err)
+	}
+
+	v, parseErr := strconv.Atoi(rawVersion)
+	if parseErr != nil || v != SchemaVersion {
+		return resetSchema(db)
+	}
+	return createTablesIfNotExist(db)
 }
 
 func createTablesIfNotExist(db *sql.DB) error {
@@ -303,6 +351,8 @@ func loadMeta(ctx context.Context, tx *sql.Tx) (model.Meta, error) {
 				}
 				meta.SchemaVersion = parsed
 			}
+		case metaKeyVaultRoot:
+			meta.VaultRoot = v
 		case metaKeyEmbedFingerprint:
 			meta.EmbedFingerprint = v
 		case metaKeyLastSyncAt:
@@ -569,6 +619,9 @@ func applyMeta(ctx context.Context, tx *sql.Tx, meta model.Meta) error {
 	if _, err := tx.ExecContext(ctx, upsert, metaKeySchemaVersion, strconv.Itoa(version)); err != nil {
 		return fmt.Errorf("store: upsert meta schema_version: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, upsert, metaKeyVaultRoot, meta.VaultRoot); err != nil {
+		return fmt.Errorf("store: upsert meta vault_root: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, upsert, metaKeyEmbedFingerprint, meta.EmbedFingerprint); err != nil {
 		return fmt.Errorf("store: upsert meta embed_fingerprint: %w", err)
 	}
@@ -601,8 +654,10 @@ func decodeFrontmatter(raw string) (map[string]any, error) {
 	if trimmed == "" || trimmed == "{}" || trimmed == "null" {
 		return nil, nil
 	}
+	dec := json.NewDecoder(strings.NewReader(trimmed))
+	dec.UseNumber()
 	var fm map[string]any
-	if err := json.Unmarshal([]byte(trimmed), &fm); err != nil {
+	if err := dec.Decode(&fm); err != nil {
 		return nil, err
 	}
 	if len(fm) == 0 {
