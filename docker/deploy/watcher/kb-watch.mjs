@@ -110,7 +110,6 @@ const watcher = watch(KB, { recursive: true }, (_event, file) => {
       log(`invalid ${WATCH_IGNORE_FILE} (skipping schedule):`, e.message);
       return;
     }
-    if (isIgnoredPath(rel, rules)) return;
     schedule(rel);
     return;
   }

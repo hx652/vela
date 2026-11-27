@@ -33,7 +33,7 @@ function globToRegExp(pattern) {
     }
   }
   re += "$";
-  return new RegExp(re);
+  return new RegExp(re, "u");
 }
 
 /**
@@ -187,10 +187,12 @@ export function isIgnoredWatchEvent(kbRoot, relSlash, rules) {
 }
 
 /**
- * Parses `git status --porcelain=v1 -z -uall` output into unique relative paths.
+ * Parses `git status --porcelain=v1 -z -uall` output into structured entries
+ * preserving XY status codes and rename/copy original paths.
  */
-export function parsePorcelainZPaths(stdout) {
-  const paths = new Set();
+export function parsePorcelainZEntries(stdout) {
+  const entries = [];
+  if (!stdout) return entries;
   const tokens = stdout.split("\0");
 
   for (let i = 0; i < tokens.length; i++) {
@@ -199,20 +201,35 @@ export function parsePorcelainZPaths(stdout) {
     const x = entry[0];
     const y = entry[1];
     const filePath = entry.slice(3);
-    if (filePath) {
-      paths.add(filePath);
-    }
+    let origPath = "";
     // In porcelain v1 -z, renames/copies emit the original path as the next NUL token.
     if (x === "R" || x === "C" || y === "R" || y === "C") {
       i += 1;
-      const origPath = tokens[i];
-      if (origPath) {
-        paths.add(origPath);
-      }
+      origPath = tokens[i] || "";
+    }
+    if (filePath) {
+      entries.push({ x, y, filePath, origPath });
     }
   }
 
-  return [...paths];
+  return entries;
+}
+
+function isUnmergedEntry(x, y) {
+  return (
+    x === "U" ||
+    y === "U" ||
+    (x === "A" && y === "A") ||
+    (x === "D" && y === "D")
+  );
+}
+
+function isExistingDir(kbRoot, relPath) {
+  try {
+    return fs.lstatSync(path.join(kbRoot, relPath)).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 const GIT_ENV = { ...process.env, GIT_LITERAL_PATHSPECS: "1" };
@@ -246,9 +263,10 @@ async function runGit(kbRoot, args, input) {
 
 /**
  * Stages all working-tree changes (additions, modifications, deletions) that
- * pass `isIgnoredPath(rel, rules)` and returns the staged allowed paths.
- * Uses `git status --porcelain=v1 -z -uall` so watch filtering and git staging
- * share 100% identical ignore semantics with zero git-pathspec glob drift.
+ * pass `isIgnoredPath(rel, rules)` and returns the paths eligible for commit.
+ * Skips staging if unmerged conflict entries exist, handles staged deletes /
+ * renames cleanly without failing `git add`, and avoids recursing into
+ * directories that replaced tracked files.
  */
 export async function gitAddContent(kbRoot, rules) {
   const { stdout } = await runGit(kbRoot, [
@@ -258,19 +276,58 @@ export async function gitAddContent(kbRoot, rules) {
     "-uall",
   ]);
 
-  const candidates = parsePorcelainZPaths(stdout);
-  const allowed = candidates.filter((rel) => !isIgnoredPath(rel, rules));
-  if (allowed.length === 0) {
-    return [];
+  const entries = parsePorcelainZEntries(stdout);
+  if (entries.some((e) => isUnmergedEntry(e.x, e.y))) {
+    throw new Error("repository has unmerged conflict entries; skipping auto-commit");
   }
 
-  const nulList = allowed.join("\0") + "\0";
-  await runGit(
-    kbRoot,
-    ["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"],
-    nulList
-  );
-  return allowed;
+  const toAdd = new Set();
+  const toRemove = new Set();
+  const toCommit = new Set();
+
+  for (const e of entries) {
+    const fileAllowed = !isIgnoredPath(e.filePath, rules);
+    const origAllowed = e.origPath ? !isIgnoredPath(e.origPath, rules) : false;
+
+    if (fileAllowed) {
+      if (e.y === "D") {
+        // Tracked file deleted in worktree (or replaced by a directory):
+        // remove from index explicitly without recursing into any replacement dir.
+        toRemove.add(e.filePath);
+        toCommit.add(e.filePath);
+      } else if (e.y !== " " && !isExistingDir(kbRoot, e.filePath)) {
+        toAdd.add(e.filePath);
+        toCommit.add(e.filePath);
+      } else if (e.x !== " " && e.x !== "?") {
+        // Already staged (e.g. staged delete 'D ', staged rename 'R ', staged add 'A ').
+        toCommit.add(e.filePath);
+      }
+    }
+
+    if (e.x === "R" && origAllowed) {
+      toCommit.add(e.origPath);
+    }
+  }
+
+  if (toRemove.size > 0) {
+    const nulList = [...toRemove].join("\0") + "\0";
+    await runGit(
+      kbRoot,
+      ["rm", "--cached", "--ignore-unmatch", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"],
+      nulList
+    );
+  }
+
+  if (toAdd.size > 0) {
+    const nulList = [...toAdd].join("\0") + "\0";
+    await runGit(
+      kbRoot,
+      ["add", "--pathspec-from-file=-", "--pathspec-file-nul"],
+      nulList
+    );
+  }
+
+  return [...toCommit];
 }
 
 const DIFF_CHUNK_SIZE = 200;
