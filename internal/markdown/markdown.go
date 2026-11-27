@@ -19,7 +19,8 @@ import (
 //
 // relPath is normalized to a clean forward-slash relative path; an empty or
 // root-escaping path returns an error. Line numbers on returned chunks are
-// 1-based inclusive offsets into the original file.
+// 1-based inclusive offsets into the original file, and doc.TotalLines records
+// the total LF-normalized line count.
 func Parse(relPath string, raw []byte, mtimeUnixNano int64, embedFingerprint string) (model.Document, []model.Chunk, []model.Link, error) {
 	normPath, err := normalizeRelPath(relPath)
 	if err != nil {
@@ -46,6 +47,7 @@ func Parse(relPath string, raw []byte, mtimeUnixNano int64, embedFingerprint str
 		Frontmatter:   fm,
 		MtimeUnixNano: mtimeUnixNano,
 		Size:          int64(len(raw)),
+		TotalLines:    len(lines),
 	}
 
 	chunks := buildChunks(doc, lines, fmEndLine, bodyStartIdx, embedFingerprint)

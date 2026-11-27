@@ -8,6 +8,7 @@ import (
 )
 
 const (
+	minChunkRunes    = 180
 	targetChunkRunes = 800
 	maxChunkRunes    = 1200
 )
@@ -199,8 +200,13 @@ func formatHeadingChain(stack []headingEntry, docTitle string) string {
 	return strings.Join(parts, " > ")
 }
 
+type sectionChunk struct {
+	chunk       model.Chunk
+	partialLine bool
+}
+
 func chunkSection(doc model.Document, lines []string, sec mdSection, embedFingerprint string, ordinal *int) []model.Chunk {
-	var out []model.Chunk
+	var raw []sectionChunk
 
 	emitRange := func(startLine, endLine int) {
 		// Trim leading/trailing blank lines so line bounds match actual content.
@@ -217,19 +223,16 @@ func chunkSection(doc model.Document, lines []string, sec mdSection, embedFinger
 		if text == "" {
 			return
 		}
-		indexText := model.BuildIndexText(doc.Title, sec.headingChain, text)
-		out = append(out, model.Chunk{
-			DocPath:      doc.Path,
-			Ordinal:      *ordinal,
-			IsSummary:    false,
-			HeadingChain: sec.headingChain,
-			StartLine:    startLine,
-			EndLine:      endLine,
-			Text:         text,
-			IndexText:    indexText,
-			CacheKey:     model.EmbeddingCacheKey(indexText, embedFingerprint),
+		raw = append(raw, sectionChunk{
+			chunk: model.Chunk{
+				DocPath:      doc.Path,
+				IsSummary:    false,
+				HeadingChain: sec.headingChain,
+				StartLine:    startLine,
+				EndLine:      endLine,
+				Text:         text,
+			},
 		})
-		*ordinal++
 	}
 
 	emitOversizedBlock := func(b mdBlock) {
@@ -255,19 +258,17 @@ func chunkSection(doc model.Document, lines []string, sec mdSection, embedFinger
 					if part == "" {
 						continue
 					}
-					indexText := model.BuildIndexText(doc.Title, sec.headingChain, part)
-					out = append(out, model.Chunk{
-						DocPath:      doc.Path,
-						Ordinal:      *ordinal,
-						IsSummary:    false,
-						HeadingChain: sec.headingChain,
-						StartLine:    ln,
-						EndLine:      ln,
-						Text:         part,
-						IndexText:    indexText,
-						CacheKey:     model.EmbeddingCacheKey(indexText, embedFingerprint),
+					raw = append(raw, sectionChunk{
+						chunk: model.Chunk{
+							DocPath:      doc.Path,
+							IsSummary:    false,
+							HeadingChain: sec.headingChain,
+							StartLine:    ln,
+							EndLine:      ln,
+							Text:         part,
+						},
+						partialLine: true,
 					})
-					*ordinal++
 				}
 				subStart = ln + 1
 				subRunes = 0
@@ -336,7 +337,79 @@ func chunkSection(doc model.Document, lines []string, sec mdSection, embedFinger
 		emitRange(curStart, curEnd)
 	}
 
+	merged := mergeShortSectionChunks(raw, lines)
+	out := make([]model.Chunk, 0, len(merged))
+	for _, sc := range merged {
+		c := sc.chunk
+		c.Ordinal = *ordinal
+		c.IndexText = model.BuildIndexText(doc.Title, sec.headingChain, c.Text)
+		c.CacheKey = model.EmbeddingCacheKey(c.IndexText, embedFingerprint)
+		out = append(out, c)
+		*ordinal++
+	}
+
 	return out
+}
+
+func mergeShortSectionChunks(raw []sectionChunk, lines []string) []sectionChunk {
+	if len(raw) <= 1 {
+		return raw
+	}
+
+	merged := make([]sectionChunk, 0, len(raw))
+	for i := 0; i < len(raw); i++ {
+		cur := raw[i]
+
+		// Greedily merge forward while cur is below minChunkRunes.
+		for utf8.RuneCountInString(cur.chunk.Text) < minChunkRunes && i+1 < len(raw) {
+			combined, ok := mergeTwoChunks(cur, raw[i+1], lines)
+			if !ok {
+				break
+			}
+			cur = combined
+			i++
+		}
+
+		// If cur is still tiny (e.g. trailing chunk of the section or blocked by a
+		// large next chunk), merge backward into the previous chunk in this section.
+		if utf8.RuneCountInString(cur.chunk.Text) < minChunkRunes && len(merged) > 0 {
+			if combined, ok := mergeTwoChunks(merged[len(merged)-1], cur, lines); ok {
+				merged[len(merged)-1] = combined
+				continue
+			}
+		}
+
+		merged = append(merged, cur)
+	}
+
+	return merged
+}
+
+func mergeTwoChunks(a, b sectionChunk, lines []string) (sectionChunk, bool) {
+	var mergedText string
+	if !a.partialLine && !b.partialLine && a.chunk.EndLine < b.chunk.StartLine {
+		mergedText = strings.TrimSpace(strings.Join(lines[a.chunk.StartLine-1:b.chunk.EndLine], "\n"))
+	} else if a.chunk.EndLine == b.chunk.StartLine {
+		mergedText = a.chunk.Text + b.chunk.Text
+	} else {
+		sep := "\n"
+		if b.chunk.StartLine-a.chunk.EndLine > 1 {
+			sep = "\n\n"
+		}
+		mergedText = a.chunk.Text + sep + b.chunk.Text
+	}
+
+	if utf8.RuneCountInString(mergedText) > maxChunkRunes {
+		return sectionChunk{}, false
+	}
+
+	merged := a.chunk
+	merged.EndLine = b.chunk.EndLine
+	merged.Text = mergedText
+	return sectionChunk{
+		chunk:       merged,
+		partialLine: a.partialLine || b.partialLine,
+	}, true
 }
 
 func rangeRuneCount(lines []string, startLine, endLine int) int {

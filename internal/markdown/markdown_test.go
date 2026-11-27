@@ -43,6 +43,9 @@ func TestParseFrontmatterAndMetadata(t *testing.T) {
 	if doc.Size != int64(len(raw)) {
 		t.Errorf("Size = %d, want %d", doc.Size, len(raw))
 	}
+	if doc.TotalLines != 10 {
+		t.Errorf("TotalLines = %d, want 10", doc.TotalLines)
+	}
 	if doc.Title != "Vela Architecture" {
 		t.Errorf("Title = %q, want %q", doc.Title, "Vela Architecture")
 	}
@@ -245,6 +248,9 @@ func TestChineseAndEnglishChunkingWithLineNumbers(t *testing.T) {
 	if doc.Title != "双语文档" {
 		t.Errorf("Title = %q, want %q", doc.Title, "双语文档")
 	}
+	if doc.TotalLines != 26 {
+		t.Errorf("TotalLines = %d, want 26", doc.TotalLines)
+	}
 
 	var bodyChunks []model.Chunk
 	for _, c := range chunks {
@@ -426,6 +432,200 @@ func TestEmptyAndThematicBreakDocuments(t *testing.T) {
 		}
 		if chunks[1].StartLine != 1 || chunks[1].EndLine != 3 {
 			t.Errorf("body lines = [%d..%d], want [1..3]", chunks[1].StartLine, chunks[1].EndLine)
+		}
+	})
+}
+
+func TestDocumentTotalLines(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  []byte
+		want int
+	}{
+		{name: "nil empty", raw: nil, want: 0},
+		{name: "zero-byte empty", raw: []byte(""), want: 0},
+		{name: "single line without trailing LF", raw: []byte("hello"), want: 1},
+		{name: "single line with trailing LF", raw: []byte("hello\n"), want: 1},
+		{name: "multi-line LF", raw: []byte("a\nb\nc\n"), want: 3},
+		{name: "multi-line CRLF with BOM", raw: []byte("\xEF\xBB\xBFa\r\nb\r\nc\r\n"), want: 3},
+		{name: "multi-line CR without trailing newline", raw: []byte("a\rb\rc"), want: 3},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc, _, _, err := markdown.Parse("lines.md", tc.raw, 0, "fp")
+			if err != nil {
+				t.Fatalf("Parse error: %v", err)
+			}
+			if doc.TotalLines != tc.want {
+				t.Errorf("TotalLines = %d, want %d", doc.TotalLines, tc.want)
+			}
+		})
+	}
+}
+
+func TestMinChunkRunesMerging(t *testing.T) {
+	t.Run("trailing tiny paragraph merges backward within same section", func(t *testing.T) {
+		medPara := strings.Repeat("Medium context paragraph for retrieval quality. ", 15) // 48 * 15 = 720 runes
+		raw := []byte(strings.Join([]string{
+			"---",                        // 1
+			"title: Chunk Merge Guide",   // 2
+			"summary: Merging tiny tail", // 3
+			"---",                        // 4
+			"",                           // 5
+			"## Design",                  // 6
+			"",                           // 7
+			medPara,                      // 8
+			"",                           // 9
+			"Tiny tail line 1.",          // 10
+			"Tiny tail line 2.",          // 11
+			"",                           // 12
+			"## Next Section",            // 13
+			"",                           // 14
+			"Short separate section.",    // 15
+		}, "\n") + "\n")
+
+		doc, chunks, _, err := markdown.Parse("guide.md", raw, 0, "fp-merge")
+		if err != nil {
+			t.Fatalf("Parse error: %v", err)
+		}
+		if doc.TotalLines != 15 {
+			t.Errorf("TotalLines = %d, want 15", doc.TotalLines)
+		}
+
+		// Expect: summary (0), merged Design section (1), Next Section (2).
+		if len(chunks) != 3 {
+			for i, c := range chunks {
+				t.Logf("chunk[%d]: summary=%v ord=%d chain=%q lines=[%d..%d] runes=%d",
+					i, c.IsSummary, c.Ordinal, c.HeadingChain, c.StartLine, c.EndLine, utf8.RuneCountInString(c.Text))
+			}
+			t.Fatalf("len(chunks) = %d, want 3", len(chunks))
+		}
+
+		// Summary chunk untouched at Ordinal 0.
+		if !chunks[0].IsSummary || chunks[0].Ordinal != 0 || chunks[0].StartLine != 1 || chunks[0].EndLine != 4 {
+			t.Errorf("summary chunk altered: %+v", chunks[0])
+		}
+
+		// Design section merged into one chunk covering lines 6..11.
+		c1 := chunks[1]
+		if c1.Ordinal != 1 || c1.HeadingChain != "Design" {
+			t.Errorf("chunk[1] = {Ordinal:%d HeadingChain:%q}, want {1, \"Design\"}", c1.Ordinal, c1.HeadingChain)
+		}
+		if c1.StartLine != 6 || c1.EndLine != 11 {
+			t.Errorf("chunk[1] lines = [%d..%d], want [6..11]", c1.StartLine, c1.EndLine)
+		}
+		if !strings.Contains(c1.Text, "Tiny tail line 2.") {
+			t.Errorf("chunk[1] missing merged tail text")
+		}
+		if r := utf8.RuneCountInString(c1.Text); r < 180 || r > 1200 {
+			t.Errorf("chunk[1] rune count = %d, want in [180..1200]", r)
+		}
+		wantIdx1 := model.BuildIndexText(doc.Title, c1.HeadingChain, c1.Text)
+		if c1.IndexText != wantIdx1 {
+			t.Errorf("chunk[1].IndexText mismatch")
+		}
+		if c1.CacheKey != model.EmbeddingCacheKey(wantIdx1, "fp-merge") {
+			t.Errorf("chunk[1].CacheKey mismatch")
+		}
+
+		// Different section must not be merged into Design.
+		c2 := chunks[2]
+		if c2.Ordinal != 2 || c2.HeadingChain != "Next Section" || c2.StartLine != 13 || c2.EndLine != 15 {
+			t.Errorf("chunk[2] = {Ordinal:%d HeadingChain:%q lines:[%d..%d]}, want {2, \"Next Section\", [13..15]}",
+				c2.Ordinal, c2.HeadingChain, c2.StartLine, c2.EndLine)
+		}
+	})
+
+	t.Run("tiny middle chunk blocked forward merges backward and preserves code fence", func(t *testing.T) {
+		paraA := strings.Repeat("Alpha paragraph provides background context. ", 16) // 45 * 16 = 720 runes
+		hugeB := strings.Repeat("Beta paragraph is near max chunk size limit. ", 25) // 45 * 25 = 1125 runes
+		raw := []byte(strings.Join([]string{
+			"# Merge Cases",           // 1
+			"",                        // 2
+			"## Mixed",                // 3
+			"",                        // 4
+			paraA,                     // 5
+			"",                        // 6
+			"```go",                   // 7
+			"fmt.Println(\"ok\")",     // 8
+			"```",                     // 9
+			"",                        // 10
+			hugeB,                     // 11
+		}, "\n") + "\n")
+
+		doc, chunks, _, err := markdown.Parse("mixed.md", raw, 0, "fp-mix")
+		if err != nil {
+			t.Fatalf("Parse error: %v", err)
+		}
+		// Expect: summary (0), merged paraA+codeFence (1), hugeB (2).
+		if len(chunks) != 3 {
+			for i, c := range chunks {
+				t.Logf("chunk[%d]: summary=%v ord=%d chain=%q lines=[%d..%d] runes=%d",
+					i, c.IsSummary, c.Ordinal, c.HeadingChain, c.StartLine, c.EndLine, utf8.RuneCountInString(c.Text))
+			}
+			t.Fatalf("len(chunks) = %d, want 3", len(chunks))
+		}
+
+		c1 := chunks[1]
+		if c1.StartLine != 3 || c1.EndLine != 9 {
+			t.Errorf("chunk[1] lines = [%d..%d], want [3..9]", c1.StartLine, c1.EndLine)
+		}
+		if !strings.Contains(c1.Text, "```go\nfmt.Println(\"ok\")\n```") {
+			t.Errorf("chunk[1] did not preserve fenced code block intact: %q", c1.Text)
+		}
+		if chunks[2].StartLine != 11 || chunks[2].EndLine != 11 {
+			t.Errorf("chunk[2] lines = [%d..%d], want [11..11]", chunks[2].StartLine, chunks[2].EndLine)
+		}
+
+		for i, c := range chunks {
+			if c.Ordinal != i {
+				t.Errorf("chunk[%d].Ordinal = %d, want %d", i, c.Ordinal, i)
+			}
+			if !c.IsSummary {
+				wantIdx := model.BuildIndexText(doc.Title, c.HeadingChain, c.Text)
+				if c.IndexText != wantIdx {
+					t.Errorf("chunk[%d].IndexText mismatch", i)
+				}
+				if c.CacheKey != model.EmbeddingCacheKey(wantIdx, "fp-mix") {
+					t.Errorf("chunk[%d].CacheKey mismatch", i)
+				}
+			}
+		}
+	})
+
+	t.Run("tiny trailing chunk stays separate when merging exceeds maxChunkRunes", func(t *testing.T) {
+		hugeA := strings.Repeat("Large block close to maximum allowed runes. ", 26) // 44 * 26 = 1144 runes
+		tail := strings.Repeat("Tiny trailing note. ", 4)                           // 80 runes (1144 + 2 + 80 = 1226 > 1200)
+		raw := []byte(strings.Join([]string{
+			"## Limit", // 1
+			"",         // 2
+			hugeA,      // 3
+			"",         // 4
+			tail,       // 5
+		}, "\n") + "\n")
+
+		_, chunks, _, err := markdown.Parse("limit.md", raw, 0, "fp-lim")
+		if err != nil {
+			t.Fatalf("Parse error: %v", err)
+		}
+		// Summary (0) + hugeA (1) + tail (2).
+		if len(chunks) != 3 {
+			t.Fatalf("len(chunks) = %d, want 3", len(chunks))
+		}
+		for i, c := range chunks {
+			if c.IsSummary {
+				continue
+			}
+			if r := utf8.RuneCountInString(c.Text); r > 1200 {
+				t.Errorf("chunk[%d] rune count %d exceeds max 1200", i, r)
+			}
+		}
+		if chunks[1].StartLine != 1 || chunks[1].EndLine != 3 {
+			t.Errorf("chunk[1] lines = [%d..%d], want [1..3]", chunks[1].StartLine, chunks[1].EndLine)
+		}
+		if chunks[2].StartLine != 5 || chunks[2].EndLine != 5 {
+			t.Errorf("chunk[2] lines = [%d..%d], want [5..5]", chunks[2].StartLine, chunks[2].EndLine)
 		}
 	})
 }
