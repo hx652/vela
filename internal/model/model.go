@@ -18,6 +18,7 @@ type Document struct {
 	Frontmatter   map[string]any `json:"frontmatter,omitempty"`
 	MtimeUnixNano int64          `json:"mtime_unix_nano"`
 	Size          int64          `json:"size"`
+	TotalLines    int            `json:"total_lines"`
 }
 
 // Chunk is the internal retrieval unit derived from a Document.
@@ -100,25 +101,37 @@ type SearchRequest struct {
 	Limit    int      `json:"limit,omitempty"`
 }
 
-// SearchHit is a document-level retrieval clue backed by its strongest probe chunk.
+// HitLocation identifies an additional matching section/line range within a document.
+type HitLocation struct {
+	HeadingChain string `json:"heading_chain,omitempty"`
+	StartLine    int    `json:"start_line"`
+	EndLine      int    `json:"end_line"`
+}
+
+// SearchHit is a document-level retrieval clue backed by its strongest body probe chunk,
+// enriched with document summary, total line count, and additional matching locations.
 type SearchHit struct {
-	Path         string   `json:"path"`
-	Title        string   `json:"title"`
-	HeadingChain string   `json:"heading_chain,omitempty"`
-	StartLine    int      `json:"start_line"`
-	EndLine      int      `json:"end_line"`
-	Snippet      string   `json:"snippet"`
-	Score        float64  `json:"score"`
-	MatchedBy    []string `json:"matched_by"`
+	Path           string        `json:"path"`
+	Title          string        `json:"title"`
+	Summary        string        `json:"summary,omitempty"`
+	TotalLines     int           `json:"total_lines,omitempty"`
+	HeadingChain   string        `json:"heading_chain,omitempty"`
+	StartLine      int           `json:"start_line"`
+	EndLine        int           `json:"end_line"`
+	Snippet        string        `json:"snippet"`
+	OtherLocations []HitLocation `json:"other_locations,omitempty"`
+	Score          float64       `json:"score"`
+	MatchedBy      []string      `json:"matched_by"`
 }
 
 // SearchResult is the response payload for Search.
 type SearchResult struct {
-	Hits                []SearchHit  `json:"hits"`
-	LowConfidence       bool         `json:"low_confidence"`
-	LowConfidenceReason string       `json:"low_confidence_reason,omitempty"`
-	Capabilities        Capabilities `json:"capabilities"`
-	IndexStale          bool         `json:"index_stale,omitempty"`
+	Hits                 []SearchHit  `json:"hits"`
+	ConfidenceCalibrated bool         `json:"confidence_calibrated"`
+	LowConfidence        bool         `json:"low_confidence"`
+	LowConfidenceReason  string       `json:"low_confidence_reason,omitempty"`
+	Capabilities         Capabilities `json:"capabilities"`
+	IndexStale           bool         `json:"index_stale,omitempty"`
 }
 
 // GetRequest reads a Markdown document by relative path and optional 1-based inclusive line range.
