@@ -36,8 +36,12 @@ func buildChunks(doc model.Document, lines []string, fmEndLine, bodyStartIdx int
 
 	// Summary pseudo-chunk: emitted when the document has a summary or title.
 	if doc.Summary != "" || doc.Title != "" {
+		startLine := 1
 		endLine := 1
-		if fmEndLine > 0 {
+		if len(lines) == 0 {
+			startLine = 0
+			endLine = 0
+		} else if fmEndLine > 0 {
 			endLine = fmEndLine
 		}
 		text := doc.Summary
@@ -51,7 +55,7 @@ func buildChunks(doc model.Document, lines []string, fmEndLine, bodyStartIdx int
 			Ordinal:      ordinal,
 			IsSummary:    true,
 			HeadingChain: "",
-			StartLine:    1,
+			StartLine:    startLine,
 			EndLine:      endLine,
 			Text:         text,
 			IndexText:    indexText,
@@ -390,7 +394,11 @@ func mergeTwoChunks(a, b sectionChunk, lines []string) (sectionChunk, bool) {
 	if !a.partialLine && !b.partialLine && a.chunk.EndLine < b.chunk.StartLine {
 		mergedText = strings.TrimSpace(strings.Join(lines[a.chunk.StartLine-1:b.chunk.EndLine], "\n"))
 	} else if a.chunk.EndLine == b.chunk.StartLine {
-		mergedText = a.chunk.Text + b.chunk.Text
+		if a.chunk.Text != "" && b.chunk.Text != "" {
+			mergedText = a.chunk.Text + " " + b.chunk.Text
+		} else {
+			mergedText = a.chunk.Text + b.chunk.Text
+		}
 	} else {
 		sep := "\n"
 		if b.chunk.StartLine-a.chunk.EndLine > 1 {

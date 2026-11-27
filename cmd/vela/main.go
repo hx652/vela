@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -162,7 +163,7 @@ func parseServeFlags(args []string, stderr io.Writer) (serveConfig, error) {
 		}
 	}
 
-	if cfg.LowConfidenceThreshold <= 0 || cfg.LowConfidenceThreshold > 1 {
+	if math.IsNaN(cfg.LowConfidenceThreshold) || math.IsInf(cfg.LowConfidenceThreshold, 0) || cfg.LowConfidenceThreshold <= 0 || cfg.LowConfidenceThreshold > 1 {
 		return serveConfig{}, fmt.Errorf("serve: --low-confidence-threshold must be in (0, 1] (got %v)", cfg.LowConfidenceThreshold)
 	}
 

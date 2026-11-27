@@ -608,7 +608,9 @@ func sliceLines(rawText string, reqStart, reqEnd int) (content string, totalLine
 		return "", 0, 0, 0, nil
 	}
 
-	lines := strings.Split(rawText, "\n")
+	normalized := strings.ReplaceAll(rawText, "\r\n", "\n")
+	normalized = strings.ReplaceAll(normalized, "\r", "\n")
+	lines := strings.Split(normalized, "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
 	}

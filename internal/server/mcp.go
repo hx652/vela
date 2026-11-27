@@ -113,7 +113,7 @@ var mcpReadOnlyTools = []mcpTool{
 	},
 	{
 		Name:        "search",
-		Description: "Search the knowledge base and return ranked document-level probe hits. Each hit provides summary, total_lines, a representative snippet with its heading_chain and line range, and other_locations (additional matching section/line ranges) — NOT exhaustive excerpts. When a document's title, summary, or matching section headings look relevant, call get to read the full note (for short files) or relevant line ranges (for long files) rather than dismissing the document solely from a single snippet. Provide a natural-language question and optional plain keywords for BM25 matching. Note: confidence_calibrated is true only when the reranker is enabled.",
+		Description: "Search the knowledge base and return ranked document-level probe hits. Each hit provides total_lines, a representative snippet with its line range, and (when available) summary, heading_chain, and other_locations (additional matching section/line ranges) — NOT exhaustive excerpts. When a document's title, summary, or matching section headings look relevant, call get to read the full note (for short files) or relevant line ranges (for long files) rather than dismissing the document solely from a single snippet. Provide a natural-language question and optional plain keywords for BM25 matching. Note: confidence_calibrated is true only when the reranker is enabled.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

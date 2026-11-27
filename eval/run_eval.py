@@ -76,7 +76,7 @@ def hit_ranges(hit: dict) -> list[tuple[int, int]]:
     s, e = hit.get("start_line", 0), hit.get("end_line", 0)
     if s > 0 and e >= s:
         ranges.append((s, e))
-    for extra in hit.get("extra_spans", []) or hit.get("spans", []) or []:
+    for extra in hit.get("other_locations", []) or hit.get("extra_spans", []) or hit.get("spans", []) or []:
         es, ee = extra.get("start_line", 0), extra.get("end_line", 0)
         if es > 0 and ee >= es:
             ranges.append((es, ee))
