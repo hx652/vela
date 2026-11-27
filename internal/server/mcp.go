@@ -4,8 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"math"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 
 	"github.com/hx652/vela/internal/model"
 )
@@ -167,8 +172,32 @@ var mcpReadOnlyTools = []mcpTool{
 	},
 }
 
+type mcpListArgs struct {
+	Path string `json:"path"`
+}
+
+type mcpSearchArgs struct {
+	Question string   `json:"question"`
+	Keywords []string `json:"keywords"`
+	Limit    *int     `json:"limit"`
+}
+
+type mcpGetArgs struct {
+	Path      string `json:"path"`
+	StartLine *int   `json:"start_line"`
+	EndLine   *int   `json:"end_line"`
+}
+
+type mcpStatusArgs struct{}
+
 func (h *handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+
+	// Security check (MCP 2025-03-26 Streamable HTTP): restrict browser Origin to loopback.
+	if !isAllowedMCPOrigin(r.Header.Values("Origin")) {
+		writeError(w, http.StatusForbidden, "forbidden origin")
 		return
 	}
 
@@ -182,21 +211,44 @@ func (h *handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req rpcRequest
-	if err := json.Unmarshal(raw, &req); err != nil {
+	// Input validation: distinguish JSON syntax errors (-32700) from invalid request structure (-32600).
+	if !json.Valid(raw) {
 		writeRPCError(w, http.StatusBadRequest, nil, rpcErrParseError, "parse error")
 		return
 	}
+	trimmedRaw := bytes.TrimSpace(raw)
+	if len(trimmedRaw) == 0 || trimmedRaw[0] != '{' {
+		writeRPCError(w, http.StatusBadRequest, nil, rpcErrInvalidRequest, "invalid JSON-RPC 2.0 request")
+		return
+	}
+
+	var req rpcRequest
+	if err := json.Unmarshal(trimmedRaw, &req); err != nil {
+		writeRPCError(w, http.StatusBadRequest, nil, rpcErrInvalidRequest, "invalid JSON-RPC 2.0 request")
+		return
+	}
+
+	trimmedID := bytes.TrimSpace(req.ID)
+	hasID := len(trimmedID) > 0
+	if hasID && !isValidRPCID(trimmedID) {
+		writeRPCError(w, http.StatusBadRequest, nil, rpcErrInvalidRequest, "invalid JSON-RPC 2.0 request id")
+		return
+	}
 	if req.JSONRPC != "2.0" || req.Method == "" {
-		writeRPCError(w, http.StatusBadRequest, req.ID, rpcErrInvalidRequest, "invalid JSON-RPC 2.0 request")
+		var errID json.RawMessage
+		if hasID {
+			errID = trimmedID
+		}
+		writeRPCError(w, http.StatusBadRequest, errID, rpcErrInvalidRequest, "invalid JSON-RPC 2.0 request")
 		return
 	}
 
 	// JSON-RPC notifications omit the id field and expect 202 Accepted with an empty body.
-	if len(bytes.TrimSpace(req.ID)) == 0 {
+	if !hasID {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
+	req.ID = trimmedID
 
 	switch req.Method {
 	case "initialize":
@@ -213,16 +265,25 @@ func (h *handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) handleMCPInitialize(w http.ResponseWriter, req rpcRequest) {
+	// Input validation: initialize requires an object params with non-empty protocolVersion.
+	trimmedParams := bytes.TrimSpace(req.Params)
+	if len(trimmedParams) == 0 || trimmedParams[0] != '{' {
+		writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid initialize params")
+		return
+	}
+	var params mcpInitializeParams
+	if err := json.Unmarshal(trimmedParams, &params); err != nil {
+		writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid initialize params")
+		return
+	}
+	if strings.TrimSpace(params.ProtocolVersion) == "" {
+		writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "initialize params require protocolVersion")
+		return
+	}
+
 	version := mcpDefaultProtocolVersion
-	if len(bytes.TrimSpace(req.Params)) > 0 {
-		var params mcpInitializeParams
-		if err := json.Unmarshal(req.Params, &params); err != nil {
-			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid initialize params")
-			return
-		}
-		if supportedMCPProtocolVersions[params.ProtocolVersion] {
-			version = params.ProtocolVersion
-		}
+	if supportedMCPProtocolVersions[params.ProtocolVersion] {
+		version = params.ProtocolVersion
 	}
 
 	writeRPCResult(w, req.ID, mcpInitializeResult{
@@ -238,8 +299,9 @@ func (h *handler) handleMCPInitialize(w http.ResponseWriter, req rpcRequest) {
 }
 
 func (h *handler) handleMCPToolCall(ctx context.Context, w http.ResponseWriter, req rpcRequest) {
+	trimmedParams := bytes.TrimSpace(req.Params)
 	var params mcpToolCallParams
-	if len(bytes.TrimSpace(req.Params)) == 0 || json.Unmarshal(req.Params, &params) != nil || params.Name == "" {
+	if len(trimmedParams) == 0 || trimmedParams[0] != '{' || json.Unmarshal(trimmedParams, &params) != nil || params.Name == "" {
 		writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid tools/call params")
 		return
 	}
@@ -251,18 +313,29 @@ func (h *handler) handleMCPToolCall(ctx context.Context, w http.ResponseWriter, 
 
 	switch params.Name {
 	case "list":
-		var arg model.ListRequest
-		if err := decodeOptionalJSON(params.Arguments, &arg); err != nil {
+		var rawArg mcpListArgs
+		if err := decodeOptionalStrictJSON(params.Arguments, &rawArg); err != nil {
 			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid list arguments: "+err.Error())
 			return
 		}
-		payload, svcErr = h.svc.List(ctx, arg)
+		payload, svcErr = h.svc.List(ctx, model.ListRequest{Path: rawArg.Path})
 
 	case "search":
-		var arg model.SearchRequest
-		if err := decodeOptionalJSON(params.Arguments, &arg); err != nil {
+		var rawArg mcpSearchArgs
+		if err := decodeOptionalStrictJSON(params.Arguments, &rawArg); err != nil {
 			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid search arguments: "+err.Error())
 			return
+		}
+		if rawArg.Limit != nil && *rawArg.Limit < 1 {
+			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "limit must be at least 1")
+			return
+		}
+		arg := model.SearchRequest{
+			Question: rawArg.Question,
+			Keywords: rawArg.Keywords,
+		}
+		if rawArg.Limit != nil {
+			arg.Limit = *rawArg.Limit
 		}
 		if err := validateSearchRequest(arg); err != nil {
 			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, err.Error())
@@ -271,10 +344,27 @@ func (h *handler) handleMCPToolCall(ctx context.Context, w http.ResponseWriter, 
 		payload, svcErr = h.svc.Search(ctx, arg)
 
 	case "get":
-		var arg model.GetRequest
-		if err := decodeOptionalJSON(params.Arguments, &arg); err != nil {
+		var rawArg mcpGetArgs
+		if err := decodeOptionalStrictJSON(params.Arguments, &rawArg); err != nil {
 			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid get arguments: "+err.Error())
 			return
+		}
+		if rawArg.StartLine != nil && *rawArg.StartLine < 1 {
+			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "start_line must be at least 1")
+			return
+		}
+		if rawArg.EndLine != nil && *rawArg.EndLine < 1 {
+			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "end_line must be at least 1")
+			return
+		}
+		arg := model.GetRequest{
+			Path: rawArg.Path,
+		}
+		if rawArg.StartLine != nil {
+			arg.StartLine = *rawArg.StartLine
+		}
+		if rawArg.EndLine != nil {
+			arg.EndLine = *rawArg.EndLine
 		}
 		if err := validateGetRequest(arg); err != nil {
 			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, err.Error())
@@ -283,6 +373,11 @@ func (h *handler) handleMCPToolCall(ctx context.Context, w http.ResponseWriter, 
 		payload, svcErr = h.svc.Get(ctx, arg)
 
 	case "status":
+		var rawArg mcpStatusArgs
+		if err := decodeOptionalStrictJSON(params.Arguments, &rawArg); err != nil {
+			writeRPCError(w, http.StatusOK, req.ID, rpcErrInvalidParams, "invalid status arguments: "+err.Error())
+			return
+		}
 		payload, svcErr = h.svc.Status(ctx)
 
 	default:
@@ -313,12 +408,78 @@ func (h *handler) handleMCPToolCall(ctx context.Context, w http.ResponseWriter, 
 	})
 }
 
-func decodeOptionalJSON(raw json.RawMessage, dst any) error {
+func isAllowedMCPOrigin(origins []string) bool {
+	if len(origins) == 0 {
+		return true
+	}
+	if len(origins) != 1 {
+		return false
+	}
+	origin := strings.TrimSpace(origins[0])
+	if origin == "" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return false
+	}
+	if u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Host == "" {
+		return false
+	}
+	if p := u.Port(); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return false
+		}
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	default:
+		return false
+	}
+}
+
+func isValidRPCID(raw []byte) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	switch raw[0] {
+	case '"':
+		var s string
+		return json.Unmarshal(raw, &s) == nil
+	case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+		var f float64
+		if err := json.Unmarshal(raw, &f); err != nil {
+			return false
+		}
+		return !math.IsNaN(f) && !math.IsInf(f, 0)
+	default:
+		return false
+	}
+}
+
+func decodeOptionalStrictJSON(raw json.RawMessage, dst any) error {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return nil
 	}
-	return json.Unmarshal(trimmed, dst)
+	if trimmed[0] != '{' {
+		return errors.New("arguments must be a JSON object")
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return errors.New("arguments must contain a single JSON object")
+	}
+	return nil
 }
 
 func writeRPCResult(w http.ResponseWriter, id json.RawMessage, result any) {

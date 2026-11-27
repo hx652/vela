@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -621,6 +623,320 @@ func TestMCPLifecycleAndTools(t *testing.T) {
 			t.Fatalf("expected -32602 invalid params, got %+v", paramResp.Error)
 		}
 	})
+}
+
+func TestHTTPBodyLimitAndGetErrorMapping(t *testing.T) {
+	svc := &mockService{
+		getFn: func(_ context.Context, req model.GetRequest) (model.GetResult, error) {
+			switch req.Path {
+			case "missing.md":
+				return model.GetResult{}, fmt.Errorf("engine: resolve %q: %w", req.Path, os.ErrNotExist)
+			case "bad-invalid.md":
+				return model.GetResult{}, fmt.Errorf("engine: invalid path: %w", fs.ErrInvalid)
+			case "../secret.md":
+				return model.GetResult{}, errors.New(`engine: invalid get path: path "../secret.md" escapes root directory`)
+			case "short.md":
+				return model.GetResult{}, errors.New("engine: start_line 99 exceeds total lines 5")
+			default:
+				return model.GetResult{}, errors.New("disk read failed")
+			}
+		},
+	}
+	h := server.NewHandler(svc)
+
+	t.Run("POST /search body > 1 MiB returns 413", func(t *testing.T) {
+		oversized := `{"question":"` + strings.Repeat("a", (1<<20)+16) + `"}`
+		rec := doRequest(h, http.MethodPost, "/search", oversized)
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("status = %d, want 413, body = %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	getCases := []struct {
+		name       string
+		target     string
+		wantStatus int
+	}{
+		{
+			name:       "missing file returns 404",
+			target:     "/get?path=missing.md",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "fs.ErrInvalid returns 400",
+			target:     "/get?path=bad-invalid.md",
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "invalid path escapes root returns 400",
+			target:     "/get?path=../secret.md",
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "invalid line range exceeds total lines returns 400",
+			target:     "/get?path=short.md&start_line=99",
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "unexpected disk failure returns 500",
+			target:     "/get?path=other.md",
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tc := range getCases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRequest(h, http.MethodGet, tc.target, "")
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d, body = %s", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestMCPOriginValidation(t *testing.T) {
+	h := server.NewHandler(&mockService{})
+	pingBody := `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+
+	cases := []struct {
+		name       string
+		origin     string
+		setOrigin  bool
+		wantStatus int
+	}{
+		{name: "absent origin allowed", setOrigin: false, wantStatus: http.StatusOK},
+		{name: "http localhost with port allowed", origin: "http://localhost:3000", setOrigin: true, wantStatus: http.StatusOK},
+		{name: "https localhost without port allowed", origin: "https://localhost", setOrigin: true, wantStatus: http.StatusOK},
+		{name: "http 127.0.0.1 with port allowed", origin: "http://127.0.0.1:8080", setOrigin: true, wantStatus: http.StatusOK},
+		{name: "http ipv6 loopback with port allowed", origin: "http://[::1]:3000", setOrigin: true, wantStatus: http.StatusOK},
+		{name: "external origin rejected", origin: "https://evil.example", setOrigin: true, wantStatus: http.StatusForbidden},
+		{name: "localhost subdomain spoofing rejected", origin: "http://localhost.evil.example", setOrigin: true, wantStatus: http.StatusForbidden},
+		{name: "null origin rejected", origin: "null", setOrigin: true, wantStatus: http.StatusForbidden},
+		{name: "origin with path rejected", origin: "http://localhost:3000/mcp", setOrigin: true, wantStatus: http.StatusForbidden},
+		{name: "non-http scheme rejected", origin: "ftp://localhost:3000", setOrigin: true, wantStatus: http.StatusForbidden},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewBufferString(pingBody))
+			req.Header.Set("Content-Type", "application/json")
+			if tc.setOrigin {
+				req.Header.Set("Origin", tc.origin)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("Origin=%q (set=%v): status = %d, want %d, body = %s", tc.origin, tc.setOrigin, rec.Code, tc.wantStatus, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestMCPStrictJSONRPCValidation(t *testing.T) {
+	h := server.NewHandler(&mockService{})
+
+	cases := []struct {
+		name       string
+		body       string
+		wantStatus int
+		wantCode   int
+	}{
+		{
+			name:       "malformed JSON returns -32700",
+			body:       `{"jsonrpc":"2.0"`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32700,
+		},
+		{
+			name:       "JSON array returns -32600 not -32700",
+			body:       `[]`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32600,
+		},
+		{
+			name:       "JSON string returns -32600",
+			body:       `"hello"`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32600,
+		},
+		{
+			name:       "wrong jsonrpc field type returns -32600",
+			body:       `{"jsonrpc":2.0,"id":1,"method":"ping"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32600,
+		},
+		{
+			name:       "null id rejected with -32600",
+			body:       `{"jsonrpc":"2.0","id":null,"method":"ping"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32600,
+		},
+		{
+			name:       "object id rejected with -32600",
+			body:       `{"jsonrpc":"2.0","id":{},"method":"ping"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32600,
+		},
+		{
+			name:       "array id rejected with -32600",
+			body:       `{"jsonrpc":"2.0","id":[1],"method":"ping"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32600,
+		},
+		{
+			name:       "boolean id rejected with -32600",
+			body:       `{"jsonrpc":"2.0","id":true,"method":"ping"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   -32600,
+		},
+		{
+			name:       "initialize without params returns -32602",
+			body:       `{"jsonrpc":"2.0","id":1,"method":"initialize"}`,
+			wantStatus: http.StatusOK,
+			wantCode:   -32602,
+		},
+		{
+			name:       "initialize with null params returns -32602",
+			body:       `{"jsonrpc":"2.0","id":1,"method":"initialize","params":null}`,
+			wantStatus: http.StatusOK,
+			wantCode:   -32602,
+		},
+		{
+			name:       "initialize without protocolVersion returns -32602",
+			body:       `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
+			wantStatus: http.StatusOK,
+			wantCode:   -32602,
+		},
+		{
+			name:       "initialize with empty protocolVersion returns -32602",
+			body:       `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"   "}}`,
+			wantStatus: http.StatusOK,
+			wantCode:   -32602,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRequest(h, http.MethodPost, "/mcp", tc.body)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d, body = %s", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+			var resp struct {
+				Error *struct {
+					Code int `json:"code"`
+				} `json:"error"`
+			}
+			decodeBody(t, rec, &resp)
+			if resp.Error == nil || resp.Error.Code != tc.wantCode {
+				t.Fatalf("error = %+v, want code %d, body = %s", resp.Error, tc.wantCode, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestMCPToolCallStrictArgs(t *testing.T) {
+	h := server.NewHandler(&mockService{})
+
+	rejectCases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "list unknown field rejected",
+			body: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list","arguments":{"path":"notes/","extra":true}}}`,
+		},
+		{
+			name: "search unknown field rejected",
+			body: `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search","arguments":{"question":"hello","unknown":1}}}`,
+		},
+		{
+			name: "get unknown field rejected",
+			body: `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get","arguments":{"path":"a.md","foo":"bar"}}}`,
+		},
+		{
+			name: "status unknown field rejected",
+			body: `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"status","arguments":{"verbose":true}}}`,
+		},
+		{
+			name: "search explicit limit 0 rejected",
+			body: `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"search","arguments":{"question":"hello","limit":0}}}`,
+		},
+		{
+			name: "search negative limit rejected",
+			body: `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"search","arguments":{"question":"hello","limit":-2}}}`,
+		},
+		{
+			name: "get explicit start_line 0 rejected",
+			body: `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get","arguments":{"path":"a.md","start_line":0}}}`,
+		},
+		{
+			name: "get explicit end_line 0 rejected",
+			body: `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get","arguments":{"path":"a.md","end_line":0}}}`,
+		},
+	}
+
+	for _, tc := range rejectCases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRequest(h, http.MethodPost, "/mcp", tc.body)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200, body = %s", rec.Code, rec.Body.String())
+			}
+			var resp struct {
+				Error *struct {
+					Code int `json:"code"`
+				} `json:"error"`
+			}
+			decodeBody(t, rec, &resp)
+			if resp.Error == nil || resp.Error.Code != -32602 {
+				t.Fatalf("error = %+v, want -32602, body = %s", resp.Error, rec.Body.String())
+			}
+		})
+	}
+
+	acceptCases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "search with omitted limit accepted",
+			body: `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"search","arguments":{"question":"hello"}}}`,
+		},
+		{
+			name: "get with omitted line bounds accepted",
+			body: `{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get","arguments":{"path":"a.md"}}}`,
+		},
+		{
+			name: "status with omitted arguments accepted",
+			body: `{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"status"}}`,
+		},
+		{
+			name: "status with null arguments accepted",
+			body: `{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"status","arguments":null}}`,
+		},
+		{
+			name: "status with empty object arguments accepted",
+			body: `{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"status","arguments":{}}}`,
+		},
+	}
+
+	for _, tc := range acceptCases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRequest(h, http.MethodPost, "/mcp", tc.body)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200, body = %s", rec.Code, rec.Body.String())
+			}
+			var resp struct {
+				Error  *struct{ Code int } `json:"error"`
+				Result *struct {
+					IsError bool `json:"isError"`
+				} `json:"result"`
+			}
+			decodeBody(t, rec, &resp)
+			if resp.Error != nil || resp.Result == nil || resp.Result.IsError {
+				t.Fatalf("unexpected response: %s", rec.Body.String())
+			}
+		})
+	}
 }
 
 func doRequest(h http.Handler, method, target, body string) *httptest.ResponseRecorder {

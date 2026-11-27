@@ -7,11 +7,14 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
 	"github.com/hx652/vela/internal/model"
 )
+
+var errRequestBodyTooLarge = errors.New("request body too large")
 
 type errorEnvelope struct {
 	Error string `json:"error"`
@@ -62,7 +65,11 @@ func (h *handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 	// Input validation: decode and check search payload.
 	var req model.SearchRequest
-	if err := decodeJSONBody(r.Body, &req); err != nil {
+	if err := decodeJSONBody(w, r.Body, &req); err != nil {
+		if errors.Is(err, errRequestBodyTooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+			return
+		}
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -139,9 +146,14 @@ func requireMethod(w http.ResponseWriter, r *http.Request, allowed string) bool 
 	return false
 }
 
-func decodeJSONBody(body io.Reader, dst any) error {
-	dec := json.NewDecoder(io.LimitReader(body, maxRequestBodyBytes))
+func decodeJSONBody(w http.ResponseWriter, body io.ReadCloser, dst any) error {
+	limited := http.MaxBytesReader(w, body, maxRequestBodyBytes)
+	dec := json.NewDecoder(limited)
 	if err := dec.Decode(dst); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			return errRequestBodyTooLarge
+		}
 		if errors.Is(err, io.EOF) {
 			return errors.New("request body is empty")
 		}
@@ -149,6 +161,10 @@ func decodeJSONBody(body io.Reader, dst any) error {
 	}
 	var trailing any
 	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			return errRequestBodyTooLarge
+		}
 		return errors.New("request body must contain a single JSON object")
 	}
 	return nil
@@ -182,15 +198,37 @@ func validateGetRequest(req model.GetRequest) error {
 
 func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, os.ErrNotExist) || errors.Is(err, fs.ErrNotExist):
 		writeError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, fs.ErrInvalid):
+	case errors.Is(err, fs.ErrInvalid) || isClientInputError(err):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, context.DeadlineExceeded):
 		writeError(w, http.StatusGatewayTimeout, err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, err.Error())
 	}
+}
+
+func isClientInputError(err error) bool {
+	msg := strings.ToLower(err.Error())
+	for _, needle := range []string{
+		"invalid get path",
+		"invalid list path",
+		"invalid path",
+		"absolute path",
+		"escapes root",
+		"is a directory",
+		"exceeds total lines",
+		"exceeds end_line",
+		"invalid line range",
+		"start_line",
+		"end_line",
+	} {
+		if strings.Contains(msg, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
