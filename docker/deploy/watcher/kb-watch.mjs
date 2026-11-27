@@ -25,7 +25,7 @@ const DEBOUNCE_MS = Number(process.env.KB_DEBOUNCE_MS ?? 30000);
 const AUTO_COMMIT = (process.env.KB_AUTO_COMMIT ?? "true").toLowerCase() !== "false";
 
 // Auto-commit covers notes/content only; repo metadata, infra, large assets, and editor temp files stay out.
-const META_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".gitignore", ".velaignore", ".vela.env"];
+const META_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md", ".gitignore", ".velaignore", ".vela.env"];
 const CONTENT = [
   "--", ".",
   ":(exclude)docker",
