@@ -77,22 +77,30 @@ docker compose -f /home/fainic/data/vela/docker/deploy/compose.yml \
 
 ---
 
-## 四、排除附件与非知识库文件（`.velaignore` + `--ignore`）
+## 四、排除附件与非知识库文件（`.velaignore`）
 
 - 所有非 `.md` 文件（图片、PDF、视频等附件）、隐藏目录（`.git`、`.serena` 等）和 `node_modules` **默认自动排除**，不会入索引，也不能被 `get` 读取。
-- 协作规则文件（如 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`）或特定目录（如 `docker/`、`assets/`）支持两种排除方式（自动合并，且 `sync`、`status`、`get` 共用同一套判定器）：
-  1. **知识库根目录放 `.velaignore`**（推荐，修改后下次同步即生效，无需重启容器；支持 `#` 注释、目录前缀 `dir/`、前导 `/` 根锚定及单段 glob `*`）：
-     ```text
-     AGENTS.md
-     CLAUDE.md
-     GEMINI.md
-     docker/
-     assets/
-     ```
-  2. **启动参数 `--ignore`**（可重复传，适合不改动只读目录的场景）：
-     ```bash
-     vela serve --root /kb --db /data/vela.db --ignore AGENTS.md --ignore docker/
-     ```
+- 额外的每库排除规则统一写在知识库根目录的 `<root>/.velaignore` 中（`sync`、`status`、`get` 每次动态读取并共用同一套判定器，修改后下次同步即生效，无需重启容器）。
+- `.velaignore` 采用精简、确定性的语法子集：
+  - 空行与 `#` 开头的注释行会被忽略；
+  - 尾部 `/` 仅匹配目录（如 `docker/`、`assets/`）；
+  - 前导 `/` 锚定到知识库根目录（如 `/AGENTS.md`、`/README.md`，避免误伤子目录中的同名笔记）；
+  - 支持基于 Go `path.Match` 的单段通配符 `*` / `?`；
+  - **明确不支持** `!` 取反规则与 `**` 跨目录通配（globstar），一旦出现会在解析时直接 fail-fast 报错，不做静默忽略。
+
+示例 `<root>/.velaignore`（推荐对根目录元信息与辅助目录使用前导 `/` 根锚定）：
+
+```text
+# 根目录协作说明与元信息
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/README.md
+
+# 根目录辅助目录
+/docker/
+/assets/
+```
 
 ---
 
