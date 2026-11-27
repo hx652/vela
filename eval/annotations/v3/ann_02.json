@@ -1,0 +1,176 @@
+{
+  "files_read": [
+    "howtocook/dishes/staple/鹰嘴豆炸饼.md",
+    "howtocook/dishes/vegetable_dish/凉拌金针菇.md",
+    "howtocook/dishes/vegetable_dish/地三鲜/地三鲜.md",
+    "howtocook/dishes/vegetable_dish/洋葱炒鸡蛋/洋葱炒鸡蛋.md",
+    "howtocook/dishes/vegetable_dish/皮蛋豆腐.md",
+    "howtocook/dishes/vegetable_dish/芹菜拌茶树菇/芹菜拌茶树菇.md",
+    "howtocook/dishes/vegetable_dish/蚝油三鲜菇/蚝油三鲜菇.md",
+    "howtocook/dishes/vegetable_dish/话梅煮毛豆/话梅煮毛豆.md",
+    "howtocook/dishes/vegetable_dish/鸡蛋花/鸡蛋花.md",
+    "howtodrink/drink/cocktail/B52轰炸机.md",
+    "howtodrink/drink/cocktail/亡者复苏二号.md",
+    "howtodrink/drink/cocktail/古典.md",
+    "howtodrink/drink/cocktail/坎昌恰拉.md",
+    "howtodrink/drink/cocktail/帕洛玛.md",
+    "howtodrink/drink/cocktail/新加坡司令.md",
+    "howtodrink/drink/cocktail/椰林飘香.md",
+    "howtodrink/drink/cocktail/波特菲利普.md",
+    "howtodrink/drink/cocktail/燕尾服.md",
+    "howtodrink/drink/cocktail/白兰地-库斯塔.md",
+    "howtodrink/drink/cocktail/纽约沙瓦.md",
+    "howtodrink/drink/cocktail/自由古巴.md",
+    "howtodrink/drink/cocktail/莫吉托.md",
+    "howtodrink/drink/cocktail/蜂之膝.md",
+    "howtodrink/drink/cocktail/迈泰.md",
+    "howtodrink/drink/cocktail/长岛冰茶.md",
+    "howtodrink/drink/cocktail/马天尼.md",
+    "howtodrink/drink/cocktail/黛绮丽.md",
+    "howtodrink/drink/soft-drink/砂糖椰子冰沙/砂糖椰子冰沙.md",
+    "howtodrink/drink/template/示例饮品/示例饮品.md",
+    "tinkering-joe/content/posts/2019-toys-and-gadgets-recap.md",
+    "tinkering-joe/content/posts/2024-favorite-things.md",
+    "tinkering-joe/content/posts/alien-romulus-movie-review.md",
+    "tinkering-joe/content/posts/ask-ai-first.md",
+    "tinkering-joe/content/posts/camping-and-cycling-adventure.md",
+    "tinkering-joe/content/posts/chinese-new-year-2019-reflections.md",
+    "tinkering-joe/content/posts/country-driving-book-review.md"
+  ],
+  "labels": [
+    {
+      "path": "howtodrink/drink/cocktail/B52轰炸机.md",
+      "qid": "v3_03",
+      "reason": "直接介绍了需要点火、配短吸管一口气喝完的 B52 轰炸机鸡尾酒，包含三层配料与分层倒法以及点火饮用步骤。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "layering",
+          "end_line": 35,
+          "quote": "顺着吧勺缓缓倒入爱尔兰百利甜酒，也是 1/3 处 (10ml)",
+          "start_line": 29
+        },
+        {
+          "aspect": "drinking",
+          "end_line": 8,
+          "quote": "把酒点燃，用吸管一口气喝完，然后就能体验到先冷后热",
+          "start_line": 4
+        },
+        {
+          "aspect": "drinking",
+          "end_line": 40,
+          "quote": "提供一个吸管，在火还燃烧的时候插入，然后快速全部吸入",
+          "start_line": 37
+        }
+      ]
+    },
+    {
+      "path": "howtodrink/drink/soft-drink/砂糖椰子冰沙/砂糖椰子冰沙.md",
+      "qid": "v3_04",
+      "reason": "直接给出了无酒精椰香沙冰（砂糖椰子冰沙）的配料、冷冻抽打步骤，并在开头说明因制作时动静较大适合白天做。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "ingredients",
+          "end_line": 31,
+          "quote": "咖啡调糖 10g（两包太古咖啡调糖）",
+          "start_line": 14
+        },
+        {
+          "aspect": "why_daytime",
+          "end_line": 5,
+          "quote": "然而制作时动静较大，适合白天在家制作以作为下午茶。",
+          "start_line": 5
+        }
+      ]
+    },
+    {
+      "path": "howtodrink/drink/soft-drink/砂糖椰子冰沙/砂糖椰子冰沙.md",
+      "qid": "v3_05",
+      "reason": "属于库内非酒精解暑冰饮的核心篇目之一，说明了其提前冷冻10小时以上、原料为瓶装椰汁与咖啡调糖、口感丰富且快捷的特点。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 31,
+          "quote": "将这瓶椰汁放入冰箱冷冻区并冷冻 10 小时以上。",
+          "start_line": 5
+        }
+      ]
+    },
+    {
+      "path": "howtocook/dishes/vegetable_dish/鸡蛋花/鸡蛋花.md",
+      "qid": "v3_08",
+      "reason": "直接对应五分钟即可冲出的民间润喉小方“鸡蛋花”，可做甜咸两口缓解喉咙干痒，详述了配比与100℃沸水细流冲拌的做法。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 38,
+          "quote": "一边用筷子快速搅拌碗中的蛋液，一边将沸水以细流状冲入蛋液中",
+          "start_line": 16
+        }
+      ]
+    },
+    {
+      "path": "tinkering-joe/content/posts/camping-and-cycling-adventure.md",
+      "qid": "v3_14",
+      "reason": "多文档骑行主题的核心篇目之一，专门介绍“车内露营+户外骑行”的新模式、停车点选择，以及千岛湖东北湖和象山石浦连岛的骑行路线体验。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "camping_combo",
+          "end_line": 26,
+          "quote": "既让骑行选择扩大到 300 公里范围内，还叠加了户外露营的元素",
+          "start_line": 16
+        },
+        {
+          "aspect": "route_experience",
+          "end_line": 62,
+          "quote": "50 公里的东北湖就真的是我的舒适区了，没有太多起伏",
+          "start_line": 30
+        },
+        {
+          "aspect": "route_experience",
+          "end_line": 100,
+          "quote": "石浦连岛是从石浦出发，坐轮渡到鹤浦，然后经过鹤浦、高塘两个岛",
+          "start_line": 66
+        }
+      ]
+    },
+    {
+      "path": "tinkering-joe/content/posts/2024-favorite-things.md",
+      "qid": "v3_14",
+      "reason": "年度好物盘点中补充分享了作者 4+2 骑行的主力折叠车装备（大行 P8）以及用 Strava 规划户外骑行路线的经验，可作为补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "gear",
+          "end_line": 92,
+          "quote": "即使在骑了这么长的距离之后，我依然觉得，折叠车是骑行的最佳选择",
+          "start_line": 88
+        },
+        {
+          "aspect": "route_experience",
+          "end_line": 62,
+          "quote": "以及附近网友骑行的热度，自动计算出可以骑行的路线推荐",
+          "start_line": 54
+        }
+      ]
+    },
+    {
+      "path": "tinkering-joe/content/posts/alien-romulus-movie-review.md",
+      "qid": "v3_16",
+      "reason": "直接对应作者去电影院观看经典太空科幻恐怖系列新作《异形：夺命舰》的影评，详细评价了复古未来氛围、密室套路、惊悚恶心程度与整体观影体验。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 39,
+          "quote": "《异形：夺命舰》大概是《异形 1》的飞船场景套路",
+          "start_line": 15
+        }
+      ]
+    }
+  ]
+}

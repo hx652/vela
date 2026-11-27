@@ -1,0 +1,149 @@
+{
+  "files_read": [
+    "daodejing/notes/8.md",
+    "daodejing/notes/preface.md",
+    "music-theory-cn/accidentals.md",
+    "music-theory-cn/blues-scale.md",
+    "music-theory-cn/canon-form.md",
+    "music-theory-cn/chord.md",
+    "music-theory-cn/concert-pitch.md",
+    "music-theory-cn/diminished-triad.md",
+    "music-theory-cn/ear-training.md",
+    "music-theory-cn/fourth-species.md",
+    "music-theory-cn/half-diminished-seventh.md",
+    "music-theory-cn/harmonic-rhythm.md",
+    "music-theory-cn/interval-melodic-role.md",
+    "music-theory-cn/leading-tone-chord.md",
+    "music-theory-cn/major-scale.md",
+    "music-theory-cn/meter.md",
+    "music-theory-cn/modern-notation.md",
+    "music-theory-cn/octatonic.md",
+    "music-theory-cn/parallel-fifths.md",
+    "music-theory-cn/pitch.md",
+    "music-theory-cn/rhythm-training.md"
+  ],
+  "labels": [
+    {
+      "path": "daodejing/notes/8.md",
+      "qid": "v3_24",
+      "reason": "直接记录《道德经》第八章“上善若水”的原文、译文与逐句解读，完整列举了“居善地、心善渊、与善仁、言善信、政善治、事善能、动善时”七种品格。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 9,
+          "quote": "居善地，心善渊，与善仁，言善信，政善治，事善能，动善时。",
+          "start_line": 3
+        },
+        {
+          "aspect": "main",
+          "end_line": 20,
+          "quote": "说话善于守信、言行一致，为政善于有条不紊、治理有方",
+          "start_line": 12
+        },
+        {
+          "aspect": "main",
+          "end_line": 32,
+          "quote": "心境明澈，如深渊一般，待人真诚，顺其自然，言而有信",
+          "start_line": 30
+        }
+      ]
+    },
+    {
+      "path": "music-theory-cn/parallel-fifths.md",
+      "qid": "v3_25",
+      "reason": "专门解释古典四部和声写作中平行五八度（及隐伏五八度）被禁止的原因：纯五度与纯八度融合度过高，连续平行会使两声部听成一条线，破坏声部独立性。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 58,
+          "quote": "后果不是难听，而是声部数量凭空少了一个。",
+          "start_line": 33
+        },
+        {
+          "aspect": "main",
+          "end_line": 67,
+          "quote": "它在四声部写作训练里被禁，是因为那套写作的目标是",
+          "start_line": 60
+        },
+        {
+          "aspect": "main",
+          "end_line": 123,
+          "quote": "被禁是因为声部独立性。",
+          "start_line": 118
+        },
+        {
+          "aspect": "main",
+          "end_line": 155,
+          "quote": "they stop being two lines and become",
+          "start_line": 130
+        },
+        {
+          "aspect": "main",
+          "end_line": 220,
+          "quote": "avoided for the sake of voice",
+          "start_line": 215
+        }
+      ]
+    },
+    {
+      "path": "music-theory-cn/canon-form.md",
+      "qid": "v3_28",
+      "reason": "介绍模仿复调曲式中的卡农曲式如何组织段落，并专门与赋格曲式的三段逻辑和间插段进行对照，可作为“声部依次模仿进入”这一曲式子要点的相关补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "imitative_form",
+          "end_line": 42,
+          "quote": "一条旋律被另一声部严格追随。",
+          "start_line": 31
+        },
+        {
+          "aspect": "imitative_form",
+          "end_line": 69,
+          "quote": "一句话：赋格靠\"主题去了哪里\"组织。",
+          "start_line": 58
+        },
+        {
+          "aspect": "imitative_form",
+          "end_line": 179,
+          "quote": "a fugue is organised by where the",
+          "start_line": 168
+        }
+      ]
+    },
+    {
+      "path": "music-theory-cn/harmonic-rhythm.md",
+      "qid": "v3_32",
+      "reason": "专门讲解“和声节奏”（和弦更换频率）的定义、与旋律节奏的独立性、快慢密度带来的听觉体验差异，以及逐步加快/突然放缓作为结构推进与收束手段的作用机制。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 64,
+          "quote": "除了看\"用了哪些和弦\"，还值得看\"和弦换得有多快\"",
+          "start_line": 31
+        },
+        {
+          "aspect": "main",
+          "end_line": 123,
+          "quote": "它直接影响听者对结构的感知，是曲式分析的一部分。",
+          "start_line": 118
+        },
+        {
+          "aspect": "main",
+          "end_line": 161,
+          "quote": "the sense of momentum often comes from",
+          "start_line": 127
+        },
+        {
+          "aspect": "main",
+          "end_line": 224,
+          "quote": "It directly shapes how the listener",
+          "start_line": 215
+        }
+      ]
+    }
+  ]
+}

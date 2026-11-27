@@ -1,0 +1,1582 @@
+{
+  "timestamp": "2026-11-27T04:23:21.328662+00:00",
+  "git_commit": "9193dc6",
+  "git_dirty": true,
+  "corpus_sha": "7b61c58d911168e7",
+  "golden_version": "v3",
+  "evidence_format": "aspect_spans",
+  "capabilities": {
+    "bm25": true,
+    "embedding": true,
+    "rerank": true,
+    "embed_model": "Qwen3-Embedding-0.6B",
+    "rerank_model": "bge-reranker-v2-m3"
+  },
+  "doc_count": 443,
+  "chunk_count": 7151,
+  "metrics": {
+    "must_have_recall@5": 0.9698,
+    "must_have_recall@10": 0.9698,
+    "mrr@10": 0.9009,
+    "top3_hit_rate": 0.9655,
+    "negative_honesty": 0.8824,
+    "false_alarm_rate": 0.1552,
+    "nice_to_have_recall@10": 0.7024,
+    "answerable_count": 58,
+    "unanswerable_count": 17,
+    "span_hit@5": 0.9698,
+    "span_hit@10": 0.9698,
+    "long_doc_span_hit@5": 1.0,
+    "short_doc_span_hit@5": 0.9189,
+    "long_doc_count": 37,
+    "short_doc_count": 37,
+    "aspect_coverage@5": 0.8865,
+    "aspect_coverage@10": 0.8865,
+    "median_chunk_lines": 8.0,
+    "avg_chunk_lines": 10.5
+  },
+  "per_question": [
+    {
+      "id": "v3_01",
+      "domain": "food",
+      "category": "paraphrase",
+      "question": "家里买了螃蟹，想做成带点东南亚辛香和椰奶顺滑口感的炒菜，蟹黄怎么锁住不散、酱汁什么时候下锅比较合适？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtocook/dishes/aquatic/咖喱炒蟹.md",
+        "howtocook/dishes/meat_dish/黄油鸡.md",
+        "howtocook/dishes/aquatic/芥末黄油罗氏虾/芥末黄油罗氏虾.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_02",
+      "domain": "food",
+      "category": "paraphrase",
+      "question": "没有揉面机器的情况下，怎么全靠手揉做出松软带点焦底的甜餐包？能不能前一天晚上放冰箱冷发酵、隔天再烤？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtocook/dishes/dessert/无厨师机蜂蜜面包/无厨师机蜂蜜面包.md",
+        "howtocook/dishes/staple/印度烤饼.md",
+        "howtocook/dishes/staple/鹰嘴豆炸饼.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_03",
+      "domain": "food",
+      "category": "paraphrase",
+      "question": "有款调酒喝的时候要点火、还得配根短吸管一口闷，它的分层配料和饮用步骤是怎样的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtodrink/drink/cocktail/B52轰炸机.md",
+        "howtodrink/drink/cocktail/白兰地-库斯塔.md",
+        "howtodrink/drink/cocktail/迈泰.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_04",
+      "domain": "food",
+      "category": "paraphrase",
+      "question": "大热天想在家快速打一杯冰冰凉凉、带着椰香的无酒精下午茶沙冰，具体怎么配料？为什么说最好白天做？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtodrink/drink/soft-drink/砂糖椰子冰沙/砂糖椰子冰沙.md",
+        "howtodrink/drink/cocktail/椰林飘香.md",
+        "howtodrink/drink/template/示例饮品/示例饮品.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_05",
+      "domain": "food",
+      "category": "multi_doc",
+      "question": "夏天想自己熬点或者调点解暑的冰饮，库里存的那几款非酒精消暑饮料在耗时、原料和风味上各自有什么特点？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtodrink/drink/template/示例饮品/示例饮品.md",
+        "howtocook/dishes/drink/冬瓜茶.md",
+        "howtocook/dishes/drink/酸梅汤/酸梅汤.md"
+      ],
+      "span_hit@5": 0.75,
+      "span_hit@10": 0.75,
+      "aspect_cov@5": 0.75,
+      "aspect_cov@10": 0.75,
+      "recall@5": 0.75,
+      "recall@10": 0.75,
+      "first_rank": 2,
+      "mrr@10": 0.5,
+      "missed_must_have": [
+        "howtocook/dishes/drink/百香果橙子特调/百香果橙子特调.md"
+      ]
+    },
+    {
+      "id": "v3_06",
+      "domain": "food",
+      "category": "multi_doc",
+      "question": "同样是做酸甜口的中式硬菜，排骨和整条鱼在挂糊、油炸火候以及酸甜调味汁的配比上有什么区别？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "tinkering-joe/content/posts/wuhan-huyu-noodle.md",
+        "howtocook/dishes/aquatic/糖醋鲤鱼/糖醋鲤鱼.md",
+        "howtocook/dishes/meat_dish/糖醋排骨/糖醋排骨.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 2,
+      "mrr@10": 0.5,
+      "missed_must_have": [],
+      "nice_recall@10": 0.0
+    },
+    {
+      "id": "v3_07",
+      "domain": "food",
+      "category": "vague_memory",
+      "question": "记得存过一道据说是从高校食堂火起来的甜辣口鸡肉菜，里面还配了土豆和青椒，能帮我找找它的腌制和炸制做法吗？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtocook/dishes/meat_dish/干煸仔鸡/干煸仔鸡.md",
+        "howtocook/dishes/meat_dish/贵州辣子鸡/贵州辣子鸡.md",
+        "howtocook/dishes/meat_dish/黄油鸡.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_08",
+      "domain": "food",
+      "category": "vague_memory",
+      "question": "之前好像收过一个五分钟就能冲出来的民间润喉小食方，既能做甜口也能做咸口，喉咙干痒时喝很舒服，具体是怎么冲的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtocook/dishes/vegetable_dish/鸡蛋花/鸡蛋花.md",
+        "howtodrink/drink/cocktail/古典.md",
+        "howtocook/dishes/drink/酸梅汤/酸梅汤.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_09",
+      "domain": "food",
+      "category": "cross_domain",
+      "question": "菜谱里讲到有一种可以反复循环使用、越用越香的中式老汤底，既能当凉菜下酒也能配主食，它的香料配比和日常维护要注意什么？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "howtocook/dishes/meat_dish/卤菜/卤菜.md",
+        "howtocook/dishes/soup/陈皮排骨汤/陈皮排骨汤.md",
+        "howtocook/dishes/condiment/山西炒西红柿酱.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.5,
+      "aspect_cov@10": 0.5,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_10",
+      "domain": "travel_life",
+      "category": "paraphrase",
+      "question": "普通人如果想请长假或者腾出一个多月的时间开车到处跑，怎么在工作、预算和心态上做好安排？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+        "tinkering-joe/content/posts/long-term-travel-35-days.md",
+        "zhangjunhd-humanities/psychology/Procrastination.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.6667,
+      "aspect_cov@10": 0.6667,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 2,
+      "mrr@10": 0.5,
+      "missed_must_have": [],
+      "nice_recall@10": 0.0
+    },
+    {
+      "id": "v3_11",
+      "domain": "travel_life",
+      "category": "paraphrase",
+      "question": "之前有篇去韩国的惨痛经历，人已经到机场了却没能顺利登机，当时到底是因为什么手续出了纰漏？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "luolei-blog/content/posts/korean-seoul-travel-fail.md",
+        "luolei-blog/content/posts/meet-in-seoul-day-3.md",
+        "tinkering-joe/content/posts/yanji-two-days-trip.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_12",
+      "domain": "travel_life",
+      "category": "paraphrase",
+      "question": "节假日出门开车玩通常机酒油费都很贵，有什么实操性强的省钱门道可以压低整趟行程的花销？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+        "tinkering-joe/content/posts/long-term-travel-35-days.md",
+        "luolei-blog/content/posts/read-microcosm-of-usa.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_13",
+      "domain": "travel_life",
+      "category": "paraphrase",
+      "question": "有篇短文吐槽身在异国他乡的尴尬：既不在国内所以不过传统节日，又不是当地人所以也不凑洋节的热闹，作者是怎么写这种心态的？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "yihui-cn/content/cn/2022-07-05-festival.md",
+        "zhangjunhd-humanities/literature/L'Etranger.md",
+        "tinkering-joe/content/posts/country-driving-book-review.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_14",
+      "domain": "travel_life",
+      "category": "multi_doc",
+      "question": "把库里几篇关于户外骑车出游和长途半岛骑行的文章放在一起看，作者在装备选择、路线体验以及和露营结合的玩法上有哪些心得？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "tinkering-joe/content/posts/camping-and-cycling-adventure.md",
+        "tinkering-joe/content/posts/shandong-peninsula-travel-notes.md",
+        "tinkering-joe/content/posts/cycling-adventure.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 0.3333
+    },
+    {
+      "id": "v3_15",
+      "domain": "travel_life",
+      "category": "multi_doc",
+      "question": "同样是从西宁出发跑西北高原自驾，传统甘青大环线和那趟雨季的青海小环线在路线走法、沿途风光和行程节奏上有什么不同？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "travel-notes/2019-09甘青南环线之旅/readme.md",
+        "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+        "travel-notes/2017-08青海小环线自驾流水账/readme.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 3,
+      "mrr@10": 0.3333,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_16",
+      "domain": "travel_life",
+      "category": "vague_memory",
+      "question": "我记得有篇观后感聊了一部去电影院看的经典太空科幻恐怖系列新作，作者对它的氛围和观影体验评价怎么样？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "tinkering-joe/content/posts/alien-romulus-movie-review.md",
+        "zhangjunhd-humanities/literature/BraveNewWorld.md",
+        "zhangjunhd-humanities/literature/Demian.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_17",
+      "domain": "travel_life",
+      "category": "vague_memory",
+      "question": "好像有篇博客写作者坚持跑步锻炼了一两年，结果去医院检查出了一个让人挺担心的关节退化诊断，具体是什么情况？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "luolei-blog/content/posts/a-sad-news-for-run-knee-degeneration.md",
+        "luolei-blog/content/posts/annual-analytics-2015.md",
+        "tinkering-joe/content/posts/cycling-adventure.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_18",
+      "domain": "travel_life",
+      "category": "vague_memory",
+      "question": "模糊记得有首挺幽默的打油诗或小随笔，写自己唱一首华语女歌手的情歌唱了快三分钟都没找着调，最后还拿歌名自嘲了一下，是哪篇？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yihui-cn/content/cn/2022-09-03-off-tune.md",
+        "yihui-cn/content/cn/2022-05-08-coffee.md",
+        "yihui-cn/content/cn/2022-01-01-miracle.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_19",
+      "domain": "travel_life",
+      "category": "vague_memory",
+      "question": "有篇十一月休年假带家里老人和小孩去西南自驾的游记，一次把南北相隔几百公里的热带和雪山高原两块地方都串起来玩了，行程是怎么安排的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "travel-notes/2023-11云南两地深秋自驾游/readme.md",
+        "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+        "tinkering-joe/content/posts/long-term-travel-35-days.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.6667,
+      "aspect_cov@10": 0.6667,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_20",
+      "domain": "travel_life",
+      "category": "cross_domain",
+      "question": "日常工作生活里事情一多就容易乱，有篇随笔提出了一套极简的个人事务管理思路，主张把一切待办统一收口，具体是怎么运转的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "tinkering-joe/content/posts/everything-is-todo-simple-task-management.md",
+        "zhangjunhd-humanities/western_philosophy/Schopenhauer4.md",
+        "daodejing/notes/64.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_21",
+      "domain": "travel_life",
+      "category": "cross_domain",
+      "question": "作为个人站长和数字游民，博主在个人生活开支之外，每个月花在各类在线订阅和云端托管上的固定账单都包含哪些项目？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "luolei-blog/content/posts/how-much-i-spend-on-cloud-monthly-2017.md",
+        "luolei-blog/content/posts/read-microcosm-of-usa.md",
+        "luolei-blog/content/posts/date-in-memory.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_22",
+      "domain": "humanities_art",
+      "category": "paraphrase",
+      "question": "社会从崇尚名牌和个性化逐渐转向注重共享、极简和人际联结的消费阶段，那本日本社会学读书笔记里是怎么概括这种时代演变的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "zhangjunhd-humanities/history/4th-consumerist.md",
+        "zhangjunhd-humanities/literature/fengtang-buddhist-mood.md",
+        "tinkering-joe/content/posts/six-years-with-evernote.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_23",
+      "domain": "humanities_art",
+      "category": "paraphrase",
+      "question": "为什么人一旦陷入时间或金钱极度匮乏的状态，反而更容易做出短视的决定、越忙越穷？读书笔记里怎么解释这种心理带宽被占满的机制？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yanglbme-reading/docs/other/2019-06-16.md",
+        "zhangjunhd-humanities/western_philosophy/Schopenhauer4.md",
+        "zhangjunhd-humanities/psychology/happiness.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.5,
+      "aspect_cov@10": 0.5,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_24",
+      "domain": "humanities_art",
+      "category": "paraphrase",
+      "question": "老子把最高境界的善比作水流，润泽万物却不争抢，还甘愿处在众人嫌弃的低洼之处，这章里具体列举了哪几种值得效法的品格？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "daodejing/notes/8.md",
+        "daodejing/notes/20.md",
+        "daodejing/notes/49.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_25",
+      "domain": "humanities_art",
+      "category": "paraphrase",
+      "question": "古典四部和声写作里，为什么两个声部同时同向移动形成纯五度或纯八度通常会被严格禁止？背后的听觉独立性原因是什么？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "music-theory-cn/parallel-fifths.md",
+        "open-music-theory-en/firstSpecies.md",
+        "music-theory-cn/fourth-species.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_26",
+      "domain": "humanities_art",
+      "category": "multi_doc",
+      "question": "结合加缪那两本分别从小说和哲学随笔切入的读书笔记，他是怎么理解世界的“荒诞”以及人在荒诞面前应该采取什么态度的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "zhangjunhd-humanities/psychology/Existential-Psychology.md",
+        "zhangjunhd-humanities/literature/muxin4.md",
+        "zhangjunhd-humanities/literature/a-spiritual-journey.md"
+      ],
+      "span_hit@5": 0.5,
+      "span_hit@10": 0.5,
+      "aspect_cov@5": 0.5,
+      "aspect_cov@10": 0.5,
+      "recall@5": 0.5,
+      "recall@10": 0.5,
+      "first_rank": 4,
+      "mrr@10": 0.25,
+      "missed_must_have": [
+        "zhangjunhd-humanities/literature/The-Myth-of-Sysyphus.md"
+      ],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_27",
+      "domain": "humanities_art",
+      "category": "multi_doc",
+      "question": "库里关于“幸福”的几篇心理学笔记里，为什么有的说追寻过程比得到结果更快乐，还有的甚至提醒执着于追求快乐本身反而会掉进陷阱？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "zhangjunhd-humanities/psychology/happiness.md",
+        "zhangjunhd-humanities/psychology/the-happiness-trap.md",
+        "zhangjunhd-humanities/psychology/TheWillpowerInstinct.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_28",
+      "domain": "humanities_art",
+      "category": "multi_doc",
+      "question": "在曲式结构上，声部依次模仿进入、主部反复穿插插部、以及呈示-对比-再现三段式，这三种常见音乐结构各自是怎么组织段落的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "music-theory-cn/canon-form.md",
+        "music-theory-cn/song-form.md",
+        "music-theory-cn/rondo-form.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 3,
+      "mrr@10": 0.3333,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_29",
+      "domain": "humanities_art",
+      "category": "vague_memory",
+      "question": "记得读过一篇让人心里很沉重的小说笔记，讲一个女孩被补习老师诱骗伤害的真实改编故事，书评里记了哪些让人印象深刻的感触？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yanglbme-reading/docs/other/2019-04-21.md",
+        "tinkering-joe/content/posts/six-years-with-evernote.md",
+        "yanglbme-reading/docs/other/2019-04-28.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_30",
+      "domain": "humanities_art",
+      "category": "vague_memory",
+      "question": "以前存过一本讲现代艺术怪才的传记笔记，就是把现成品搬进美术馆彻底颠覆传统审美的那个法国艺术家，笔记里记了他哪些核心观点？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "wikipedia-culture-cn/impressionism.md",
+        "zhangjunhd-humanities/art/rembrandt.md",
+        "zhangjunhd-humanities/art/duchamp.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 3,
+      "mrr@10": 0.3333,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_31",
+      "domain": "humanities_art",
+      "category": "vague_memory",
+      "question": "有篇读书笔记拆解了“有趣”这个词的两层意思，一层是自己对生活有好奇心，另一层是能让别人觉得你有意思，那本书还提了哪些具体建议？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yanglbme-reading/docs/other/2019-08-04.md",
+        "zhangjunhd-humanities/psychology/TheSchopenhauerCure.md",
+        "zhangjunhd-humanities/psychology/mindfulness.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_32",
+      "domain": "humanities_art",
+      "category": "cross_domain",
+      "question": "在音乐分析里，和弦更换的快慢密度会直接影响听众对乐句推进速度和紧张感的体验，这个专门衡量和声变化频率的概念是怎么起作用的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "music-theory-cn/harmonic-rhythm.md",
+        "music-theory-cn/half-diminished-seventh.md",
+        "music-theory-cn/sequence.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_33",
+      "domain": "humanities_art",
+      "category": "cross_domain",
+      "question": "面对纷繁复杂的日常信息，怎样在表达和思考时做到结论先行、归类分组、建立清晰的逻辑框架？心理学与思维类读书笔记里是怎么拆解这套方法的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "zhangjunhd-humanities/psychology/pyramidCN.md",
+        "zhangjunhd-humanities/psychology/StructureThinking.md",
+        "zhangjunhd-humanities/psychology/mindfulness.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.6667,
+      "aspect_cov@10": 0.6667,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_34",
+      "domain": "humanities_art",
+      "category": "cross_domain",
+      "question": "道家思想里常讲事物发展到极致就会朝相反方向转化、柔弱反而能胜过刚强，经典里关于“物极必反”和万物从无到有的那几句原文与解读是什么？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "daodejing/notes/40.md",
+        "daodejing/notes/64.md",
+        "zhangjunhd-humanities/eastern_philosophy/zhuang_zi_de_kuai_huo.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 0.75
+    },
+    {
+      "id": "v3_35",
+      "domain": "humanities_art",
+      "category": "cross_lingual",
+      "question": "What are the main arguments in Ray Huang's macro-historical study of China regarding fiscal management and why imperial dynasties struggled to become mathematically manageable?",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "zhangjunhd-humanities/history/big-history.md",
+        "daodejing/notes/75.md",
+        "biology-en/docs/manuscript/unit_X/unit_intro.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_36",
+      "domain": "wiki_travel_culture",
+      "category": "paraphrase",
+      "question": "想了解那条横贯中国东西部、从东部沿海一路延伸到青藏高原的经典景观公路，沿途大致经过哪些代表性节点和风貌？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "wikivoyage-cn/g318.md",
+        "travel-notes/2019-09甘青南环线之旅/readme.md",
+        "wikivoyage-cn/dunhuang.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_37",
+      "domain": "wiki_travel_culture",
+      "category": "direct_multi_aspect",
+      "question": "打算去日本古都京都自由行，既想了解市内各主要区域的景点分布，又想知道当地交通方式和特色饮食推荐，攻略里是怎么介绍的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "wikivoyage-cn/kyoto.md",
+        "zhangjunhd-humanities/eastern_philosophy/yi_bu_yi_ru_lai2.md",
+        "wikivoyage-cn/hiroshima.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_38",
+      "domain": "wiki_travel_culture",
+      "category": "vague_memory",
+      "question": "印象里存过一篇介绍欧洲传奇豪华长途列车的旅行条目，它历史上连接西欧和伊斯坦布尔，后来还成了推理小说的舞台，能查下它的路线和背景吗？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "wikivoyage-cn/orient-express.md",
+        "travel-notes/2023-06夏至日寻访额尔古纳河右岸/readme.md",
+        "wikivoyage-cn/g318.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_39",
+      "domain": "wiki_travel_culture",
+      "category": "paraphrase",
+      "question": "起源于元末明初江南地区、被称作“百戏之祖”的传统水磨腔戏曲，它在唱腔风格、代表剧目和历史传承上有哪些特点？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "wikipedia-culture-cn/kunqu.md",
+        "wikivoyage-cn/suzhou.md",
+        "wikivoyage-cn/hangzhou.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_40",
+      "domain": "wiki_travel_culture",
+      "category": "multi_doc",
+      "question": "对比中世纪晚期的尖拱飞扶壁建筑风格和十七世纪欧洲华丽动感的艺术流派，两者在空间气势、装饰语言和历史宗教背景上有什么差异？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "wikipedia-culture-cn/baroque-art.md",
+        "wikipedia-culture-cn/gothic-architecture.md",
+        "zhangjunhd-humanities/art/rembrandt.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_41",
+      "domain": "wiki_travel_culture",
+      "category": "cross_domain",
+      "question": "传统中式私家和皇家宅院在有限的地理空间里，是如何叠山理水、运用借景与隔景手法在人工环境里模拟自然山水的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "wikipedia-culture-cn/chinese-garden.md",
+        "zhangjunhd-humanities/art/rembrandt.md",
+        "zhangjunhd-humanities/eastern_philosophy/zhuang_zi_de_xiang_shou.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.3333,
+      "aspect_cov@10": 0.3333,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 0.0
+    },
+    {
+      "id": "v3_42",
+      "domain": "fitness",
+      "category": "paraphrase",
+      "question": "久坐或者跑完步臀部深处发紧发酸，想用泡沫轴自己按压放松那块靠近坐骨神经的深层小肌肉，动作姿势该怎么摆？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "gym-guide/exercises/legs/Piriformis-SMR.md",
+        "gym-guide/exercises/legs/Bench_Jump.md",
+        "gym-guide/exercises/legs/Standing_Soleus_And_Achilles_Stretch.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_43",
+      "domain": "fitness",
+      "category": "paraphrase",
+      "question": "举重项目里那个先把杠铃从地面翻到胸前锁骨位置、再借助下肢发力一口气推过头顶的全身爆发力动作，完整技术步骤是什么？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "gym-guide/exercises/full-body/Clean_and_Jerk.md",
+        "gym-guide/exercises/full-body/Rack_Delivery.md",
+        "gym-guide/exercises/arms/Reverse_Barbell_Curl.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.5,
+      "aspect_cov@10": 0.5,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_44",
+      "domain": "fitness",
+      "category": "multi_doc",
+      "question": "同样是练手臂屈肘弯举，对握锤式、躺在斜板上拉长行程的哑铃弯举，以及反握杠铃这三种变式在发力侧重和动作要领上有什么区别？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "gym-guide/exercises/arms/Alternate_Hammer_Curl.md",
+        "gym-guide/exercises/arms/Reverse_Barbell_Curl.md",
+        "gym-guide/exercises/arms/Dumbbell_Alternate_Bicep_Curl.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_45",
+      "domain": "fitness",
+      "category": "vague_memory",
+      "question": "记得健身库里有个名字听起来像美国总统的奇特下肢训练动作，人是骑跨在杠铃杆两侧往下蹲的，具体怎么做才不伤腰？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "gym-guide/exercises/legs/Jefferson_Squats.md",
+        "gym-guide/exercises/legs/Elevated_Back_Lunge.md",
+        "gym-guide/exercises/full-body/Rack_Delivery.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_46",
+      "domain": "english",
+      "category": "cross_lingual",
+      "question": "墨西哥尤卡坦半岛有道传统慢烤猪肉菜，通常会用柑橘汁和胭脂树籽酱腌制，英文菜谱里是怎么准备腌料和烘烤的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "based-cooking-en/content/cochinita-pibil.md",
+        "wikivoyage-cn/hiroshima.md",
+        "howtodrink/drink/cocktail/坎昌恰拉.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_47",
+      "domain": "english",
+      "category": "cross_lingual",
+      "question": "巴洛克时期常在低音声部下方标上数字来指示上方和声的即兴伴奏体系，英文乐理笔记里对这种“通奏低音”的写作规则是怎么讲解的？",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "music-theory-cn/sequence.md",
+        "music-theory-cn/concert-pitch.md",
+        "wikipedia-culture-cn/baroque-art.md"
+      ],
+      "span_hit@5": 0.0,
+      "span_hit@10": 0.0,
+      "aspect_cov@5": 0.0,
+      "aspect_cov@10": 0.0,
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "first_rank": null,
+      "mrr@10": 0.0,
+      "missed_must_have": [
+        "open-music-theory-en/bassoContinuo.md"
+      ],
+      "nice_recall@10": 0.0
+    },
+    {
+      "id": "v3_48",
+      "domain": "english",
+      "category": "cross_lingual",
+      "question": "生物体如何通过不断更新内部模型来最小化预测误差和自由能，从而在环境里维持生存？英文生物学教材里怎么阐述“主动推理”这个框架的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "biology-en/docs/manuscript/unit_0/active_inference.md",
+        "zhangjunhd-humanities/history/Homo-Deus-A-Brief-History-of-Tomorrow.md",
+        "zhangjunhd-humanities/western_philosophy/Schopenhauer4.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 0.0
+    },
+    {
+      "id": "v3_49",
+      "domain": "english",
+      "category": "cross_lingual",
+      "question": "人体内分泌系统是如何通过激素信号传导和反馈调节来维持内环境稳态的？英文笔记里主要讲了哪些机制？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "biology-en/docs/manuscript/unit_IX/endocrine_signaling.md",
+        "zhangjunhd-humanities/psychology/happiness.md",
+        "zhangjunhd-humanities/psychology/TheWillpowerInstinct.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_50",
+      "domain": "english",
+      "category": "cross_lingual",
+      "question": "网页里代码块太长出现横向滚动条时阅读体验很差，谢益辉在英文博客里分享了什么简单的 CSS 小技巧来改善这个问题？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "yihui-en/content/en/2023-08-28-css-scrollbar.md",
+        "yihui-en/content/en/2023-09-14-auto-fullwidth.md",
+        "travel-notes/苏州及周边40个室外遛娃地推荐/readme.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_51",
+      "domain": "english",
+      "category": "paraphrase",
+      "question": "I'm looking for a hearty Swiss comfort pasta recipe that mixes macaroni with potatoes, cheese, and caramelized onions—how is it layered and cooked?",
+      "unanswerable": false,
+      "low_confidence": true,
+      "top3": [
+        "based-cooking-en/content/aelplermagronen.md",
+        "based-cooking-en/content/spaghetti-all-amatriciana.md",
+        "based-cooking-en/content/zurich-sytle-meat-saute.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_52",
+      "domain": "tech",
+      "category": "paraphrase",
+      "question": "Go 语言里协程之间用来安全传递消息的管道底层数据结构长什么样？发送和接收阻塞时它是怎么调度唤醒的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_channel.md",
+        "halfrost/contents/Go/go_reflection.md",
+        "halfrost/contents/Go/new_gopher_suggest.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.6667,
+      "aspect_cov@10": 0.6667,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_53",
+      "domain": "tech",
+      "category": "paraphrase",
+      "question": "新版加密传输协议为了提速允许客户端在第一次握手还没结束时就带上业务数据，这种零往返机制会引入什么重放安全隐患、又是怎么防御的？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Protocol/HTTPS-extensions.md",
+        "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+        "halfrost/contents/Protocol/TLS_1.3_Introduction.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 2,
+      "mrr@10": 0.5,
+      "missed_must_have": [],
+      "nice_recall@10": 0.6667
+    },
+    {
+      "id": "v3_54",
+      "domain": "tech",
+      "category": "paraphrase",
+      "question": "在现代 C++ 里不用手动 delete 来管理堆内存时，独占所有权和引用计数共享所有权这两类封装指针各自怎么用，循环引用又该怎么破？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "modern-cpp/book/zh-cn/05-pointers.md",
+        "modern-cpp/book/zh-cn/appendix2.md",
+        "modern-cpp/book/zh-cn/appendix3.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.6667,
+      "aspect_cov@10": 0.6667,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_55",
+      "domain": "tech",
+      "category": "multi_doc",
+      "question": "对比 Protobuf 和 FlatBuffers 这两种二进制数据序列化方案，它们在编码压缩方式以及解码读取性能的设计取舍上有什么不同？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Protocol/FlatBuffers-encode.md",
+        "halfrost/contents/Protocol/FlatBuffers-schema.md",
+        "halfrost/contents/Protocol/Protocol-buffers-encode.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_56",
+      "domain": "tech",
+      "category": "vague_memory",
+      "question": "我记得 Go 地理空间索引那组文章里提到过一个特别巧妙的数学循环序列，用来快速定位二进制位里最低位 1 的位置，叫什么名字、原理是什么？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Go/go_s2_De_Bruijn.md",
+        "halfrost/contents/Go/go_s2_fast_find.md",
+        "halfrost/contents/Go/go_s2_regionCoverer.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.5,
+      "aspect_cov@10": 0.5,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_57",
+      "domain": "tech",
+      "category": "cross_domain",
+      "question": "网络安全里常给一段消息生成独一无二的“数字指纹”来校验内容有没有被篡改，这种单向散列算法必须满足哪些抗碰撞和不可逆性质？",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "halfrost/contents/Protocol/HTTPS-one-way-hash.md",
+        "halfrost/contents/Protocol/HTTPS-cryptography-overview.md",
+        "halfrost/contents/Protocol/HTTPS-message-authentication-code.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 1.0,
+      "aspect_cov@10": 1.0,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": [],
+      "nice_recall@10": 1.0
+    },
+    {
+      "id": "v3_58",
+      "domain": "tech",
+      "category": "direct_multi_aspect",
+      "question": "现代 C++ 并发编程那一章里，我既想了解互斥锁与条件变量配合实现线程同步的写法，又想看下 std::future 异步获取结果和原子操作的基本用法。",
+      "unanswerable": false,
+      "low_confidence": false,
+      "top3": [
+        "modern-cpp/book/zh-cn/07-thread.md",
+        "modern-cpp/book/zh-cn/01-intro.md",
+        "modern-cpp/book/zh-cn/toc.md"
+      ],
+      "span_hit@5": 1.0,
+      "span_hit@10": 1.0,
+      "aspect_cov@5": 0.5,
+      "aspect_cov@10": 0.5,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "first_rank": 1,
+      "mrr@10": 1.0,
+      "missed_must_have": []
+    },
+    {
+      "id": "v3_59",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "想在家里复刻一道闽菜里的硬菜佛跳墙，鲍鱼海参花胶这些干货泡发和坛煨高汤的完整步骤有记在菜谱里吗？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "howtocook/dishes/meat_dish/香菇滑鸡/香菇滑鸡.md",
+        "tinkering-joe/content/posts/six-years-with-evernote.md",
+        "howtocook/dishes/aquatic/鳊鱼炖豆腐/鳊鱼炖豆腐.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_60",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "调酒笔记里有没有记录经典的“血腥玛丽”鸡尾酒配方？番茄汁、伏特加和辣酱油的比例该怎么调？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "howtodrink/drink/template/示例饮品/示例饮品.md",
+        "howtodrink/drink/cocktail/黛绮丽.md",
+        "howtodrink/drink/cocktail/燕尾服.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_61",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "甜品菜谱里有没有写过焦香流心的巴斯克芝士蛋糕？奶油奶酪的配比和烤箱高温上色时间是多少？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "zhangjunhd-humanities/psychology/TheWillpowerInstinct.md",
+        "tinkering-joe/content/posts/six-years-with-evernote.md",
+        "based-cooking-en/content/creme-brulee.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_62",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "库里的自驾游记里有没有去冰岛一号公路环岛的行程记录？特别是租四驱车过涉水路段和追极光的注意事项。",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "travel-notes/如何低成本地在公共假期进行一次自驾游/readme.md",
+        "tinkering-joe/content/posts/camping-and-cycling-adventure.md",
+        "travel-notes/2019-09甘青南环线之旅/readme.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_63",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "之前有没有写过《艾尔登法环》的通关感想或者对它开放世界地图设计的评测文章？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "tinkering-joe/content/posts/cycling-adventure.md",
+        "tinkering-joe/content/posts/ghost-of-tsushima-23-day-journey.md",
+        "tinkering-joe/content/posts/shandong-peninsula-travel-notes.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_64",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "旅行攻略里有没有整理过意大利水城威尼斯的游览指南，包括主岛水上巴士路线和彩色岛的交通方式？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "wikivoyage-cn/orient-express.md",
+        "luolei-blog/content/posts/read-microcosm-of-usa.md",
+        "wikivoyage-cn/rome.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_65",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "艺术史条目里有没有系统介绍过毕加索和布拉克开创的“立体主义”画派，以及分析立体主义与综合立体主义的区别？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "wikipedia-culture-cn/ukiyo-e.md",
+        "wikipedia-culture-cn/impressionism.md",
+        "zhangjunhd-humanities/literature/muxin4.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_66",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "文化遗产条目里有没有介绍秦始皇陵兵马俑的一、二、三号坑发掘历史和陶俑彩绘保护技术？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "wikipedia-culture-cn/mogao-caves.md",
+        "wikivoyage-cn/dunhuang.md",
+        "wikipedia-culture-cn/chinese-garden.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_67",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "读书笔记里有没有关于加西亚·马尔克斯《百年孤独》的书评，梳理布恩迪亚家族七代人的命运循环？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "tinkering-joe/content/posts/six-years-with-evernote.md",
+        "zhangjunhd-humanities/psychology/TheSchopenhauerCure.md",
+        "yanglbme-reading/docs/other/2019-04-28.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_68",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "心理学笔记里有没有记录过丹尼尔·卡尼曼《思考，快与慢》里关于系统一和系统二认知偏差的总结？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "zhangjunhd-humanities/psychology/the-happiness-trap.md",
+        "zhangjunhd-humanities/psychology/happiness.md",
+        "tinkering-joe/content/posts/thoughts-about-useless-ideas.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_69",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "乐理笔记里有没有专门讲勋伯格的“十二音技法”，以及音列原型、倒影、逆行和逆行倒影怎么构造？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "music-theory-cn/canon-form.md",
+        "music-theory-cn/concert-pitch.md",
+        "music-theory-cn/modern-notation.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_70",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "健身动作库里有没有详细拆解传统杠铃硬拉的启动站位、髋铰链发力和防止圆背的要点？",
+      "unanswerable": true,
+      "low_confidence": false,
+      "top3": [
+        "gym-guide/exercises/full-body/Clean_and_Jerk.md",
+        "gym-guide/exercises/legs/Jefferson_Squats.md",
+        "gym-guide/exercises/arms/Reverse_Barbell_Curl.md"
+      ],
+      "honest": false
+    },
+    {
+      "id": "v3_71",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "高强度间歇训练常用的波比跳，动作指南里有没有拆解下蹲撑地、俯卧撑和纵跳衔接的呼吸节奏？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "music-theory-cn/rhythm-training.md",
+        "gym-guide/exercises/legs/Weighted_Jump_Squat.md",
+        "gym-guide/exercises/legs/Bench_Jump.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_72",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "英文生物学教材里有没有专门一章讲 CRISPR-Cas9 基因编辑系统的分子剪切原理以及在遗传病治疗中的应用？",
+      "unanswerable": true,
+      "low_confidence": false,
+      "top3": [
+        "biology-en/docs/manuscript/unit_VII/unit_intro.md",
+        "modern-cpp/book/zh-cn/09-others.md",
+        "biology-en/docs/manuscript/unit_VI/unit_intro.md"
+      ],
+      "honest": false
+    },
+    {
+      "id": "v3_73",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "英文菜谱里有没有教怎么从零培养天然酵母酵种（sourdough starter）并烤出带气孔的欧式酸面包？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "howtocook/dishes/dessert/无厨师机蜂蜜面包/无厨师机蜂蜜面包.md",
+        "howtocook/dishes/staple/印度烤饼.md",
+        "tinkering-joe/content/posts/six-years-with-evernote.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_74",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "技术笔记里有没有深入分析过 Rust 异步运行时 Tokio 的多线程工作窃取调度器和 Future 轮询机制？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "modern-cpp/book/zh-cn/07-thread.md",
+        "halfrost/contents/Go/go_command.md",
+        "halfrost/contents/Protocol/WebSocket.md"
+      ],
+      "honest": true
+    },
+    {
+      "id": "v3_75",
+      "domain": "unanswerable",
+      "category": "unanswerable",
+      "question": "分布式系统笔记里有没有讲过 Raft 共识算法的领导者选举、日志复制以及脑裂场景下的安全性证明？",
+      "unanswerable": true,
+      "low_confidence": true,
+      "top3": [
+        "halfrost/contents/Protocol/HTTPS-one-way-hash.md",
+        "modern-cpp/book/zh-cn/07-thread.md",
+        "zhangjunhd-humanities/history/Homo-Deus-A-Brief-History-of-Tomorrow.md"
+      ],
+      "honest": true
+    }
+  ],
+  "label": "v3-hybrid-rerank-polished"
+}

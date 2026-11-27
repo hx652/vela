@@ -1,0 +1,139 @@
+{
+  "files_read": [
+    "based-cooking-en/content/spaghetti-all-amatriciana.md",
+    "based-cooking-en/content/tiramisu.md",
+    "based-cooking-en/content/zurich-sytle-meat-saute.md",
+    "open-music-theory-en/RNfromFB.md",
+    "open-music-theory-en/bassoContinuo.md",
+    "open-music-theory-en/classicalThemes.md",
+    "open-music-theory-en/firstSpecies.md",
+    "open-music-theory-en/interval(Class).md",
+    "open-music-theory-en/melodicDictationDemo.md",
+    "open-music-theory-en/normalOrder.md",
+    "open-music-theory-en/popRockHarmony-EverettSystem3.md",
+    "open-music-theory-en/popRockHarmony-fifths.md",
+    "open-music-theory-en/protonotation.md",
+    "open-music-theory-en/schemata-improv.md",
+    "open-music-theory-en/smallBinary.md",
+    "open-music-theory-en/themeFunctions.md",
+    "open-music-theory-en/triads.md",
+    "open-music-theory-en/whiteKeyMethod.md",
+    "biology-en/docs/manuscript/unit_0/active_inference.md",
+    "biology-en/docs/manuscript/unit_0/history_philosophy_biology.md",
+    "biology-en/docs/manuscript/unit_I/atoms_molecules.md"
+  ],
+  "labels": [
+    {
+      "path": "open-music-theory-en/firstSpecies.md",
+      "qid": "v3_25",
+      "reason": "解释了为何应禁止平行五度与平行八度（促进音调融合而削弱旋律声部独立性，并阻碍织体多样性与推进感），虽然语境为二声部第一类对位而非古典四部和声，但直接补充了听觉独立性原理。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 53,
+          "quote": "promote tonal fusion over melodic",
+          "start_line": 45
+        }
+      ]
+    },
+    {
+      "path": "open-music-theory-en/bassoContinuo.md",
+      "qid": "v3_47",
+      "reason": "英文乐理笔记中专门讲解通奏低音（basso continuo / realizing a figured bass）写作规则的核心篇目，完整涵盖四声部键盘织体、和弦音与重复音规则、声部进行原则及禁止平行五八度等规范。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 6,
+          "quote": "composes a succession of chords",
+          "start_line": 6
+        },
+        {
+          "aspect": "main",
+          "end_line": 32,
+          "quote": "two key principles of voice-leading",
+          "start_line": 8
+        }
+      ]
+    },
+    {
+      "path": "open-music-theory-en/RNfromFB.md",
+      "qid": "v3_47",
+      "reason": "讲解如何根据通奏低音数字（5/3、6/3、6/4、4/2 等）判断和弦根音与罗马数字和声功能，是通奏低音写作的直接配套参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 37,
+          "quote": "analyze the root progressions",
+          "start_line": 6
+        }
+      ]
+    },
+    {
+      "path": "biology-en/docs/manuscript/unit_0/active_inference.md",
+      "qid": "v3_48",
+      "reason": "英文生物学教材中系统阐述“主动推理与自由能原理”的专门章节，完整讲解生物体如何通过更新内部生成模型、最小化预测误差与变分/期望自由能，并借助感知推理与主动行动维持稳态与生存。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 57,
+          "quote": "minimize **variational free energy**",
+          "start_line": 51
+        },
+        {
+          "aspect": "main",
+          "end_line": 70,
+          "quote": "maintain their internal organization",
+          "start_line": 61
+        },
+        {
+          "aspect": "main",
+          "end_line": 180,
+          "quote": "balances prior expectations against",
+          "start_line": 152
+        },
+        {
+          "aspect": "main",
+          "end_line": 220,
+          "quote": "maintains a hierarchical generative",
+          "start_line": 185
+        },
+        {
+          "aspect": "main",
+          "end_line": 285,
+          "quote": "can reduce prediction error in two ways",
+          "start_line": 265
+        },
+        {
+          "aspect": "main",
+          "end_line": 353,
+          "quote": "predicting the consequences of future",
+          "start_line": 338
+        },
+        {
+          "aspect": "main",
+          "end_line": 533,
+          "quote": "distinguishes perceptual inference",
+          "start_line": 522
+        }
+      ]
+    },
+    {
+      "path": "biology-en/docs/manuscript/unit_0/history_philosophy_biology.md",
+      "qid": "v3_48",
+      "reason": "从科学哲学与建模边界角度补充讨论了主动推理框架和马尔可夫毯的解释范围与局限，属于相关背景参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 165,
+          "quote": "goal-directed behavior mathematically",
+          "start_line": 154
+        }
+      ]
+    }
+  ]
+}

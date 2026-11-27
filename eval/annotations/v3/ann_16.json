@@ -1,0 +1,210 @@
+{
+  "files_read": [
+    "wikivoyage-cn/qingdao.md",
+    "wikivoyage-cn/rome.md",
+    "wikivoyage-cn/suzhou.md",
+    "wikivoyage-cn/xiamen.md",
+    "wikipedia-culture-cn/baroque-art.md",
+    "wikipedia-culture-cn/chinese-garden.md",
+    "wikipedia-culture-cn/gothic-architecture.md",
+    "wikipedia-culture-cn/impressionism.md"
+  ],
+  "labels": [
+    {
+      "path": "wikivoyage-cn/suzhou.md",
+      "qid": "v3_39",
+      "reason": "概述段简要提及昆曲发源于苏州昆山并被称为“百戏之祖”，可作地理与文化背景参考，但未涉及唱腔风格、代表剧目与历史传承细节。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 126,
+          "quote": "发源于苏州昆山的昆曲被称为“百戏之祖”",
+          "start_line": 126
+        }
+      ]
+    },
+    {
+      "path": "wikipedia-culture-cn/gothic-architecture.md",
+      "qid": "v3_40",
+      "reason": "多文档对比题核心篇目之一，系统介绍了中世纪晚期哥特式建筑的高耸垂直空间结构（尖肋拱顶、飞扶壁、束柱、框架受力）、装饰语言（肋架券、雕刻、花窗玻璃、浮雕大门）及教会历史宗教背景。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "background",
+          "end_line": 12,
+          "quote": "哥特式建筑的整体风格为高耸削瘦，以卓越的建筑技艺表现了",
+          "start_line": 10
+        },
+        {
+          "aspect": "background",
+          "end_line": 30,
+          "quote": "几乎全欧洲各地都兴起一股整修教会建筑的风潮",
+          "start_line": 20
+        },
+        {
+          "aspect": "space",
+          "end_line": 12,
+          "quote": "哥特式建筑的整体风格为高耸削瘦，以卓越的建筑技艺表现了",
+          "start_line": 10
+        },
+        {
+          "aspect": "space",
+          "end_line": 52,
+          "quote": "它可以把厚重的墙面减到极限，随处填充着",
+          "start_line": 48
+        },
+        {
+          "aspect": "space",
+          "end_line": 106,
+          "quote": "这样拱顶的高度和跨度不再受限制，可以建得又大又高",
+          "start_line": 98
+        },
+        {
+          "aspect": "space",
+          "end_line": 138,
+          "quote": "强调了垂直的线条，更加衬托了空间的高耸峻峭",
+          "start_line": 136
+        },
+        {
+          "aspect": "decoration",
+          "end_line": 74,
+          "quote": "肋架券在哥特盛期显示出很强的装饰功能",
+          "start_line": 74
+        },
+        {
+          "aspect": "decoration",
+          "end_line": 106,
+          "quote": "扶拱垛上往往有繁复的装饰雕刻，轻盈美观，高耸峭拔",
+          "start_line": 104
+        },
+        {
+          "aspect": "decoration",
+          "end_line": 126,
+          "quote": "花窗玻璃以红、蓝二色为主，蓝色象征天国",
+          "start_line": 118
+        },
+        {
+          "aspect": "decoration",
+          "end_line": 134,
+          "quote": "层层往内推进，并有大量浮雕，对于即将走入大门的人",
+          "start_line": 132
+        }
+      ]
+    },
+    {
+      "path": "wikipedia-culture-cn/baroque-art.md",
+      "qid": "v3_40",
+      "reason": "多文档对比题核心篇目之一，详细阐述了17世纪欧洲巴洛克艺术的华丽动感空间与建筑曲线特征、金色与光影戏剧化装饰语言，以及起源于天主教反宗教改革并扩展至王权宫廷的历史宗教背景。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "background",
+          "end_line": 14,
+          "quote": "流行的时间是整个17世纪以及18世纪上半叶",
+          "start_line": 12
+        },
+        {
+          "aspect": "background",
+          "end_line": 38,
+          "quote": "被称为“反宗教改革”，巴洛克艺术风格成为当时最好表达方式",
+          "start_line": 24
+        },
+        {
+          "aspect": "space",
+          "end_line": 14,
+          "quote": "但是巴洛克风格更加强调“运动感和豪华性”",
+          "start_line": 12
+        },
+        {
+          "aspect": "space",
+          "end_line": 54,
+          "quote": "利用不规则的波浪状曲线和反曲线的形式赋予建筑元素以动感",
+          "start_line": 40
+        },
+        {
+          "aspect": "decoration",
+          "end_line": 10,
+          "quote": "巴洛克的作品有大量使用金色的特征，在边框上和内容中择一留白",
+          "start_line": 10
+        },
+        {
+          "aspect": "decoration",
+          "end_line": 14,
+          "quote": "巴洛克在各种情况中的都需要留白而非全部铺满",
+          "start_line": 12
+        },
+        {
+          "aspect": "decoration",
+          "end_line": 90,
+          "quote": "他们的画作人体动势生动大胆，色彩明快，强调光影变化",
+          "start_line": 78
+        }
+      ]
+    },
+    {
+      "path": "wikipedia-culture-cn/chinese-garden.md",
+      "qid": "v3_41",
+      "reason": "直接且全面地回答了中国传统皇家与私家园林如何在有限空间中通过步移景换、空间分隔（廊道、门窗框景）、借景以及叠山理水手法模拟自然山水。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "layout_borrowing",
+          "end_line": 12,
+          "quote": "中国园林的重点则在于造景的巧妙，如何模拟自然而不落痕迹",
+          "start_line": 10
+        },
+        {
+          "aspect": "layout_borrowing",
+          "end_line": 85,
+          "quote": "在规划布局上：面积极大，中轴线明确",
+          "start_line": 80
+        },
+        {
+          "aspect": "layout_borrowing",
+          "end_line": 97,
+          "quote": "园林造景常运用“借景”之法，将远处的山峰、古塔、流水",
+          "start_line": 87
+        },
+        {
+          "aspect": "layout_borrowing",
+          "end_line": 158,
+          "quote": "巧妙地将园林划分为若干相互独立而又连贯的区域",
+          "start_line": 150
+        },
+        {
+          "aspect": "layout_borrowing",
+          "end_line": 240,
+          "quote": "通过引山纳水、借邻为景，使园中天地广阔，意境深远",
+          "start_line": 236
+        },
+        {
+          "aspect": "rockery",
+          "end_line": 180,
+          "quote": "假山或叠石是中国古典园林中不可或缺的组成部分",
+          "start_line": 172
+        },
+        {
+          "aspect": "water",
+          "end_line": 194,
+          "quote": "园池的形状常巧妙地掩盖其边界，使观者误以为水面延绵不绝",
+          "start_line": 182
+        }
+      ]
+    },
+    {
+      "path": "wikivoyage-cn/suzhou.md",
+      "qid": "v3_41",
+      "reason": "江南园林一节列举了苏州多座私家园林代表及其湖石假山等特色，可作为中式私家园林实例的补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 233,
+          "quote": "曾经是苏州大户人家的私家花园，是江南园林的代表",
+          "start_line": 212
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "files_read": [
+    "luolei-blog/content/posts/century-thunderbolt2-5bay-raid-storage.md",
+    "luolei-blog/content/posts/cmlink-global-borderless-internet-roaming-card.md",
+    "luolei-blog/content/posts/date-in-memory.md",
+    "luolei-blog/content/posts/duoshuo-css.md",
+    "luolei-blog/content/posts/google-io-2014-web-fundamentals-lessons-learned-from-analyzing-websites-at-scale.md",
+    "luolei-blog/content/posts/how-much-i-spend-on-cloud-monthly-2017.md",
+    "luolei-blog/content/posts/jnu-shelian.md",
+    "luolei-blog/content/posts/korean-seoul-travel-fail.md",
+    "luolei-blog/content/posts/meet-hong-kong.md",
+    "luolei-blog/content/posts/meet-in-seoul-day-3.md",
+    "luolei-blog/content/posts/meet-shenzhen-sea-world.md",
+    "luolei-blog/content/posts/nike-move-free-5-2014.md",
+    "luolei-blog/content/posts/observations-from-a-week-in-shanghai-chinese.md",
+    "luolei-blog/content/posts/read-microcosm-of-usa.md",
+    "luolei-blog/content/posts/safari-ios8-iphone6-web-developers-designers-chinese.md",
+    "luolei-blog/content/posts/sony-a6500-unboxing.md",
+    "luolei-blog/content/posts/tapole-glasses.md",
+    "luolei-blog/content/posts/to-the-east-end-of-china-dongji-island.md",
+    "luolei-blog/content/posts/vivick-q-w501-router.md",
+    "luolei-blog/content/posts/we.md",
+    "luolei-blog/content/posts/work-reflection.md",
+    "luolei-blog/content/posts/zhanmei-minipc-review.md",
+    "travel-notes/2005-07/readme.md",
+    "travel-notes/2017-08青海小环线自驾流水账/readme.md"
+  ],
+  "labels": [
+    {
+      "path": "luolei-blog/content/posts/korean-seoul-travel-fail.md",
+      "qid": "v3_11",
+      "reason": "直接记述了作者在浦东机场准备赴韩旅行时被拒绝登机的经过及手续纰漏原因：平昌冬奥会免签政策要求此前持有C-3-9个人旅游签证，而作者此前办理的是属于团签/个人担保签证的C-3-2，不符合免签条件，且无赴美机票也无法走美签过境。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 48,
+          "quote": "C32是不能免签的，韩国那边要求是C39才能免签",
+          "start_line": 32
+        },
+        {
+          "aspect": "main",
+          "end_line": 53,
+          "quote": "属于团签或个人担保签证，即使你可以自由行，但是并非真正的个人旅游签证",
+          "start_line": 50
+        }
+      ]
+    },
+    {
+      "path": "travel-notes/2017-08青海小环线自驾流水账/readme.md",
+      "qid": "v3_15",
+      "reason": "该题为对比甘青大环线与雨季青海小环线的多文档题，本文即为雨季青海小环线自驾的完整流水账，详述了西宁出发的9天路线走法、雨季对沿途风光的影响及最美路段，以及边走边玩的行程节奏。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "overview_scenery",
+          "end_line": 12,
+          "quote": "连日下雨起码使一路上的景色打了五折。",
+          "start_line": 1
+        },
+        {
+          "aspect": "route_and_scenery",
+          "end_line": 99,
+          "quote": "该段路限行小汽车，的确是祁连山南麓草原之精华。",
+          "start_line": 13
+        },
+        {
+          "aspect": "pace",
+          "end_line": 111,
+          "quote": "这一路上开的不快，边走边玩，媳妇一家都玩的很开心。",
+          "start_line": 107
+        }
+      ]
+    },
+    {
+      "path": "luolei-blog/content/posts/how-much-i-spend-on-cloud-monthly-2017.md",
+      "qid": "v3_21",
+      "reason": "直接梳理了博主2017年每月花在云主机、CDN、云盘、效率软件与文娱会员等各类在线订阅和云端托管上的固定账单项目及费用汇总。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 200,
+          "quote": "使用阿里云已经三年，这台服务器主要用来挂靠我的博客和备案的域名",
+          "start_line": 13
+        },
+        {
+          "aspect": "main",
+          "end_line": 223,
+          "quote": "排除掉赞助商又拍云，印象笔记、乐视这些已经续费到N年后的",
+          "start_line": 201
+        }
+      ]
+    }
+  ]
+}

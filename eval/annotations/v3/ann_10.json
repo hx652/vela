@@ -1,0 +1,117 @@
+{
+  "files_read": [
+    "zhangjunhd-humanities/psychology/TheWillpowerInstinct.md",
+    "zhangjunhd-humanities/psychology/happiness.md",
+    "zhangjunhd-humanities/psychology/mindfulness.md",
+    "zhangjunhd-humanities/psychology/pyramidCN.md",
+    "zhangjunhd-humanities/psychology/the-happiness-trap.md",
+    "zhangjunhd-humanities/psychology/willpower.md",
+    "zhangjunhd-humanities/western_philosophy/Essence-and-Origin.md"
+  ],
+  "labels": [
+    {
+      "path": "zhangjunhd-humanities/psychology/happiness.md",
+      "qid": "v3_27",
+      "reason": "《幸福的科学》（副标题“追求比得到更快乐”）系统解释了“享乐跑步机”适应机制、多巴胺“欲求系统”与阿片样物质“喜好系统”的分离（为何不断追寻却在得到后未必快乐），并在第六章明确讨论了“快乐悖论”（越追求快乐反而离快乐越远），是 v3_27 的核心篇目之一。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "pursuit_vs_outcome",
+          "end_line": 106,
+          "quote": "我们每次朝着渴望的状态前进，都会迅速适应新的领域",
+          "start_line": 104
+        },
+        {
+          "aspect": "pursuit_vs_outcome",
+          "end_line": 155,
+          "quote": "可能足以刺激到我们的欲求系统，但并不足以带来愉悦感",
+          "start_line": 153
+        },
+        {
+          "aspect": "pursuit_vs_outcome",
+          "end_line": 212,
+          "quote": "多巴胺作用下的欲求系统驱使我们不断竞争来实现各种目标",
+          "start_line": 208
+        },
+        {
+          "aspect": "happiness_trap",
+          "end_line": 216,
+          "quote": "越追求快乐，反而离快乐越远；一旦转变目标，快乐可能会出其不意地到来",
+          "start_line": 214
+        }
+      ]
+    },
+    {
+      "path": "zhangjunhd-humanities/psychology/the-happiness-trap.md",
+      "qid": "v3_27",
+      "reason": "《幸福是陷阱?》直接阐述了为何执着于追求快乐、用逃跑或战斗等控制策略摆脱负面情绪反而会制造恶性循环与“肮脏的不适感”（即幸福陷阱），同时在“获得满足”一节对比了以目标为焦点与以价值观念为焦点的差异，说明追寻过程（欣赏旅程）比单纯达成目标更令人满足，是 v3_27 的核心篇目之一。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "happiness_trap",
+          "end_line": 80,
+          "quote": "幸福陷阱是由无效的控制策略设下的。为了感觉幸福，我们试着努力控制自己的感觉",
+          "start_line": 61
+        },
+        {
+          "aspect": "happiness_trap",
+          "end_line": 128,
+          "quote": "如果你判断一种情感是“好的”，你可能会努力得到更多",
+          "start_line": 120
+        },
+        {
+          "aspect": "pursuit_vs_outcome",
+          "end_line": 255,
+          "quote": "以价值观念为焦点的生活永远比以目标为焦点的生活更让人满足",
+          "start_line": 254
+        }
+      ]
+    },
+    {
+      "path": "zhangjunhd-humanities/psychology/TheWillpowerInstinct.md",
+      "qid": "v3_27",
+      "reason": "《自控力》主题为意志力而非幸福，但第 5 章“大脑的弥天大谎：为什么我们误把渴望当幸福”从多巴胺与“奖励承诺”的角度补充解释了为何大脑在追寻期待时分泌多巴胺却不能在获得后带来真正满足，属于相关补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "pursuit_vs_outcome",
+          "end_line": 237,
+          "quote": "证明了多巴胺会促使人们期待得到奖励，但不能感觉到获得奖励时的快乐",
+          "start_line": 229
+        },
+        {
+          "aspect": "pursuit_vs_outcome",
+          "end_line": 250,
+          "quote": "我们的大脑错把奖励的承诺当做快乐的保证",
+          "start_line": 248
+        }
+      ]
+    },
+    {
+      "path": "zhangjunhd-humanities/psychology/pyramidCN.md",
+      "qid": "v3_33",
+      "reason": "该笔记收录于心理学目录下，系统拆解了金字塔原理的四项基本原则（结论先行、以上统下、归类分组、逻辑递进）、纵向设问与横向演绎/归纳逻辑、MECE 分类原则以及自下而上/自上而下的主体构建方法，直接且完整地回答了 v3_33。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "principles",
+          "end_line": 155,
+          "quote": "即先从结论说起，把中心思想或关键论点放在口头或书面表达的开头",
+          "start_line": 59
+        },
+        {
+          "aspect": "logic_framework",
+          "end_line": 253,
+          "quote": "意思是“相互独立，完全穷尽”",
+          "start_line": 157
+        },
+        {
+          "aspect": "construction",
+          "end_line": 335,
+          "quote": "主体的构建方式有两种：自下而上或自上而下",
+          "start_line": 310
+        }
+      ]
+    }
+  ]
+}

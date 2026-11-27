@@ -1,0 +1,74 @@
+{
+  "files_read": [
+    "halfrost/contents/Protocol/FlatBuffers-schema.md",
+    "halfrost/contents/Protocol/HTTPS-asymmetric-encryption.md",
+    "halfrost/contents/Protocol/HTTPS-begin.md",
+    "halfrost/contents/Protocol/HTTPS-cryptography-overview.md",
+    "halfrost/contents/Protocol/HTTPS-digital-certificate.md",
+    "halfrost/contents/Protocol/HTTPS-digital-signature.md",
+    "halfrost/contents/Protocol/HTTPS-extensions.md",
+    "halfrost/contents/Protocol/HTTPS-message-authentication-code.md"
+  ],
+  "labels": [
+    {
+      "path": "halfrost/contents/Protocol/FlatBuffers-schema.md",
+      "qid": "v3_55",
+      "reason": "该文档直接对比了 FlatBuffers 与 Protocol Buffers，详细说明了 FlatBuffers 基于 offset 就地访问、免解析/解包的“零拷贝”反序列化性能优势，以及 table（vtable 间接访问、默认值不写入 buffer）与 struct 内存布局取舍和与 Protobuf 的紧凑表示差异。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "decode_perf",
+          "end_line": 21,
+          "quote": "FlatBuffers 的主要目标是避免反序列化。",
+          "start_line": 7
+        },
+        {
+          "aspect": "decode_perf",
+          "end_line": 38,
+          "quote": "主要的区别在于 FlatBuffers 在访问数据之前不需要解析/解包。",
+          "start_line": 23
+        },
+        {
+          "aspect": "encoding_tradeoff",
+          "end_line": 202,
+          "quote": "为了解决数据结构变更的问题，table 通过 vtable 间接访问字段。",
+          "start_line": 190
+        },
+        {
+          "aspect": "encoding_tradeoff",
+          "end_line": 429,
+          "quote": "与 protocol buffers 相比，FlatBuffers 的数据结构定义文件",
+          "start_line": 410
+        }
+      ]
+    },
+    {
+      "path": "halfrost/contents/Protocol/HTTPS-extensions.md",
+      "qid": "v3_53",
+      "reason": "该文档在 early_data 扩展一节详细介绍了 TLS 1.3 0-RTT 早期数据的握手携带机制、ticket age 公差校验及自动重传风险提示，但未系统展开 0-RTT 重放攻击隐患与反重放防御机制，属于相关背景补充文档。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 813,
+          "quote": "Client 可以在其第一个消息中发送应用数据。",
+          "start_line": 758
+        }
+      ]
+    },
+    {
+      "path": "halfrost/contents/Protocol/HTTPS-cryptography-overview.md",
+      "qid": "v3_57",
+      "reason": "该文档概述了单向散列函数（指纹/消息摘要）用于保证消息完整性与检测篡改的作用，但未展开介绍其抗碰撞性与不可逆（单向性）等具体数学安全性质，属于背景参考文档。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 53,
+          "quote": "单向散列函数是保证信息的完整性的密码技术，它会检测数据是否被篡改。",
+          "start_line": 45
+        }
+      ]
+    }
+  ]
+}

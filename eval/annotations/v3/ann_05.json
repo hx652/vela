@@ -1,0 +1,85 @@
+{
+  "files_read": [
+    "travel-notes/2019-09甘青南环线之旅/readme.md",
+    "travel-notes/2020-10枸杞岛嵊山岛之旅/readme.md",
+    "travel-notes/2021-12冬日海南自驾游/readme.md",
+    "travel-notes/2023-06夏至日寻访额尔古纳河右岸/readme.md",
+    "travel-notes/2023-08暑期自驾游长江三峡/readme.md",
+    "travel-notes/2023-09秋游独库公路伊犁环线/readme.md",
+    "travel-notes/2023-11云南两地深秋自驾游/readme.md"
+  ],
+  "labels": [
+    {
+      "path": "travel-notes/2023-11云南两地深秋自驾游/readme.md",
+      "qid": "v3_19",
+      "reason": "本文完整记录了作者十一月中旬休年假带父母和儿子自驾游云南的行程，一次性串联起相隔500公里的最南部热带西双版纳与最北部雪山高原丽江、香格里拉两地，直接且实质性地回答了问题。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "overview",
+          "end_line": 3,
+          "quote": "云南最南部的西双版纳和最北部的丽江香格里拉",
+          "start_line": 1
+        },
+        {
+          "aspect": "overview",
+          "end_line": 315,
+          "quote": "西双版纳4天+丽江香格里拉3天的行程",
+          "start_line": 311
+        },
+        {
+          "aspect": "xishuangbanna",
+          "end_line": 175,
+          "quote": "我们驱车将近两个小时来到**勐远仙境**景区",
+          "start_line": 5
+        },
+        {
+          "aspect": "lijiang_shangrila",
+          "end_line": 309,
+          "quote": "从玉龙雪山景区北门进入景区，最后自驾穿越景区",
+          "start_line": 175
+        }
+      ]
+    },
+    {
+      "path": "travel-notes/2019-09甘青南环线之旅/readme.md",
+      "qid": "v3_15",
+      "reason": "本文主角是天水/兰州出发的甘青南环线，并非题干问的从西宁出发的传统甘青大环线与雨季青海小环线两篇核心游记，但前言概述了传统甘青大环线的路线走法与沿途风光，总结中也做了对比，可作为相关补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 7,
+          "quote": "传统的甘青大环线是一条经典的自驾线路，一般由西宁出发",
+          "start_line": 5
+        },
+        {
+          "aspect": "main",
+          "end_line": 589,
+          "quote": "甘青南环线与传统大环线相比，人文景观略逊",
+          "start_line": 586
+        }
+      ]
+    },
+    {
+      "path": "travel-notes/2023-09秋游独库公路伊犁环线/readme.md",
+      "qid": "v3_12",
+      "reason": "本文是作者实践低成本公共假期自驾游方法论的国庆新疆自驾案例，具体展示了错峰请一天假买低价直飞机票、避开热门高价景区去伊犁、少进收费景区将人均花费压低至4500元等实操细节，可作为相关补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 15,
+          "quote": "如何低成本地在公共假期进行一次自驾游",
+          "start_line": 3
+        },
+        {
+          "aspect": "main",
+          "end_line": 270,
+          "quote": "价格极其低廉**，人均4500元",
+          "start_line": 263
+        }
+      ]
+    }
+  ]
+}

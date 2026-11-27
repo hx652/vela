@@ -1,534 +1,257 @@
+// Package markdown implements stateless Markdown parsing for vela, turning raw
+// file bytes into normalized Document metadata, retrieval Chunks, and resolved
+// document-to-document Links.
 package markdown
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
+	"fmt"
 	"path"
 	"strings"
-	"unicode/utf8"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/hx652/vela/internal/model"
+	"gopkg.in/yaml.v3"
 )
 
-// Options configures Markdown chunking behavior in Parse.
-type Options struct {
-	// MaxChunkRunes is the soft upper bound on chunk length measured in Unicode runes.
-	// Values <= 0 fall back to DefaultOptions().MaxChunkRunes (800).
-	MaxChunkRunes int
-
-	// IncludeSummaryChunk emits a synthetic chunk (HeadingPath: "summary") from
-	// frontmatter summary text when present.
-	IncludeSummaryChunk bool
-}
-
-// DefaultOptions returns the default parsing and chunking configuration:
-// MaxChunkRunes=800 and IncludeSummaryChunk=true.
-func DefaultOptions() Options {
-	return Options{
-		MaxChunkRunes:       800,
-		IncludeSummaryChunk: true,
-	}
-}
-
-// Parse parses a single Markdown document into a DocumentBundle containing document
-// metadata, two-level chunks with exact 1-based line bounds, and deduplicated local
-// relative Markdown links.
+// Parse parses a Markdown file at relPath into its Document metadata, retrieval
+// chunks (including a summary pseudo-chunk when title or summary is present),
+// and resolved relative .md links.
 //
-// Responsibilities & behavior:
-//   - Computes Document.ContentHash as the SHA-256 hex digest of raw (before line-ending normalization).
-//   - Normalizes \r\n line endings to \n while preserving exact 1-based line numbers.
-//   - Extracts optional YAML frontmatter delimited by "---" on line 1 and a closing "---" line.
-//     Malformed YAML frontmatter degrades gracefully: metadata fields are left empty and parsing
-//     continues with the body after the closing delimiter.
-//   - Extracts Title from the first ATX H1 heading ("# ...") outside frontmatter and fenced code
-//     blocks, falling back to the filename without its ".md" extension.
-//   - Emits chunk 0 with HeadingPath "summary" when opts.IncludeSummaryChunk is true and frontmatter
-//     summary is non-empty, using the frontmatter line range [1, closeLine].
-//   - Splits body text by ATX headings (#..######) into sections with " > "-joined HeadingPath,
-//     skipping empty-shell headings that have no body text before the next heading.
-//   - Splits sections exceeding opts.MaxChunkRunes on blank-line boundaries while keeping fenced
-//     code blocks intact; if a single atomic block exceeds opts.MaxChunkRunes, falls back to line
-//     splitting.
-//   - Extracts local relative .md links outside frontmatter, fenced code blocks, and inline code
-//     spans, excluding images, external URLs, anchor-only links, and paths escaping the KB root.
-//
-// Failure modes:
-//   - Returns an error only when relPath is empty after trimming.
-func Parse(relPath string, raw []byte, opts Options) (model.DocumentBundle, error) {
-	// Input validation
-	trimmedPath := strings.TrimSpace(relPath)
-	if trimmedPath == "" {
-		return model.DocumentBundle{}, errors.New("markdown: relPath must not be empty")
-	}
-	cleanPath := path.Clean(strings.ReplaceAll(trimmedPath, "\\", "/"))
-	if opts.MaxChunkRunes <= 0 {
-		opts.MaxChunkRunes = DefaultOptions().MaxChunkRunes
+// relPath is normalized to a clean forward-slash relative path; an empty or
+// root-escaping path returns an error. Line numbers on returned chunks are
+// 1-based inclusive offsets into the original file, and doc.TotalLines records
+// the total LF-normalized line count.
+func Parse(relPath string, raw []byte, mtimeUnixNano int64, embedFingerprint string) (model.Document, []model.Chunk, []model.Link, error) {
+	normPath, err := normalizeRelPath(relPath)
+	if err != nil {
+		return model.Document{}, nil, nil, err
 	}
 
-	docHash := sha256Hex(raw)
 	lines := splitLines(raw)
+	fm, fmEndLine, bodyStartIdx := parseFrontmatter(lines)
 
-	fm, bodyStartIdx, fmEndLine := parseFrontmatter(lines)
-
-	var chunks []model.Chunk
-	if opts.IncludeSummaryChunk && fm.summary != "" {
-		chunks = append(chunks, model.Chunk{
-			DocPath:     cleanPath,
-			HeadingPath: "summary",
-			StartLine:   1,
-			EndLine:     fmEndLine,
-			Content:     fm.summary,
-			ContentHash: sha256Hex([]byte(fm.summary)),
-		})
-	}
-
-	title, bodyChunks := parseBody(cleanPath, lines, bodyStartIdx, opts.MaxChunkRunes)
+	title := extractFrontmatterString(fm, "title")
+	summary := extractFrontmatterString(fm, "summary")
 	if title == "" {
-		title = fallbackTitle(cleanPath)
+		title = findFirstH1(lines, bodyStartIdx)
 	}
-	chunks = append(chunks, bodyChunks...)
-	for i := range chunks {
-		chunks[i].ChunkIndex = i
+	if title == "" {
+		title = titleFromFilename(normPath)
 	}
-
-	links := extractLinks(cleanPath, lines, bodyStartIdx)
 
 	doc := model.Document{
-		Path:        cleanPath,
-		ContentHash: docHash,
-		Title:       title,
-		Summary:     fm.summary,
-		Created:     fm.created,
-		Updated:     fm.updated,
+		Path:          normPath,
+		ContentHash:   model.SHA256Hex(raw),
+		Title:         title,
+		Summary:       summary,
+		Frontmatter:   fm,
+		MtimeUnixNano: mtimeUnixNano,
+		Size:          int64(len(raw)),
+		TotalLines:    len(lines),
 	}
 
-	return model.DocumentBundle{
-		Document: doc,
-		Chunks:   chunks,
-		Links:    links,
-	}, nil
+	chunks := buildChunks(doc, lines, fmEndLine, bodyStartIdx, embedFingerprint)
+	links := extractLinks(doc.Path, lines, bodyStartIdx)
+
+	return doc, chunks, links, nil
 }
 
-type frontmatter struct {
-	summary string
-	created string
-	updated string
+// Input validation and path normalization.
+func normalizeRelPath(relPath string) (string, error) {
+	p := strings.TrimSpace(relPath)
+	if p == "" {
+		return "", errors.New("markdown: relPath must not be empty")
+	}
+	p = strings.ReplaceAll(p, "\\", "/")
+	p = strings.TrimPrefix(p, "/")
+	p = path.Clean(p)
+	if p == "" || p == "." || p == ".." || strings.HasPrefix(p, "../") {
+		return "", fmt.Errorf("markdown: invalid relPath %q", relPath)
+	}
+	return p, nil
 }
 
-// splitLines normalizes \r\n to \n, strips a leading UTF-8 BOM if present,
-// and returns 0-based line slices where index i corresponds to 1-based line i+1.
+// splitLines splits raw bytes into lines while preserving exact 1-based line
+// numbering (lines[i] is line i+1). Trailing final newline does not create an
+// extra empty line.
 func splitLines(raw []byte) []string {
 	if len(raw) == 0 {
 		return nil
 	}
 	s := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
 	s = strings.TrimPrefix(s, "\uFEFF")
 	s = strings.TrimSuffix(s, "\n")
-	if s == "" {
-		return nil
-	}
 	return strings.Split(s, "\n")
 }
 
-// parseFrontmatter extracts YAML frontmatter when line 1 is "---" and a closing
-// "---" line exists. Returns the parsed fields, the 0-based start index of the body,
-// and the 1-based end line of the frontmatter block (0 if absent).
-func parseFrontmatter(lines []string) (frontmatter, int, int) {
-	if len(lines) < 2 || strings.TrimRight(lines[0], " \t") != "---" {
-		return frontmatter{}, 0, 0
+// parseFrontmatter extracts an optional YAML frontmatter block delimited by
+// "---" on line 1 and "---" or "..." on a subsequent line.
+// It returns the parsed mapping, the 1-based closing line number (0 if none),
+// and the 0-based line index where the Markdown body begins.
+func parseFrontmatter(lines []string) (map[string]any, int, int) {
+	if len(lines) < 2 {
+		return nil, 0, 0
+	}
+	if strings.TrimRight(lines[0], " \t") != "---" {
+		return nil, 0, 0
 	}
 
-	closeIdx := -1
+	endIdx := -1
 	for i := 1; i < len(lines); i++ {
-		if strings.TrimRight(lines[i], " \t") == "---" {
-			closeIdx = i
+		trimmed := strings.TrimRight(lines[i], " \t")
+		if trimmed == "---" || trimmed == "..." {
+			endIdx = i
 			break
 		}
 	}
-	if closeIdx < 0 {
-		return frontmatter{}, 0, 0
+	if endIdx == -1 {
+		return nil, 0, 0
 	}
 
-	var fm frontmatter
-	yamlText := strings.Join(lines[1:closeIdx], "\n")
-	var docNode yaml.Node
-	if err := yaml.Unmarshal([]byte(yamlText), &docNode); err == nil {
-		if docNode.Kind == yaml.DocumentNode && len(docNode.Content) > 0 {
-			mapping := docNode.Content[0]
-			if mapping.Kind == yaml.MappingNode {
-				for i := 0; i+1 < len(mapping.Content); i += 2 {
-					kNode := mapping.Content[i]
-					vNode := mapping.Content[i+1]
-					if kNode.Kind != yaml.ScalarNode || vNode.Kind != yaml.ScalarNode {
-						continue
-					}
-					val := strings.TrimSpace(vNode.Value)
-					switch strings.ToLower(strings.TrimSpace(kNode.Value)) {
-					case "summary":
-						fm.summary = val
-					case "created":
-						fm.created = val
-					case "updated":
-						fm.updated = val
-					}
-				}
-			}
-		}
+	fmBody := strings.Join(lines[1:endIdx], "\n")
+	if strings.TrimSpace(fmBody) == "" {
+		return nil, endIdx + 1, endIdx + 1
 	}
 
-	return fm, closeIdx + 1, closeIdx + 1
+	var node yaml.Node
+	if err := yaml.Unmarshal([]byte(fmBody), &node); err != nil {
+		return nil, 0, 0
+	}
+	if node.Kind != yaml.DocumentNode || len(node.Content) == 0 || node.Content[0].Kind != yaml.MappingNode {
+		return nil, 0, 0
+	}
+
+	var fm map[string]any
+	if err := node.Decode(&fm); err != nil {
+		return nil, 0, 0
+	}
+	if len(fm) == 0 {
+		return nil, endIdx + 1, endIdx + 1
+	}
+	return fm, endIdx + 1, endIdx + 1
 }
 
-type headingEntry struct {
-	level int
-	text  string
+func extractFrontmatterString(fm map[string]any, key string) string {
+	if len(fm) == 0 {
+		return ""
+	}
+	val, ok := fm[key]
+	if !ok || val == nil {
+		return ""
+	}
+	switch v := val.(type) {
+	case string:
+		return strings.TrimSpace(v)
+	case fmt.Stringer:
+		return strings.TrimSpace(v.String())
+	case int, int64, uint64, float64, bool:
+		return strings.TrimSpace(fmt.Sprint(v))
+	default:
+		return ""
+	}
 }
 
+func titleFromFilename(normPath string) string {
+	base := path.Base(normPath)
+	ext := path.Ext(base)
+	if strings.EqualFold(ext, ".md") {
+		base = base[:len(base)-len(ext)]
+	}
+	return strings.TrimSpace(base)
+}
+
+// fenceState tracks whether the line scanner is currently inside a CommonMark
+// fenced code block (``` or ~~~).
 type fenceState struct {
 	active bool
 	char   byte
-	count  int
+	length int
 }
 
-func (f *fenceState) update(line string) {
-	if !f.active {
-		if ch, cnt, ok := parseFenceOpen(line); ok {
-			f.active = true
-			f.char = ch
-			f.count = cnt
-		}
-		return
-	}
-	if isFenceClose(line, f.char, f.count) {
-		f.active = false
-		f.char = 0
-		f.count = 0
-	}
-}
-
-func parseBody(docPath string, lines []string, bodyStartIdx int, maxRunes int) (string, []model.Chunk) {
-	var title string
-	var stack []headingEntry
-	var chunks []model.Chunk
-
-	var fence fenceState
-	secStart := bodyStartIdx
-
-	flushSection := func(secEnd int) {
-		if secStart >= secEnd {
-			return
-		}
-		hp := joinHeadingPath(stack)
-		emitted := chunkSection(docPath, hp, lines, secStart, secEnd, maxRunes)
-		chunks = append(chunks, emitted...)
-	}
-
-	for i := bodyStartIdx; i < len(lines); i++ {
-		line := lines[i]
-		wasInFence := fence.active
-		fence.update(line)
-		if wasInFence || fence.active {
-			continue
-		}
-
-		if level, text, ok := parseHeading(line); ok {
-			flushSection(i)
-			if level == 1 && title == "" {
-				title = text
-			}
-			for len(stack) > 0 && stack[len(stack)-1].level >= level {
-				stack = stack[:len(stack)-1]
-			}
-			stack = append(stack, headingEntry{level: level, text: text})
-			secStart = i + 1
-		}
-	}
-	flushSection(len(lines))
-
-	return title, chunks
-}
-
-func joinHeadingPath(stack []headingEntry) string {
-	if len(stack) == 0 {
-		return ""
-	}
-	parts := make([]string, len(stack))
-	for i, h := range stack {
-		parts[i] = h.text
-	}
-	return strings.Join(parts, " > ")
-}
-
-type lineBlock struct {
-	startIdx int // 0-based inclusive
-	endIdx   int // 0-based inclusive
-}
-
-// chunkSection turns lines[secStart:secEnd] into one or more non-empty chunks.
-func chunkSection(docPath, headingPath string, lines []string, secStart, secEnd, maxRunes int) []model.Chunk {
-	start, end, fullContent, ok := trimBlankLines(lines, secStart, secEnd-1)
+// update inspects a single line and updates the fence state.
+// It returns true if the line itself is an opening or closing fence delimiter.
+func (f *fenceState) update(line string) bool {
+	ch, count, rest, ok := parseFenceLine(line)
 	if !ok {
-		return nil
-	}
-	if utf8.RuneCountInString(fullContent) <= maxRunes {
-		return []model.Chunk{makeChunk(docPath, headingPath, start, end, fullContent)}
-	}
-
-	// Level 2: split into atomic blocks on blank-line and code-fence boundaries while keeping fenced code blocks intact.
-	blocks := splitAtomicBlocks(lines, start, end)
-	var out []model.Chunk
-
-	curStart := -1
-	curEnd := -1
-
-	flushCurrent := func() {
-		if curStart < 0 {
-			return
-		}
-		if s, e, content, ok := trimBlankLines(lines, curStart, curEnd); ok {
-			out = append(out, makeChunk(docPath, headingPath, s, e, content))
-		}
-		curStart = -1
-		curEnd = -1
-	}
-
-	for _, blk := range blocks {
-		_, _, blkContent, ok := trimBlankLines(lines, blk.startIdx, blk.endIdx)
-		if !ok {
-			continue
-		}
-		blkRunes := utf8.RuneCountInString(blkContent)
-
-		if blkRunes > maxRunes {
-			flushCurrent()
-			out = append(out, splitBlockByLines(docPath, headingPath, lines, blk.startIdx, blk.endIdx, maxRunes)...)
-			continue
-		}
-
-		if curStart < 0 {
-			curStart = blk.startIdx
-			curEnd = blk.endIdx
-			continue
-		}
-
-		_, _, candidate, _ := trimBlankLines(lines, curStart, blk.endIdx)
-		if utf8.RuneCountInString(candidate) <= maxRunes {
-			curEnd = blk.endIdx
-		} else {
-			flushCurrent()
-			curStart = blk.startIdx
-			curEnd = blk.endIdx
-		}
-	}
-	flushCurrent()
-
-	return out
-}
-
-func splitAtomicBlocks(lines []string, start, end int) []lineBlock {
-	var blocks []lineBlock
-	var fence fenceState
-	blkStart := -1
-
-	for i := start; i <= end; i++ {
-		line := lines[i]
-		wasInFence := fence.active
-		fence.update(line)
-
-		switch {
-		case !wasInFence && fence.active:
-			// Fence opening line starts a dedicated atomic block.
-			if blkStart >= 0 {
-				blocks = append(blocks, lineBlock{startIdx: blkStart, endIdx: i - 1})
-			}
-			blkStart = i
-		case wasInFence && !fence.active:
-			// Fence closing line ends the fence's atomic block.
-			if blkStart < 0 {
-				blkStart = i
-			}
-			blocks = append(blocks, lineBlock{startIdx: blkStart, endIdx: i})
-			blkStart = -1
-		case wasInFence && fence.active:
-			// Inside a fenced code block: keep all lines together.
-			if blkStart < 0 {
-				blkStart = i
-			}
-		default:
-			if strings.TrimSpace(line) == "" {
-				if blkStart >= 0 {
-					blocks = append(blocks, lineBlock{startIdx: blkStart, endIdx: i - 1})
-					blkStart = -1
-				}
-				continue
-			}
-			if blkStart < 0 {
-				blkStart = i
-			}
-		}
-	}
-	if blkStart >= 0 {
-		blocks = append(blocks, lineBlock{startIdx: blkStart, endIdx: end})
-	}
-	return blocks
-}
-
-func splitBlockByLines(docPath, headingPath string, lines []string, start, end, maxRunes int) []model.Chunk {
-	var out []model.Chunk
-	curStart := -1
-	curEnd := -1
-
-	flush := func() {
-		if curStart < 0 {
-			return
-		}
-		if s, e, content, ok := trimBlankLines(lines, curStart, curEnd); ok {
-			out = append(out, makeChunk(docPath, headingPath, s, e, content))
-		}
-		curStart = -1
-		curEnd = -1
-	}
-
-	for i := start; i <= end; i++ {
-		if curStart < 0 {
-			if strings.TrimSpace(lines[i]) == "" {
-				continue
-			}
-			curStart = i
-			curEnd = i
-			continue
-		}
-
-		_, _, candidate, _ := trimBlankLines(lines, curStart, i)
-		if utf8.RuneCountInString(candidate) <= maxRunes {
-			curEnd = i
-		} else {
-			flush()
-			if strings.TrimSpace(lines[i]) != "" {
-				curStart = i
-				curEnd = i
-			}
-		}
-	}
-	flush()
-	return out
-}
-
-// trimBlankLines strips leading and trailing blank lines from lines[start:end+1],
-// returning the adjusted inclusive indices and joined text with line indentation preserved.
-func trimBlankLines(lines []string, start, end int) (int, int, string, bool) {
-	for start <= end && strings.TrimSpace(lines[start]) == "" {
-		start++
-	}
-	for end >= start && strings.TrimSpace(lines[end]) == "" {
-		end--
-	}
-	if start > end {
-		return 0, 0, "", false
-	}
-	return start, end, strings.Join(lines[start:end+1], "\n"), true
-}
-
-func makeChunk(docPath, headingPath string, startIdx, endIdx int, content string) model.Chunk {
-	return model.Chunk{
-		DocPath:     docPath,
-		HeadingPath: headingPath,
-		StartLine:   startIdx + 1,
-		EndLine:     endIdx + 1,
-		Content:     content,
-		ContentHash: sha256Hex([]byte(content)),
-	}
-}
-
-func parseFenceOpen(line string) (byte, int, bool) {
-	i := 0
-	for i < len(line) && i < 3 && line[i] == ' ' {
-		i++
-	}
-	if i >= len(line) {
-		return 0, 0, false
-	}
-	ch := line[i]
-	if ch != '`' && ch != '~' {
-		return 0, 0, false
-	}
-	count := 0
-	for i+count < len(line) && line[i+count] == ch {
-		count++
-	}
-	if count < 3 {
-		return 0, 0, false
-	}
-	rest := line[i+count:]
-	if ch == '`' && strings.ContainsRune(rest, '`') {
-		return 0, 0, false
-	}
-	return ch, count, true
-}
-
-func isFenceClose(line string, ch byte, minCount int) bool {
-	i := 0
-	for i < len(line) && i < 3 && line[i] == ' ' {
-		i++
-	}
-	count := 0
-	for i+count < len(line) && line[i+count] == ch {
-		count++
-	}
-	if count < minCount {
 		return false
 	}
-	for j := i + count; j < len(line); j++ {
-		if line[j] != ' ' && line[j] != '\t' {
+	if !f.active {
+		// Opening backtick fences must not contain backticks in the info string.
+		if ch == '`' && strings.ContainsRune(rest, '`') {
 			return false
 		}
+		f.active = true
+		f.char = ch
+		f.length = count
+		return true
 	}
-	return true
+	// Closing fence: same character, at least as long, only optional trailing spaces/tabs.
+	if ch == f.char && count >= f.length && strings.Trim(rest, " \t") == "" {
+		f.active = false
+		f.char = 0
+		f.length = 0
+		return true
+	}
+	return false
 }
 
-func parseHeading(line string) (int, string, bool) {
+func parseFenceLine(line string) (char byte, count int, rest string, ok bool) {
 	i := 0
 	for i < len(line) && i < 3 && line[i] == ' ' {
 		i++
 	}
-	level := 0
-	for i+level < len(line) && line[i+level] == '#' {
-		level++
+	if i >= len(line) || (line[i] != '`' && line[i] != '~') {
+		return 0, 0, "", false
 	}
-	if level == 0 || level > 6 {
+	ch := line[i]
+	start := i
+	for i < len(line) && line[i] == ch {
+		i++
+	}
+	count = i - start
+	if count < 3 {
+		return 0, 0, "", false
+	}
+	return ch, count, line[i:], true
+}
+
+// parseATXHeading parses a CommonMark ATX heading (# through ######).
+func parseATXHeading(line string) (level int, text string, ok bool) {
+	i := 0
+	for i < len(line) && i < 3 && line[i] == ' ' {
+		i++
+	}
+	start := i
+	for i < len(line) && line[i] == '#' {
+		i++
+	}
+	level = i - start
+	if level < 1 || level > 6 {
 		return 0, "", false
 	}
-	pos := i + level
-	if pos < len(line) && line[pos] != ' ' && line[pos] != '\t' {
+	if i < len(line) && line[i] != ' ' && line[i] != '\t' {
 		return 0, "", false
 	}
-	text := strings.Trim(line[pos:], " \t")
-	// Strip optional CommonMark closing '#' sequence.
-	trimmedHashes := strings.TrimRight(text, "#")
-	if len(trimmedHashes) < len(text) {
-		if trimmedHashes == "" || strings.HasSuffix(trimmedHashes, " ") || strings.HasSuffix(trimmedHashes, "\t") {
-			text = strings.TrimRight(trimmedHashes, " \t")
+	rest := strings.TrimSpace(line[i:])
+	// Strip optional closing sequence of '#' preceded by whitespace.
+	trimmed := strings.TrimRight(rest, "#")
+	if len(trimmed) < len(rest) && (trimmed == "" || trimmed[len(trimmed)-1] == ' ' || trimmed[len(trimmed)-1] == '\t') {
+		rest = strings.TrimSpace(trimmed)
+	}
+	return level, rest, true
+}
+
+func findFirstH1(lines []string, startIdx int) string {
+	var fence fenceState
+	for i := startIdx; i < len(lines); i++ {
+		line := lines[i]
+		if fence.update(line) || fence.active {
+			continue
+		}
+		if level, text, ok := parseATXHeading(line); ok && level == 1 && text != "" {
+			return text
 		}
 	}
-	if text == "" {
-		return 0, "", false
-	}
-	return level, text, true
-}
-
-func fallbackTitle(cleanPath string) string {
-	base := path.Base(cleanPath)
-	ext := path.Ext(base)
-	if strings.EqualFold(ext, ".md") {
-		return base[:len(base)-len(ext)]
-	}
-	return base
-}
-
-func sha256Hex(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
+	return ""
 }

@@ -1,0 +1,40 @@
+{
+  "files_read": [
+    "zhangjunhd-humanities/western_philosophy/FoucaultAndSexuality.md",
+    "zhangjunhd-humanities/western_philosophy/Justice.md",
+    "zhangjunhd-humanities/western_philosophy/PublicPhilosophy.md",
+    "zhangjunhd-humanities/western_philosophy/Schopenhauer4.md",
+    "zhangjunhd-humanities/western_philosophy/TheVirtueOfSelfishness.md",
+    "zhangjunhd-humanities/western_philosophy/kant.md",
+    "zhangjunhd-humanities/western_philosophy/nature.md",
+    "zhangjunhd-humanities/western_philosophy/structuralism.md",
+    "yanglbme-reading/docs/other/2019-03-10.md",
+    "yanglbme-reading/docs/other/2019-03-24.md",
+    "yanglbme-reading/docs/other/2019-04-14.md",
+    "yanglbme-reading/docs/other/2019-04-21.md",
+    "yanglbme-reading/docs/other/2019-04-28.md",
+    "yanglbme-reading/docs/other/2019-05-12.md"
+  ],
+  "labels": [
+    {
+      "path": "yanglbme-reading/docs/other/2019-04-21.md",
+      "qid": "v3_29",
+      "reason": "该文是林奕含《房思琪的初恋乐园》的读书笔记，直接讲述少女房思琪被补习班老师李国华诱奸的真实改编故事，并记录了读者的痛心感触以及林奕含生前采访中关于审美快感、背叛中文抒情传统与艺术是否只是巧言令色的深刻反思。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 5,
+          "quote": "这是一个关于少女房思琪被补习班名师李国华诱奸的故事。",
+          "start_line": 1
+        },
+        {
+          "aspect": "main",
+          "end_line": 65,
+          "quote": "一个真正相信中文的人，他怎么可以背叛这个浩浩汤汤已经超过五千年的语境",
+          "start_line": 7
+        }
+      ]
+    }
+  ]
+}

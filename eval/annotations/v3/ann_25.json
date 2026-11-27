@@ -1,0 +1,136 @@
+{
+  "files_read": [
+    "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+    "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+    "halfrost/contents/Protocol/QUIC_start.md",
+    "halfrost/contents/Protocol/TLS1.3_start.md",
+    "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+    "halfrost/contents/Protocol/TLS_1.3_Alert_Protocol.md",
+    "halfrost/contents/Protocol/TLS_1.3_Backward_Compatibility.md",
+    "halfrost/contents/Protocol/TLS_1.3_Implementation_Notes.md",
+    "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+    "halfrost/contents/Protocol/TLS_1.3_RFC8446.md",
+    "halfrost/contents/Protocol/TLS_1.3_Record_Protocol.md",
+    "halfrost/contents/Protocol/TLS_ALPN.md"
+  ],
+  "labels": [
+    {
+      "path": "halfrost/contents/Protocol/TLS_1.3_0-RTT.md",
+      "qid": "v3_53",
+      "reason": "专门详细讲解 TLS 1.3 0-RTT 数据引入的两类重放攻击威胁（简单复制重放与多 zone 重试导致重复）以及三种反重放防御机制（Single-Use Tickets、Client Hello Recording、Freshness Checks），直接完整回答了问题。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "replay_risks",
+          "end_line": 19,
+          "quote": "TLS不为 0-RTT 数据提供固有的重放保护",
+          "start_line": 8
+        },
+        {
+          "aspect": "anti_replay",
+          "end_line": 30,
+          "quote": "最简单的防重放防御形式是 Server 只允许使用一次会话 ticket",
+          "start_line": 22
+        },
+        {
+          "aspect": "anti_replay",
+          "end_line": 54,
+          "quote": "另一种反重放形式是记录从 ClientHello 派生的唯一值",
+          "start_line": 34
+        },
+        {
+          "aspect": "anti_replay",
+          "end_line": 80,
+          "quote": "确定 ClientHello 是否是最近合理地发送",
+          "start_line": 57
+        }
+      ]
+    },
+    {
+      "path": "halfrost/contents/Protocol/TLS_1.3_Introduction.md",
+      "qid": "v3_53",
+      "reason": "第 2.3 节介绍了 TLS 1.3 0-RTT 的工作原理与消息流程，并简要指出 0-RTT 缺乏前向安全性且无法在多连接间防止重放攻击，但未展开具体防御机制，属于背景补充文档。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "replay_risks",
+          "end_line": 271,
+          "quote": "在多个连接之间不能保证不存在重放攻击",
+          "start_line": 228
+        }
+      ]
+    },
+    {
+      "path": "halfrost/contents/Protocol/TLS1.3_start.md",
+      "qid": "v3_53",
+      "reason": "Nginx 部署 TLS 1.3 的实战文档末尾补充了开启 0-RTT 及添加 Early-Data 请求头通知后端以防止重放攻击的配置示例，可作工程实践补充参考。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "anti_replay",
+          "end_line": 463,
+          "quote": "另外还建议添加 Early-Data 头告知后端, 防止重放攻击",
+          "start_line": 447
+        }
+      ]
+    },
+    {
+      "path": "halfrost/contents/Protocol/Protocol-buffers-encode.md",
+      "qid": "v3_55",
+      "reason": "系统讲解 Protobuf 的编码与压缩原理（Base 128 Varints、Tag-Value/TLV、Zigzag 有符号整数编码、未压缩浮点、Packed Repeated Fields、省略未设值的 optional 字段）及其反序列化性能、体积与非自描述二进制等优缺点取舍，是 multi_doc 对比题中 Protobuf 侧的核心必需篇目。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "encoding_compression",
+          "end_line": 783,
+          "quote": "Varint 是一种紧凑的表示数字的方法",
+          "start_line": 392
+        },
+        {
+          "aspect": "decoding_performance",
+          "end_line": 865,
+          "quote": "更快的反序列化速度，提高 20 - 100 倍",
+          "start_line": 793
+        },
+        {
+          "aspect": "encoding_compression",
+          "end_line": 880,
+          "quote": "利用 varint 原理压缩数据以后，二进制数据非常紧凑",
+          "start_line": 868
+        }
+      ]
+    },
+    {
+      "path": "halfrost/contents/Protocol/Protocol-buffers-decode.md",
+      "qid": "v3_55",
+      "reason": "从源码层面剖析 Protobuf 的序列化与反序列化实现，并在小结和性能分析章节总结了 Varint/Zigzag 压缩、TLV 直接二进制流读取、基于长度跳过字段、以及数字与字符串场景下序列化/反序列化性能差异等设计取舍，是 multi_doc 对比题中 Protobuf 解码读取性能侧的核心篇目。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "encoding_compression",
+          "end_line": 639,
+          "quote": "采用 Varint、Zigzag 方法，压缩 int 型整数和带符号的整数",
+          "start_line": 631
+        },
+        {
+          "aspect": "decoding_performance",
+          "end_line": 1065,
+          "quote": "反序列化直接读取二进制字节数据流，反序列化就是 encode 的反过程",
+          "start_line": 1060
+        },
+        {
+          "aspect": "decoding_performance",
+          "end_line": 1092,
+          "quote": "Protobuf 在正文前有一个大小或者长度的标记",
+          "start_line": 1068
+        },
+        {
+          "aspect": "decoding_performance",
+          "end_line": 1111,
+          "quote": "相同数据，传输的数据量比 JSON 小",
+          "start_line": 1094
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "files_read": [
+    "biology-en/docs/manuscript/unit_IX/endocrine_signaling.md",
+    "biology-en/docs/manuscript/unit_V/population_genetics.md",
+    "biology-en/docs/manuscript/unit_VI/unit_intro.md",
+    "biology-en/docs/manuscript/unit_VII/unit_intro.md",
+    "biology-en/docs/manuscript/unit_X/biodiversity_and_food_webs.md",
+    "biology-en/docs/manuscript/unit_X/unit_intro.md",
+    "yihui-en/content/en/2022-01-05-knitr-news.md",
+    "yihui-en/content/en/2022-05-19-tinytex-full.md",
+    "yihui-en/content/en/2022-12-21-github-discussion.md",
+    "yihui-en/content/en/2023-01-05-knitr-stringr.md",
+    "yihui-en/content/en/2023-02-07-js-shiny.md",
+    "yihui-en/content/en/2023-04-12-get-objects.md",
+    "yihui-en/content/en/2023-05-26-hugo-112.md",
+    "yihui-en/content/en/2023-08-28-css-scrollbar.md",
+    "yihui-en/content/en/2023-09-14-auto-fullwidth.md"
+  ],
+  "labels": [
+    {
+      "path": "biology-en/docs/manuscript/unit_IX/endocrine_signaling.md",
+      "qid": "v3_49",
+      "reason": "系统讲解了人体内分泌系统的激素分类与信号传导机制（膜受体与核受体、载体蛋白、胰岛素/胰高血糖素/瘦素/脂联素/GLP-1等），以及下丘脑-垂体轴（HPA、HPT、HPG、GH/IGF-1）的负反馈与正反馈调节和内环境稳态维持机制，直接完整回答该题。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "hormone_signaling",
+          "end_line": 99,
+          "quote": "Membrane receptor signaling (peptides",
+          "start_line": 43
+        },
+        {
+          "aspect": "hormone_signaling",
+          "end_line": 480,
+          "quote": "**Normal fasting blood glucose:** 4.0",
+          "start_line": 373
+        },
+        {
+          "aspect": "hormone_signaling",
+          "end_line": 735,
+          "quote": "Hierarchical hypothalamic-pituitary",
+          "start_line": 729
+        },
+        {
+          "aspect": "feedback_regulation",
+          "end_line": 176,
+          "quote": "The hypothalamus serves as the master",
+          "start_line": 141
+        },
+        {
+          "aspect": "feedback_regulation",
+          "end_line": 265,
+          "quote": "**Negative feedback** operates at two",
+          "start_line": 235
+        },
+        {
+          "aspect": "feedback_regulation",
+          "end_line": 352,
+          "quote": "Proportional error correction toward",
+          "start_line": 320
+        },
+        {
+          "aspect": "feedback_regulation",
+          "end_line": 367,
+          "quote": "switches from negative to positive",
+          "start_line": 355
+        },
+        {
+          "aspect": "feedback_regulation",
+          "end_line": 542,
+          "quote": "GH binds the GH receptor",
+          "start_line": 517
+        },
+        {
+          "aspect": "feedback_regulation",
+          "end_line": 735,
+          "quote": "Hierarchical hypothalamic-pituitary",
+          "start_line": 729
+        }
+      ]
+    },
+    {
+      "path": "yihui-en/content/en/2023-08-28-css-scrollbar.md",
+      "qid": "v3_50",
+      "reason": "谢益辉专门针对网页代码块横向滚动条阅读体验差的问题，分享了通过 CSS 默认在小屏硬换行、大屏通过 @media 取消默认换行并在 pre:hover 时自动展开换行的简单技巧，直接精准回答该题。",
+      "relevance": "must",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 52,
+          "quote": "Hard-wrap the content inside code",
+          "start_line": 12
+        }
+      ]
+    },
+    {
+      "path": "yihui-en/content/en/2023-09-14-auto-fullwidth.md",
+      "qid": "v3_50",
+      "reason": "谢益辉在另一篇英文博文中介绍了用 JS 检测代码块是否出现横向滚动条（scrollWidth > offsetWidth）并自动添加 fullwidth CSS 类将其拉宽的方案，可作为解决代码块横向滚动问题的补充参考，但非题干所指的纯 CSS 简单小技巧。",
+      "relevance": "nice",
+      "spans": [
+        {
+          "aspect": "main",
+          "end_line": 39,
+          "quote": "has a horizontal scrollbar, and we",
+          "start_line": 7
+        }
+      ]
+    }
+  ]
+}

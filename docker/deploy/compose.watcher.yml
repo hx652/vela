@@ -1,0 +1,35 @@
+# Optional lightweight watcher overlay for knowledge bases that want automatic
+# git commit + vela sync after a quiet debounce window (default 30s).
+#
+# Usage (combined with docker/deploy/compose.yml):
+#   docker compose -f docker/deploy/compose.yml -f docker/deploy/compose.watcher.yml \
+#     --env-file /path/to/kb/.vela.env up -d --build
+#
+services:
+  watcher:
+    build:
+      context: ./watcher
+      dockerfile: Dockerfile
+    image: vela-watcher:v2
+    user: "${UID:-1000}:${GID:-1000}"
+    init: true
+    restart: unless-stopped
+    environment:
+      KB_PATH: /kb
+      VELA_SYNC_URL: http://vela:8182/sync
+      KB_DEBOUNCE_MS: ${KB_DEBOUNCE_MS:-30000}
+      KB_AUTO_COMMIT: ${KB_AUTO_COMMIT:-true}
+    volumes:
+      - "${KB_ROOT:?KB_ROOT must point to a Markdown directory}:/kb"
+      - /etc/localtime:/etc/localtime:ro
+      - type: bind
+        source: ${HOME}/.gitconfig
+        target: /etc/gitconfig
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - default
+    depends_on:
+      vela:
+        condition: service_healthy
