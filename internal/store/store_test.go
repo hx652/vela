@@ -43,6 +43,9 @@ func TestOpenCloseAndEmptyLoadAll(t *testing.T) {
 	if len(docs) != 0 || len(chunks) != 0 || len(links) != 0 {
 		t.Fatalf("expected empty slices, got docs=%d chunks=%d links=%d", len(docs), len(chunks), len(links))
 	}
+	if store.SchemaVersion != 3 {
+		t.Fatalf("expected store.SchemaVersion=3, got %d", store.SchemaVersion)
+	}
 	if meta.SchemaVersion != store.SchemaVersion {
 		t.Fatalf("expected SchemaVersion=%d, got %d", store.SchemaVersion, meta.SchemaVersion)
 	}
@@ -91,6 +94,7 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 		},
 		MtimeUnixNano: 1700000000123456789,
 		Size:          512,
+		TotalLines:    20,
 	}
 	docB := model.Document{
 		Path:          "notes/b.md",
@@ -100,6 +104,7 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 		Frontmatter:   nil,
 		MtimeUnixNano: 1700000000999999999,
 		Size:          128,
+		TotalLines:    10,
 	}
 
 	embA0 := []float32{
@@ -237,6 +242,7 @@ func TestApplyDiffInsertUpdateDeleteAndReload(t *testing.T) {
 	docAUpdated.ContentHash = "hash-a-2"
 	docAUpdated.Title = "Doc A Revised"
 	docAUpdated.Frontmatter = map[string]any{"status": "published"}
+	docAUpdated.TotalLines = 42
 
 	diff2 := store.Diff{
 		DeletePaths: []string{"notes/b.md"},
@@ -439,11 +445,86 @@ func TestOpenResetsIncompatibleSchemaVersion(t *testing.T) {
 		t.Fatalf("expected SchemaVersion=%d after reset, got %d", store.SchemaVersion, meta.SchemaVersion)
 	}
 
-	// Verify v2 writes work on the recreated schema.
+	// Verify current schema writes work on the recreated schema.
 	if err := s.ApplyDiff(ctx, store.Diff{
-		UpsertDocs: []model.Document{{Path: "fresh.md", ContentHash: "h", Title: "Fresh"}},
+		UpsertDocs: []model.Document{{Path: "fresh.md", ContentHash: "h", Title: "Fresh", TotalLines: 15}},
 	}); err != nil {
 		t.Fatalf("ApplyDiff after schema reset failed: %v", err)
+	}
+}
+
+func TestOpenResetsV2SchemaToV3(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "v2.db")
+
+	// Simulate an existing v2 cache DB whose documents table lacks total_lines.
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("raw sql.Open failed: %v", err)
+	}
+	setup := []string{
+		`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+		`INSERT INTO meta (key, value) VALUES ('schema_version', '2');`,
+		`INSERT INTO meta (key, value) VALUES ('vault_root', '/old/v2');`,
+		`CREATE TABLE documents (
+			path             TEXT PRIMARY KEY,
+			content_hash     TEXT NOT NULL,
+			title            TEXT NOT NULL,
+			summary          TEXT NOT NULL,
+			frontmatter_json TEXT NOT NULL,
+			mtime_unix_nano  INTEGER NOT NULL,
+			size             INTEGER NOT NULL
+		);`,
+		`INSERT INTO documents (path, content_hash, title, summary, frontmatter_json, mtime_unix_nano, size)
+		 VALUES ('legacy.md', 'h1', 'Legacy', '', '{}', 100, 10);`,
+		`CREATE TABLE chunks (id INTEGER PRIMARY KEY AUTOINCREMENT, doc_path TEXT NOT NULL);`,
+		`CREATE TABLE links (from_path TEXT NOT NULL, to_path TEXT NOT NULL, context_line TEXT NOT NULL);`,
+	}
+	for _, stmt := range setup {
+		if _, err := rawDB.Exec(stmt); err != nil {
+			t.Fatalf("v2 setup %q failed: %v", stmt, err)
+		}
+	}
+	if err := rawDB.Close(); err != nil {
+		t.Fatalf("raw Close failed: %v", err)
+	}
+
+	s, err := store.Open(dbPath)
+	if err != nil {
+		t.Fatalf("store.Open on v2 db failed: %v", err)
+	}
+	defer s.Close()
+
+	docs, chunks, links, meta, err := s.LoadAll(ctx)
+	if err != nil {
+		t.Fatalf("LoadAll on reset v2 db failed: %v", err)
+	}
+	if len(docs) != 0 || len(chunks) != 0 || len(links) != 0 {
+		t.Fatalf("expected empty tables after v2->v3 reset, got docs=%d chunks=%d links=%d", len(docs), len(chunks), len(links))
+	}
+	if meta.SchemaVersion != 3 {
+		t.Fatalf("expected SchemaVersion=3 after v2 reset, got %d", meta.SchemaVersion)
+	}
+	if meta.VaultRoot != "" {
+		t.Fatalf("expected old v2 meta cleared on reset, got VaultRoot=%q", meta.VaultRoot)
+	}
+
+	// Verify v3 total_lines column works after rebuild.
+	want := model.Document{
+		Path:        "rebuilt.md",
+		ContentHash: "h3",
+		Title:       "Rebuilt",
+		TotalLines:  88,
+	}
+	if err := s.ApplyDiff(ctx, store.Diff{UpsertDocs: []model.Document{want}}); err != nil {
+		t.Fatalf("ApplyDiff after v2->v3 reset failed: %v", err)
+	}
+	docs, _, _, _, err = s.LoadAll(ctx)
+	if err != nil {
+		t.Fatalf("LoadAll after v3 write failed: %v", err)
+	}
+	if len(docs) != 1 || docs[0].TotalLines != 88 {
+		t.Fatalf("expected TotalLines=88 after v2->v3 rebuild, got %+v", docs)
 	}
 }
 
@@ -474,6 +555,9 @@ func TestOpenResetsMissingSchemaVersionRow(t *testing.T) {
 	_, _, _, meta, err := s.LoadAll(ctx)
 	if err != nil {
 		t.Fatalf("LoadAll failed: %v", err)
+	}
+	if store.SchemaVersion != 3 {
+		t.Fatalf("expected store.SchemaVersion=3, got %d", store.SchemaVersion)
 	}
 	if meta.SchemaVersion != store.SchemaVersion {
 		t.Fatalf("expected SchemaVersion=%d, got %d", store.SchemaVersion, meta.SchemaVersion)

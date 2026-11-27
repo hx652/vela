@@ -27,7 +27,7 @@ import (
 // SchemaVersion is the current SQLite schema version managed by this package.
 // Databases with a different or missing schema version are dropped and recreated
 // on Open because the SQLite database is a rebuildable cache.
-const SchemaVersion = 2
+const SchemaVersion = 3
 
 const (
 	metaKeySchemaVersion    = "schema_version"
@@ -304,7 +304,8 @@ var schemaDDL = []string{
 		summary          TEXT NOT NULL,
 		frontmatter_json TEXT NOT NULL,
 		mtime_unix_nano  INTEGER NOT NULL,
-		size             INTEGER NOT NULL
+		size             INTEGER NOT NULL,
+		total_lines      INTEGER NOT NULL DEFAULT 0
 	);`,
 	`CREATE TABLE IF NOT EXISTS chunks (
 		id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -373,7 +374,7 @@ func loadMeta(ctx context.Context, tx *sql.Tx) (model.Meta, error) {
 
 func loadDocuments(ctx context.Context, tx *sql.Tx) ([]model.Document, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT path, content_hash, title, summary, frontmatter_json, mtime_unix_nano, size
+		SELECT path, content_hash, title, summary, frontmatter_json, mtime_unix_nano, size, total_lines
 		FROM documents
 		ORDER BY path
 	`)
@@ -388,7 +389,7 @@ func loadDocuments(ctx context.Context, tx *sql.Tx) ([]model.Document, error) {
 		var fmJSON string
 		if err := rows.Scan(
 			&d.Path, &d.ContentHash, &d.Title, &d.Summary,
-			&fmJSON, &d.MtimeUnixNano, &d.Size,
+			&fmJSON, &d.MtimeUnixNano, &d.Size, &d.TotalLines,
 		); err != nil {
 			return nil, fmt.Errorf("store: scan document: %w", err)
 		}
@@ -490,15 +491,16 @@ func applyUpsertDocs(ctx context.Context, tx *sql.Tx, docs []model.Document) err
 		return nil
 	}
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO documents (path, content_hash, title, summary, frontmatter_json, mtime_unix_nano, size)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO documents (path, content_hash, title, summary, frontmatter_json, mtime_unix_nano, size, total_lines)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(path) DO UPDATE SET
 			content_hash     = excluded.content_hash,
 			title            = excluded.title,
 			summary          = excluded.summary,
 			frontmatter_json = excluded.frontmatter_json,
 			mtime_unix_nano  = excluded.mtime_unix_nano,
-			size             = excluded.size
+			size             = excluded.size,
+			total_lines      = excluded.total_lines
 	`)
 	if err != nil {
 		return fmt.Errorf("store: prepare upsert document: %w", err)
@@ -514,7 +516,7 @@ func applyUpsertDocs(ctx context.Context, tx *sql.Tx, docs []model.Document) err
 			return fmt.Errorf("store: encode frontmatter for %q: %w", d.Path, err)
 		}
 		if _, err := stmt.ExecContext(
-			ctx, d.Path, d.ContentHash, d.Title, d.Summary, fmJSON, d.MtimeUnixNano, d.Size,
+			ctx, d.Path, d.ContentHash, d.Title, d.Summary, fmJSON, d.MtimeUnixNano, d.Size, d.TotalLines,
 		); err != nil {
 			return fmt.Errorf("store: upsert document %q: %w", d.Path, err)
 		}
