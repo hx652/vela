@@ -63,7 +63,7 @@ func TestIgnoreMatcherRules(t *testing.T) {
 	}
 }
 
-func TestEngineIgnoreViaFileAndCLIFlags(t *testing.T) {
+func TestEngineIgnoreViaVelaIgnoreFile(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 
@@ -78,9 +78,9 @@ func TestEngineIgnoreViaFileAndCLIFlags(t *testing.T) {
 		}
 	}
 
-	writeFile(".velaignore", "# KB ignore rules\nAGENTS.md\ndocker/\nassets/\n")
+	writeFile(".velaignore", "# KB ignore rules\n/AGENTS.md\n/CLAUDE.md\n/docker/\n/assets/\n")
 	writeFile("AGENTS.md", "# Collaboration Rules\nDo not index me.")
-	writeFile("CLAUDE.md", "# Claude Rules\nExcluded via CLI flag.")
+	writeFile("CLAUDE.md", "# Claude Rules\nDo not index me.")
 	writeFile("docker/README.md", "# Docker Infra\nExcluded dir.")
 	writeFile("assets/image.png", "binary-bytes")
 	writeFile("assets/readme.md", "# Asset Note\nExcluded dir.")
@@ -93,9 +93,8 @@ func TestEngineIgnoreViaFileAndCLIFlags(t *testing.T) {
 	defer st.Close()
 
 	eng, err := New(ctx, Config{
-		RootDir:        root,
-		Store:          st,
-		IgnorePatterns: []string{"CLAUDE.md"},
+		RootDir: root,
+		Store:   st,
 	})
 	if err != nil {
 		t.Fatalf("engine.New: %v", err)

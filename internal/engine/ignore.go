@@ -23,8 +23,8 @@ type ignoreRule struct {
 	anchored bool
 }
 
-// ignoreMatcher evaluates combined CLI --ignore and .velaignore patterns
-// against normalized slash-separated relative paths.
+// ignoreMatcher evaluates .velaignore patterns against normalized
+// slash-separated relative paths.
 type ignoreMatcher struct {
 	rules []ignoreRule
 }
@@ -58,12 +58,11 @@ func newIgnoreMatcher(patterns []string) (*ignoreMatcher, error) {
 	return &ignoreMatcher{rules: rules}, nil
 }
 
-// loadIgnoreMatcher reads optional .velaignore from rootFS and merges it with
-// static CLI IgnorePatterns. Reading on demand means edits to .velaignore take
-// effect on the next sync/status/get without restarting vela serve.
+// loadIgnoreMatcher reads optional .velaignore from rootFS.
+// Reading on demand means edits to .velaignore take effect on the next
+// sync/status/get without restarting vela serve.
 func (e *Engine) loadIgnoreMatcher() (*ignoreMatcher, error) {
-	patterns := make([]string, 0, len(e.ignorePatterns)+8)
-	patterns = append(patterns, e.ignorePatterns...)
+	var patterns []string
 
 	if e.rootFS != nil {
 		// Stat before Open so non-regular files (such as FIFOs or directories)

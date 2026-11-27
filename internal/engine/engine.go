@@ -56,9 +56,6 @@ type Config struct {
 	// SearchResult.LowConfidence is flagged. Values <= 0 default to 0.25;
 	// values > 1 (or NaN) are rejected by New.
 	LowConfidenceThreshold float64
-	// IgnorePatterns specifies optional path/directory/glob ignore patterns
-	// merged with any .velaignore file in RootDir.
-	IgnorePatterns []string
 }
 
 // Engine owns the live index snapshot and coordinates all read and sync operations.
@@ -70,7 +67,6 @@ type Engine struct {
 	embedder               Embedder
 	reranker               Reranker
 	lowConfidenceThreshold float64
-	ignorePatterns         []string
 
 	snap atomic.Pointer[engineSnapshot]
 
@@ -134,10 +130,6 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 		lowConfThresh = defaultLowConfThresh
 	}
 
-	if _, err := newIgnoreMatcher(cfg.IgnorePatterns); err != nil {
-		return nil, fmt.Errorf("engine: invalid IgnorePatterns: %w", err)
-	}
-
 	rootFS, err := os.OpenRoot(rootReal)
 	if err != nil {
 		return nil, fmt.Errorf("engine: open root %q: %w", rootReal, err)
@@ -152,7 +144,6 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 		embedder:               cfg.Embedder,
 		reranker:               cfg.Reranker,
 		lowConfidenceThreshold: lowConfThresh,
-		ignorePatterns:         append([]string(nil), cfg.IgnorePatterns...),
 		runCtx:                 runCtx,
 		runCancel:              runCancel,
 	}
