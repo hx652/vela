@@ -454,9 +454,9 @@ func TestMCPLifecycleAndTools(t *testing.T) {
 		}
 		decodeBody(t, rec, &resp)
 
-		got := make(map[string]bool)
+		got := make(map[string]string)
 		for _, tool := range resp.Result.Tools {
-			got[tool.Name] = true
+			got[tool.Name] = tool.Description
 			if tool.Description == "" {
 				t.Errorf("tool %q has empty description", tool.Name)
 			}
@@ -464,16 +464,32 @@ func TestMCPLifecycleAndTools(t *testing.T) {
 				t.Errorf("tool %q inputSchema.type = %v, want object", tool.Name, tool.InputSchema["type"])
 			}
 		}
-		if got["sync"] {
+		if _, ok := got["sync"]; ok {
 			t.Fatalf("tools/list must never expose sync")
 		}
 		for _, want := range []string{"list", "search", "get", "status"} {
-			if !got[want] {
+			if _, ok := got[want]; !ok {
 				t.Errorf("tools/list missing expected tool %q", want)
 			}
 		}
 		if len(got) != 4 {
 			t.Fatalf("tools/list count = %d, want 4 (%v)", len(got), got)
+		}
+
+		searchDescLower := strings.ToLower(got["search"])
+		for _, phrase := range []string{
+			"summary",
+			"total_lines",
+			"snippet",
+			"other_locations",
+			"not exhaustive",
+			"get",
+			"confidence_calibrated",
+			"reranker",
+		} {
+			if !strings.Contains(searchDescLower, phrase) {
+				t.Errorf("search tool description missing %q: %q", phrase, got["search"])
+			}
 		}
 	})
 
