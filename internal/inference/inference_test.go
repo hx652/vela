@@ -79,6 +79,29 @@ func TestNewEmbedClientValidationAndFingerprint(t *testing.T) {
 	if cCustom.Fingerprint() != "custom-fp-v1" {
 		t.Fatalf("Fingerprint() = %q, want custom-fp-v1", cCustom.Fingerprint())
 	}
+
+	// Prefixes containing delimiter characters ('|') must not collide.
+	cPipe1, err := inference.NewEmbedClient(inference.EmbedConfig{
+		BaseURL:     "http://localhost:8080",
+		Model:       "bge-m3",
+		QueryPrefix: "a|b",
+		DocPrefix:   "c",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	cPipe2, err := inference.NewEmbedClient(inference.EmbedConfig{
+		BaseURL:     "http://localhost:8080",
+		Model:       "bge-m3",
+		QueryPrefix: "a",
+		DocPrefix:   "b|c",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cPipe1.Fingerprint() == cPipe2.Fingerprint() {
+		t.Fatalf("expected distinct fingerprints when '|' shifts between QueryPrefix and DocPrefix, both got %q", cPipe1.Fingerprint())
+	}
 }
 
 func TestEmbedQueryAndDocumentsBatchingOrderPrefixAndNormalization(t *testing.T) {
@@ -246,6 +269,31 @@ func TestEmbedFailFastErrors(t *testing.T) {
 			name:   "index out of range",
 			status: http.StatusOK,
 			body:   `{"data":[{"index":5,"embedding":[1, 2]}]}`,
+		},
+		{
+			name:   "missing index",
+			status: http.StatusOK,
+			body:   `{"data":[{"embedding":[1, 2]}]}`,
+		},
+		{
+			name:   "null index",
+			status: http.StatusOK,
+			body:   `{"data":[{"index":null,"embedding":[1, 2]}]}`,
+		},
+		{
+			name:   "null embedding element",
+			status: http.StatusOK,
+			body:   `{"data":[{"index":0,"embedding":[1.0, null]}]}`,
+		},
+		{
+			name:   "trailing json object",
+			status: http.StatusOK,
+			body:   `{"data":[{"index":0,"embedding":[1.0, 2.0]}]}{"extra":true}`,
+		},
+		{
+			name:   "trailing non-json garbage",
+			status: http.StatusOK,
+			body:   `{"data":[{"index":0,"embedding":[1.0, 2.0]}]}garbage`,
 		},
 	}
 
@@ -432,6 +480,31 @@ func TestRerankFailFastErrors(t *testing.T) {
 			name:   "invalid json NaN",
 			status: http.StatusOK,
 			body:   `{"results":[{"index":0,"relevance_score":NaN},{"index":1,"relevance_score":1.0}]}`,
+		},
+		{
+			name:   "missing index",
+			status: http.StatusOK,
+			body:   `{"results":[{"relevance_score":1.0},{"index":1,"relevance_score":2.0}]}`,
+		},
+		{
+			name:   "null index",
+			status: http.StatusOK,
+			body:   `{"results":[{"index":null,"relevance_score":1.0},{"index":1,"relevance_score":2.0}]}`,
+		},
+		{
+			name:   "missing relevance_score",
+			status: http.StatusOK,
+			body:   `{"results":[{"index":0},{"index":1,"relevance_score":2.0}]}`,
+		},
+		{
+			name:   "null relevance_score",
+			status: http.StatusOK,
+			body:   `{"results":[{"index":0,"relevance_score":null},{"index":1,"relevance_score":2.0}]}`,
+		},
+		{
+			name:   "trailing json garbage",
+			status: http.StatusOK,
+			body:   `{"results":[{"index":0,"relevance_score":1.0},{"index":1,"relevance_score":2.0}]}extra`,
 		},
 	}
 

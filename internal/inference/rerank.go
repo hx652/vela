@@ -49,8 +49,8 @@ type rerankResponse struct {
 }
 
 type rerankItem struct {
-	Index          int     `json:"index"`
-	RelevanceScore float64 `json:"relevance_score"`
+	Index          *int     `json:"index"`
+	RelevanceScore *float64 `json:"relevance_score"`
 }
 
 // NewRerankClient validates cfg strictly and constructs a RerankClient.
@@ -121,23 +121,30 @@ func (c *RerankClient) Rerank(ctx context.Context, query string, documents []str
 	scores := make([]float64, len(documents))
 	seen := make([]bool, len(documents))
 
-	for _, item := range resp.Results {
-		if item.Index < 0 || item.Index >= len(documents) {
-			return nil, fmt.Errorf("rerank response index out of range: %d (document count %d)", item.Index, len(documents))
+	for i, item := range resp.Results {
+		if item.Index == nil {
+			return nil, fmt.Errorf("rerank response missing index at position %d", i)
 		}
-		if seen[item.Index] {
-			return nil, fmt.Errorf("rerank response duplicate index: %d", item.Index)
+		idx := *item.Index
+		if idx < 0 || idx >= len(documents) {
+			return nil, fmt.Errorf("rerank response index out of range: %d (document count %d)", idx, len(documents))
 		}
-		if math.IsNaN(item.RelevanceScore) || math.IsInf(item.RelevanceScore, 0) {
-			return nil, fmt.Errorf("rerank response non-finite score at index %d", item.Index)
+		if seen[idx] {
+			return nil, fmt.Errorf("rerank response duplicate index: %d", idx)
 		}
-		seen[item.Index] = true
+		if item.RelevanceScore == nil {
+			return nil, fmt.Errorf("rerank response missing relevance_score at index %d", idx)
+		}
+		score := *item.RelevanceScore
+		if math.IsNaN(score) || math.IsInf(score, 0) {
+			return nil, fmt.Errorf("rerank response non-finite score at index %d", idx)
+		}
+		seen[idx] = true
 
-		score := item.RelevanceScore
 		if c.scoreMode == ScoreModeSigmoid {
 			score = sigmoid(score)
 		}
-		scores[item.Index] = score
+		scores[idx] = score
 	}
 
 	return scores, nil

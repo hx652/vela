@@ -49,14 +49,15 @@ type embedResponse struct {
 }
 
 type embedItem struct {
-	Index     int       `json:"index"`
-	Embedding []float64 `json:"embedding"`
+	Index     *int       `json:"index"`
+	Embedding []*float64 `json:"embedding"`
 }
 
 // NewEmbedClient validates cfg strictly and constructs an EmbedClient.
 // It fails fast if BaseURL or Model is missing/invalid, or if BatchSize or Timeout is negative.
 // Default BatchSize is 32 and default Timeout is 30s. When Fingerprint is empty, a
-// deterministic SHA-256 fingerprint is derived from BaseURL|Model|QueryPrefix|DocPrefix.
+// deterministic SHA-256 fingerprint is derived from BaseURL, Model, QueryPrefix, and DocPrefix
+// using length-prefixed encoding.
 func NewEmbedClient(cfg EmbedConfig) (*EmbedClient, error) {
 	// Input validation.
 	baseURL, err := validateBaseURL(cfg.BaseURL)
@@ -84,7 +85,12 @@ func NewEmbedClient(cfg EmbedConfig) (*EmbedClient, error) {
 
 	fingerprint := strings.TrimSpace(cfg.Fingerprint)
 	if fingerprint == "" {
-		raw := baseURL + "|" + modelName + "|" + cfg.QueryPrefix + "|" + cfg.DocPrefix
+		raw := fmt.Sprintf("%d:%s|%d:%s|%d:%s|%d:%s",
+			len(baseURL), baseURL,
+			len(modelName), modelName,
+			len(cfg.QueryPrefix), cfg.QueryPrefix,
+			len(cfg.DocPrefix), cfg.DocPrefix,
+		)
 		fingerprint = model.SHA256Hex([]byte(raw))
 	}
 
@@ -192,37 +198,45 @@ func (c *EmbedClient) embedBatch(ctx context.Context, batch []string) ([][]float
 	seen := make([]bool, len(batch))
 	expectedDim := 0
 
-	for _, item := range resp.Data {
-		if item.Index < 0 || item.Index >= len(batch) {
-			return nil, fmt.Errorf("embedding response index out of range: %d (batch size %d)", item.Index, len(batch))
+	for i, item := range resp.Data {
+		if item.Index == nil {
+			return nil, fmt.Errorf("embedding response missing index at position %d", i)
 		}
-		if seen[item.Index] {
-			return nil, fmt.Errorf("embedding response duplicate index: %d", item.Index)
+		idx := *item.Index
+		if idx < 0 || idx >= len(batch) {
+			return nil, fmt.Errorf("embedding response index out of range: %d (batch size %d)", idx, len(batch))
 		}
-		seen[item.Index] = true
+		if seen[idx] {
+			return nil, fmt.Errorf("embedding response duplicate index: %d", idx)
+		}
+		seen[idx] = true
 
 		vec, err := normalizeVector(item.Embedding)
 		if err != nil {
-			return nil, fmt.Errorf("embedding item %d: %w", item.Index, err)
+			return nil, fmt.Errorf("embedding item %d: %w", idx, err)
 		}
 		if expectedDim == 0 {
 			expectedDim = len(vec)
 		} else if len(vec) != expectedDim {
-			return nil, fmt.Errorf("embedding item %d dimension mismatch: got %d, want %d", item.Index, len(vec), expectedDim)
+			return nil, fmt.Errorf("embedding item %d dimension mismatch: got %d, want %d", idx, len(vec), expectedDim)
 		}
-		ordered[item.Index] = vec
+		ordered[idx] = vec
 	}
 
 	return ordered, nil
 }
 
-func normalizeVector(raw []float64) ([]float32, error) {
+func normalizeVector(raw []*float64) ([]float32, error) {
 	if len(raw) == 0 {
 		return nil, fmt.Errorf("empty embedding vector")
 	}
 
 	var sumSq float64
-	for i, v := range raw {
+	for i, ptr := range raw {
+		if ptr == nil {
+			return nil, fmt.Errorf("null value at dim %d", i)
+		}
+		v := *ptr
 		if math.IsNaN(v) || math.IsInf(v, 0) {
 			return nil, fmt.Errorf("non-finite value at dim %d", i)
 		}
@@ -239,8 +253,8 @@ func normalizeVector(raw []float64) ([]float32, error) {
 	}
 
 	out := make([]float32, len(raw))
-	for i, v := range raw {
-		normalized := float32(v / norm)
+	for i, ptr := range raw {
+		normalized := float32(*ptr / norm)
 		if math.IsNaN(float64(normalized)) || math.IsInf(float64(normalized), 0) {
 			return nil, fmt.Errorf("non-finite normalized value at dim %d", i)
 		}

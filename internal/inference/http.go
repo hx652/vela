@@ -20,6 +20,7 @@ const (
 	defaultTimeout       = 30 * time.Second
 	defaultHealthTimeout = 500 * time.Millisecond
 	maxErrorBodyBytes    = 4096
+	maxResponseBodyBytes = 64 << 20 // 64 MiB
 )
 
 func validateBaseURL(raw string) (string, error) {
@@ -66,8 +67,22 @@ func postJSON(ctx context.Context, client *http.Client, endpoint, apiKey string,
 		return fmt.Errorf("request %s returned HTTP %d", endpoint, resp.StatusCode)
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(respBody); err != nil {
+	lr := &io.LimitedReader{R: resp.Body, N: maxResponseBodyBytes + 1}
+	dec := json.NewDecoder(lr)
+	if err := dec.Decode(respBody); err != nil {
+		if lr.N == 0 {
+			return fmt.Errorf("decode response from %s: body exceeds %d bytes", endpoint, maxResponseBodyBytes)
+		}
 		return fmt.Errorf("decode response from %s: %w", endpoint, err)
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode response from %s: unexpected trailing JSON data", endpoint)
+		}
+		return fmt.Errorf("decode response from %s: trailing data: %w", endpoint, err)
+	}
+	if lr.N == 0 {
+		return fmt.Errorf("decode response from %s: body exceeds %d bytes", endpoint, maxResponseBodyBytes)
 	}
 	return nil
 }
