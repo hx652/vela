@@ -48,6 +48,7 @@ type Link struct {
 // Meta records index-level persistence state stored in SQLite.
 type Meta struct {
 	SchemaVersion    int        `json:"schema_version"`
+	VaultRoot        string     `json:"vault_root,omitempty"`
 	EmbedFingerprint string     `json:"embed_fingerprint"`
 	LastSyncAt       *time.Time `json:"last_sync_at,omitempty"`
 }
