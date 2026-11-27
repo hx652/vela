@@ -4,8 +4,8 @@
 
 ## 文件说明
 
-- `sources.json`：3 个仓库（4 个来源）的多领域真实 Markdown 博客与锁定 commit（共 192 篇）。`license` 记的是**文章内容**的许可（CC BY / CC BY-NC-SA / CC BY-NC-ND 4.0），不是仓库代码的 LICENSE 文件；语料只在本地缓存用于非商业评测，不进仓库。
-- `fetch_corpus.py`：按 `sources.json` 拉取本地缓存到 `eval/corpus/`（已 `.gitignore`，不进仓库）。
+- `sources.json`：v3 多领域真实语料清单（19 个来源、共 443 篇 Markdown，覆盖美食/饮品、游记/影评/书评、人文历史哲学音乐、中文维基旅游/文化、运动健身、英文非技术及降比例保留的技术文档），分别锁定 GitHub commit SHA 与 MediaWiki `revid`；语料和关联附件只在本地缓存（`eval/corpus/`），不进仓库。
+- `fetch_corpus.py`：按 `sources.json` 通过 git blobless 拉取 `.md` 正文及其引用的本地附件（统一归档到 `eval/corpus/attachments/<source>/` 并改写相对链接），以及通过 MediaWiki API 拉取简体维基条目转 Markdown，输出到 `eval/corpus/`（已 `.gitignore`）。
 - `build_catalog.py`：提取仅含“标题 + 摘要/标签/首段”的目录（供隔离出题使用）。
 - `golden.json`：冻结的黄金标尺（v2：53 题，40 题可回答 + 13 题无答案）。题型有沿用 v1 的旧题、换说法（paraphrase）、跨领域歧义词（cross_domain）、多篇才能答全（multi_doc）、模糊回忆（vague_memory）和无答案（unanswerable）。每个必中文档可有多个原文锚点，命中任意一个即算锚点命中。
 - `annotations/v2/`：生成 `golden.json` 的原始材料。`questions.json` 是题目（新题由只看 `catalog.json` 的出题 Agent 给出），`ann_*.json` 是 10 个分批通读全文的标注 Agent 的逐条标注和理由。
