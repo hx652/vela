@@ -77,16 +77,22 @@ docker compose -f /home/fainic/data/vela/docker/deploy/compose.yml \
 
 ---
 
-## 四、排除附件与非知识库文件（`.velaignore`）
+## 四、排除规则（`.velaignore` 与 `.watchignore`）
 
+两者采用**完全一致的精简语法子集**，但职责分离：
+- **`.velaignore`**：控制 `vela` 检索服务的索引与只读访问范围（哪些文件不入索引、不可被 `get` 读取）；
+- **`.watchignore`**：控制轻量 watcher 的文件监听与 Git 自动提交范围（哪些文件变动不触发自动提交，内置保底排除 `.git/`、`*.swp`、`*.swx`、`*~`、`*.tmp`、`.DS_Store`、`.#*`）。
+
+关于 `.velaignore`：
 - 所有非 `.md` 文件（图片、PDF、视频等附件）、隐藏目录（`.git`、`.serena` 等）和 `node_modules` **默认自动排除**，不会入索引，也不能被 `get` 读取。
 - 额外的每库排除规则统一写在知识库根目录的 `<root>/.velaignore` 中（`sync`、`status`、`get` 每次动态读取并共用同一套判定器，修改后下次同步即生效，无需重启容器）。
-- `.velaignore` 采用精简、确定性的语法子集：
-  - 空行与 `#` 开头的注释行会被忽略；
-  - 尾部 `/` 仅匹配目录（如 `docker/`、`assets/`）；
-  - 前导 `/` 锚定到知识库根目录（如 `/AGENTS.md`、`/README.md`，避免误伤子目录中的同名笔记）；
-  - 支持基于 Go `path.Match` 的单段通配符 `*` / `?`；
-  - **明确不支持** `!` 取反规则与 `**` 跨目录通配（globstar），一旦出现会在解析时直接 fail-fast 报错，不做静默忽略。
+
+共同语法子集（`.velaignore` 与 `.watchignore` 均动态重载，修改后即时生效）：
+- 空行与 `#` 开头的注释行会被忽略；
+- 尾部 `/` 仅匹配目录（如 `docker/`、`assets/`）；
+- 前导 `/` 锚定到知识库根目录（如 `/AGENTS.md`、`/README.md`，避免误伤子目录中的同名笔记）；
+- 支持单段通配符 `*` / `?`；
+- **明确不支持** `!` 取反规则与 `**` 跨目录通配（globstar），一旦出现会在解析时直接 fail-fast 报错，不做静默忽略（`.watchignore` 解析失败时 watcher 也会拒绝自动提交，防止误提交敏感或元信息文件）。
 
 示例 `<root>/.velaignore`（推荐对根目录元信息与辅助目录使用前导 `/` 根锚定）：
 
@@ -100,6 +106,26 @@ docker compose -f /home/fainic/data/vela/docker/deploy/compose.yml \
 # 根目录辅助目录
 /docker/
 /assets/
+```
+
+示例 `<root>/.watchignore`（启用轻量 watcher 时按需放置在知识库根目录）：
+
+```text
+# 根目录元信息与配置文件不走自动提交
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/README.md
+/.gitignore
+/.velaignore
+/.watchignore
+/.vela.env
+
+# 基础设施与大文件目录
+/docker/
+/assets/large/
+/.obsidian/workspace*
+.qmd/
 ```
 
 ---

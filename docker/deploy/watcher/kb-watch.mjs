@@ -9,11 +9,14 @@
 //   KB_AUTO_COMMIT  (default: "true"; set "false" to only trigger vela sync)
 
 import { watch } from "node:fs";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import path from "node:path";
-
-const run = promisify(execFile);
+import {
+  WATCH_IGNORE_FILE,
+  gitCommitContent,
+  isIgnoredPath,
+  isIgnoredWatchEvent,
+  loadWatchIgnore,
+} from "./ignore.mjs";
 
 if (!process.env.KB_PATH) {
   console.error("KB_PATH is required");
@@ -23,36 +26,6 @@ const KB = path.resolve(process.env.KB_PATH);
 const VELA_SYNC_URL = process.env.VELA_SYNC_URL ?? "http://vela:8182/sync";
 const DEBOUNCE_MS = Number(process.env.KB_DEBOUNCE_MS ?? 30000);
 const AUTO_COMMIT = (process.env.KB_AUTO_COMMIT ?? "true").toLowerCase() !== "false";
-
-// Auto-commit covers notes/content only; repo metadata, infra, large assets, and editor temp files stay out.
-const META_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md", ".gitignore", ".velaignore", ".vela.env"];
-const CONTENT = [
-  "--", ".",
-  ":(exclude)docker",
-  ":(exclude)assets/large",
-  ":(exclude).obsidian/workspace*",
-  ":(exclude)**/.qmd",
-  ":(exclude)**/*.swp",
-  ":(exclude)**/*.swx",
-  ":(exclude)**/*~",
-  ":(exclude)**/*.tmp",
-  ":(exclude)**/.DS_Store",
-  ...META_FILES.map((f) => `:(exclude,literal)${f}`),
-  ...META_FILES.map((f) => `:(exclude)**/${f}`),
-];
-
-const IGNORED = [
-  /^\.git(\/|$)/,
-  /^docker(\/|$)/,
-  /^(AGENTS|CLAUDE|GEMINI)\.md$/,
-  /^\.gitignore$/,
-  /^\.vela\.env$/,
-  /^assets\/large(\/|$)/,
-  /(^|\/)\.qmd(\/|$)/,
-  /\.swp$/, /\.swx$/, /~$/, /(^|\/)\.#/, /\.tmp$/,
-  /(^|\/)\.DS_Store$/,
-  /^\.obsidian\/workspace/,
-];
 
 function localTimestamp() {
   const d = new Date();
@@ -66,6 +39,9 @@ function localTimestamp() {
 
 const log = (...a) => console.log(localTimestamp(), ...a);
 
+// Fail-fast on startup if .watchignore cannot be read or contains invalid rules.
+let rules = loadWatchIgnore(KB);
+
 let timer = null;
 let running = false;
 let pending = false;
@@ -76,27 +52,6 @@ function schedule(reason) {
     timer = null;
     sync(reason);
   }, DEBOUNCE_MS);
-}
-
-async function sh(cmd, args) {
-  return run(cmd, args, { cwd: KB, maxBuffer: 64 * 1024 * 1024 });
-}
-
-async function gitCommit() {
-  await sh("git", ["add", "-A", ...CONTENT]);
-  const { stdout } = await sh("git", [
-    "-c", "core.quotePath=false",
-    "diff", "--cached", "--name-status",
-    ...CONTENT,
-  ]);
-  const lines = stdout.trim().split("\n").filter(Boolean);
-  if (lines.length === 0) return 0;
-  const shown = lines.slice(0, 50).join("\n");
-  const more = lines.length > 50 ? `\n... and ${lines.length - 50} more` : "";
-  const noun = lines.length === 1 ? "file" : "files";
-  const msg = `auto: update ${lines.length} ${noun}\n\n${shown}${more}`;
-  await sh("git", ["commit", "-q", "--no-verify", "-m", msg, ...CONTENT]);
-  return lines.length;
 }
 
 async function triggerVelaSync() {
@@ -118,10 +73,17 @@ async function sync(reason) {
     log(`sync start (${reason})`);
     if (AUTO_COMMIT) {
       try {
-        const n = await gitCommit();
+        rules = loadWatchIgnore(KB);
+        const n = await gitCommitContent(KB, rules);
         log(n ? `git committed ${n} file(s)` : "git clean");
       } catch (e) {
         log("git commit failed (continuing to vela sync):", (e.stderr || e.message).trim());
+      }
+    } else {
+      try {
+        rules = loadWatchIgnore(KB);
+      } catch (e) {
+        log("failed to reload .watchignore:", e.message);
       }
     }
     const summary = await triggerVelaSync();
@@ -140,7 +102,19 @@ async function sync(reason) {
 const watcher = watch(KB, { recursive: true }, (_event, file) => {
   if (!file) return schedule("unknown change");
   const rel = file.split(path.sep).join("/");
-  if (IGNORED.some((re) => re.test(rel))) return;
+  if (rel === WATCH_IGNORE_FILE) {
+    try {
+      rules = loadWatchIgnore(KB);
+      log(`reloaded ${WATCH_IGNORE_FILE} (${rules.length} rules)`);
+    } catch (e) {
+      log(`invalid ${WATCH_IGNORE_FILE} (skipping schedule):`, e.message);
+      return;
+    }
+    if (isIgnoredPath(rel, rules)) return;
+    schedule(rel);
+    return;
+  }
+  if (isIgnoredWatchEvent(KB, rel, rules)) return;
   schedule(rel);
 });
 watcher.on("error", (e) => {
@@ -156,5 +130,5 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
   });
 }
 
-log(`watching ${KB} (debounce=${DEBOUNCE_MS}ms, autoCommit=${AUTO_COMMIT}, target=${VELA_SYNC_URL})`);
+log(`watching ${KB} (debounce=${DEBOUNCE_MS}ms, autoCommit=${AUTO_COMMIT}, rules=${rules.length}, target=${VELA_SYNC_URL})`);
 sync("startup");
