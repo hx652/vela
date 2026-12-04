@@ -13,7 +13,6 @@ import (
 	"github.com/hx652/vela/internal/config"
 	"github.com/hx652/vela/internal/infer"
 	"github.com/hx652/vela/internal/kb"
-	"github.com/hx652/vela/internal/store"
 )
 
 type rosterEntry struct {
@@ -267,9 +266,10 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 		k, err := openKB(h.serverCfg, h.inferClient, ne)
 		if err != nil {
 			for _, sk := range staged {
-				_ = sk.kb.Close(context.Background())
 				if !sk.existedBefore {
-					_ = store.RemoveFiles(sk.dbPath)
+					_ = sk.kb.CloseAndRemove(context.Background())
+				} else {
+					_ = sk.kb.Close(context.Background())
 				}
 			}
 			return ReloadReport{}, fmt.Errorf("harbor: open kb %q: %w", ne.Name, err)
