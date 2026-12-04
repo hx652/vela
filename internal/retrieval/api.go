@@ -95,14 +95,25 @@ type RerankFunc func(ctx context.Context, query string, docs []string) ([]float6
 
 // SearchParams configures one Search execution against a Snapshot.
 type SearchParams struct {
+	// Question is the natural-language query used for BM25 and (when enabled)
+	// passed verbatim to Rerank.
 	Question string
+	// Keywords are optional plain BM25 terms combined with Question tokens
+	// (deduplicated) for BM25 scoring only; Keywords are not sent to Rerank.
 	Keywords []string
-	Limit    int // <= 0 uses DefaultSearchLimit; capped at MaxSearchLimit
+	// Limit is the maximum number of document Hits to return.
+	// <= 0 uses DefaultSearchLimit; values > MaxSearchLimit are clamped.
+	Limit int
 	// QueryVector is optional; when non-empty, vector recall is enabled.
+	// Chunks with nil vectors or mismatched dimensions are skipped during scan.
 	QueryVector []float32
-	// Rerank is optional; when non-nil, rerank refinement and calibrated
-	// low-confidence detection are enabled.
-	Rerank                 RerankFunc
+	// Rerank is optional; when non-nil and recall produces at least 1 candidate,
+	// rerank refinement is executed.
+	Rerank RerankFunc
+	// RerankCalibrated indicates whether scores returned by Rerank are
+	// calibrated probabilities in [0, 1] (i.e. ScoreMode == "sigmoid").
+	// LowConfidence is computed ONLY when Rerank != nil && RerankCalibrated.
+	RerankCalibrated       bool
 	LowConfidenceThreshold float64
 }
 
@@ -116,24 +127,38 @@ type OtherLocation struct {
 
 // Hit is a single document-level search probe returned to callers.
 type Hit struct {
-	Path           string          `json:"path"`
-	Title          string          `json:"title"`
-	Summary        string          `json:"summary,omitempty"`
-	TotalLines     int             `json:"total_lines"`
-	HeadingChain   string          `json:"heading_chain,omitempty"`
-	StartLine      int             `json:"start_line"`
-	EndLine        int             `json:"end_line"`
-	Snippet        string          `json:"snippet"`
+	Path         string `json:"path"`
+	Title        string `json:"title"`
+	Summary      string `json:"summary,omitempty"`
+	TotalLines   int    `json:"total_lines"`
+	HeadingChain string `json:"heading_chain,omitempty"`
+	StartLine    int    `json:"start_line"`
+	EndLine      int    `json:"end_line"`
+	// Snippet is the verbatim Chunk.Text of the chosen representative body chunk
+	// (never an IsSummary pseudo-chunk).
+	Snippet string `json:"snippet"`
+	// OtherLocations lists up to MaxOtherLocations additional matching body
+	// sections from the fused pool, ordered by descending fused score (tie-break
+	// by StartLine ascending).
 	OtherLocations []OtherLocation `json:"other_locations,omitempty"`
-	Score          float64         `json:"score"`
-	MatchedBy      []string        `json:"matched_by"`
+	// Score is the document's final ranking score (rerank score when Rerank ran;
+	// RRF score when both BM25 and Vector ran; BM25 or cosine score for single-leg).
+	Score float64 `json:"score"`
+	// MatchedBy lists recall/refinement stages that contributed to this document,
+	// in canonical subset order of ["bm25", "vector", "rerank"].
+	MatchedBy []string `json:"matched_by"`
 }
 
 // SearchOutput is the ranked document-level result of Search.
 type SearchOutput struct {
-	Hits                []Hit
+	// Hits is always non-nil (empty slice when no matches).
+	Hits []Hit
+	// ConfidenceCalibrated is true iff params.Rerank != nil && params.RerankCalibrated.
 	ConfidenceCalibrated bool
-	LowConfidence       bool
+	// LowConfidence is true iff ConfidenceCalibrated && (len(Hits) == 0 ||
+	// Hits[0].Score < params.LowConfidenceThreshold). When true, Hits is capped
+	// at LowConfidenceMaxHits closest hits.
+	LowConfidence bool
 }
 
 // Tokenize splits text into search terms using dictionary-free rules:
@@ -145,11 +170,14 @@ func Tokenize(text string) []string {
 
 // BuildSnapshot constructs a new immutable Snapshot from SnapshotData.
 //
-// Behavior:
-//   - Indexes all documents by path, builds both outlink and reverse inlink
-//     maps (grouped by peer path, sorted deterministically, capped at 2
-//     deduplicated context lines per peer), builds the in-memory BM25 inverted
-//     index using Tokenize, and retains chunk vectors without duplicating arrays.
+// Ownership & Behavior:
+//   - Transfers ownership of SnapshotData.Chunks[i].Vector backing arrays to
+//     the Snapshot (avoiding duplicate vector allocations); callers MUST NOT
+//     mutate SnapshotData slices after passing them to BuildSnapshot.
+//   - Indexes all documents by path, filters dangling links whose ToPath is not
+//     an indexed document, builds both outlink and reverse inlink maps (grouped
+//     by peer path, sorted deterministically, capped at 2 deduplicated context
+//     lines per peer), and builds the in-memory BM25 inverted index using Tokenize.
 //   - Empty SnapshotData produces a valid empty Snapshot.
 func BuildSnapshot(data SnapshotData) *Snapshot {
 	panic("not implemented: retrieval.BuildSnapshot")
@@ -160,7 +188,7 @@ func (s *Snapshot) Meta() Meta {
 	panic("not implemented: retrieval.Snapshot.Meta")
 }
 
-// Counts returns (documentCount, chunkCount, linkCount). Safe for concurrent use.
+// Counts returns (documentCount, chunkCount, validLinkCount). Safe for concurrent use.
 func (s *Snapshot) Counts() (docs, chunks, links int) {
 	panic("not implemented: retrieval.Snapshot.Counts")
 }
@@ -171,7 +199,8 @@ func (s *Snapshot) Document(path string) (Document, bool) {
 	panic("not implemented: retrieval.Snapshot.Document")
 }
 
-// ListDocuments returns documents matching filterPath sorted by Path.
+// ListDocuments returns a caller-owned slice of documents matching filterPath,
+// sorted by Path ascending (always non-nil).
 //
 // Behavior:
 //   - Empty filterPath returns all indexed documents.
@@ -184,8 +213,10 @@ func (s *Snapshot) ListDocuments(filterPath string) []Document {
 	panic("not implemented: retrieval.Snapshot.ListDocuments")
 }
 
-// LinksFor returns the grouped, deterministically sorted (inlinks, outlinks)
-// for docPath. Safe for concurrent use.
+// LinksFor returns caller-owned deep copies (including nested ContextLines) of
+// the grouped, deterministically sorted (inlinks, outlinks) for docPath.
+// Both returned slices are always non-nil (empty slice when none).
+// Safe for concurrent use.
 func (s *Snapshot) LinksFor(docPath string) (inlinks, outlinks []LinkRef) {
 	panic("not implemented: retrieval.Snapshot.LinksFor")
 }
@@ -196,15 +227,14 @@ func (s *Snapshot) LinksFor(docPath string) (inlinks, outlinks []LinkRef) {
 //   - Runs BM25 recall and optional vector recall, merges via RRF (k=60),
 //     preserves the full fused pool for OtherLocations, optionally caps per-doc
 //     body chunks (excluding IsSummary pseudo-chunks from the 3-chunk cap) and
-//     calls params.Rerank, then aggregates to document-level Hits.
+//     calls params.Rerank (skipped when recall yields 0 candidates), then
+//     aggregates to document-level Hits.
 //   - Document score may come from an IsSummary pseudo-chunk, but representative
 //     Snippet/StartLine/EndLine always prefer the highest-scoring body chunk
 //     (falling back to the document's first body chunk when only the summary
 //     matched, or (0, 0) for empty files).
 //   - Deterministic tie-breaking on equal scores: prefer non-summary body chunk,
 //     then (DocPath, Ordinal, ID).
-//   - Only sets ConfidenceCalibrated=true when params.Rerank != nil; when
-//     LowConfidence is true, retains up to LowConfidenceMaxHits closest hits.
 //   - Safe for concurrent use.
 //
 // Failure:

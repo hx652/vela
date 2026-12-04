@@ -48,20 +48,37 @@ type Server struct {
 // NewServer constructs a Server bound to svc.
 //
 // Exposed routes:
-//   - POST/GET /mcp: strict read-only Streamable HTTP MCP endpoint registering
+//   - POST /mcp: strict read-only Streamable HTTP MCP endpoint registering
 //     exactly 5 tools (list_kbs, list, search, get, status). Enforces localhost
 //     or empty Origin header, supports 2025-03-26 / 2024-11-05 negotiation,
 //     returns 202 Accepted for notifications, implements ping, rejects unknown
 //     tool arguments, distinguishes JSON-RPC parse vs structure errors, and
 //     uses pointers for optional integer arguments (0 != omitted).
-//   - GET  /health
-//   - GET  /kbs
-//   - POST /reload
-//   - POST /kbs/{kb}/sync
-//   - GET  /kbs/{kb}/status
-//   - GET  /kbs/{kb}/list
-//   - POST /kbs/{kb}/search
-//   - GET  /kbs/{kb}/get
+//     GET /mcp returns 405 Method Not Allowed (stateless Streamable HTTP).
+//   - GET  /health                   -> 200 harbor.HealthResult
+//   - GET  /kbs                      -> 200 {"kbs": []harbor.KBSummary}
+//   - POST /reload                   -> 200 harbor.ReloadReport
+//   - POST /kbs/{kb}/sync            -> optional JSON body harbor.SyncOptions -> 200 harbor.SyncResult
+//   - GET  /kbs/{kb}/status          -> 200 harbor.StatusResult
+//   - GET  /kbs/{kb}/list            -> optional query ?path=... -> 200 harbor.ListResult
+//   - POST /kbs/{kb}/search          -> JSON body harbor.SearchRequest -> 200 harbor.SearchResult
+//   - GET  /kbs/{kb}/get             -> query ?path=...&start_line=...&end_line=... -> 200 harbor.GetResult
+//
+// Plain HTTP error mapping (JSON body: APIError):
+//   - harbor.ErrKBNotFound              -> 404 (code: "kb_not_found")
+//   - harbor.ErrDocNotFound             -> 404 (code: "doc_not_found")
+//   - harbor.ErrIgnored                 -> 403 (code: "path_ignored")
+//   - harbor.ErrInvalidInput            -> 400 (code: "invalid_input")
+//   - harbor.ErrInvalidConfig           -> 400 (code: "invalid_config")
+//   - harbor.ErrUnsupportedIgnoreSyntax -> 400 (code: "invalid_ignore")
+//   - harbor.ErrEmbedFingerprintMismatch-> 409 (code: "fingerprint_mismatch")
+//   - harbor.ErrInferDisabled           -> 400 (code: "infer_disabled")
+//   - harbor.ErrInferUnavailable        -> 503 (code: "infer_unavailable")
+//   - harbor.ErrInferInvalidResponse    -> 502 (code: "infer_invalid_response")
+//   - harbor.ErrClosed                  -> 503 (code: "harbor_closed")
+//   - context.DeadlineExceeded          -> 504 (code: "timeout")
+//   - body > MaxRequestBodyBytes        -> 413 (code: "body_too_large")
+//   - other errors                      -> 500 (code: "internal_error")
 //
 // WriteTimeout is intentionally left unset so long-running /sync requests are
 // never cut short by the HTTP server.
@@ -87,6 +104,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 // APIError represents a structured non-2xx error returned by the plain HTTP API.
+// All Client methods return *APIError (extractable via errors.As) on non-2xx
+// HTTP responses from the server.
 type APIError struct {
 	StatusCode int    `json:"status_code"`
 	Code       string `json:"code,omitempty"`
@@ -99,11 +118,15 @@ func (e *APIError) Error() string {
 
 // ClientOptions configures the thin HTTP Client.
 type ClientOptions struct {
-	Timeout time.Duration // default DefaultClientTimeout; Sync uses caller ctx
+	Timeout time.Duration // default DefaultClientTimeout; Sync relies on caller ctx
 }
 
 // Client is a stateless HTTP client for vela's plain HTTP API, used by the
 // thin CLI. Safe for concurrent use.
+//
+// Error contract:
+//   - Non-2xx server responses return *APIError (matchable via errors.As).
+//   - Transport / network / JSON decode failures return standard Go errors.
 type Client struct {
 	_ struct{}
 }
@@ -113,34 +136,42 @@ func NewClient(baseURL string, opts ClientOptions) *Client {
 	panic("not implemented: transport.NewClient")
 }
 
+// Health calls GET /health.
 func (c *Client) Health(ctx context.Context) (harbor.HealthResult, error) {
 	panic("not implemented: transport.Client.Health")
 }
 
+// ListKBs calls GET /kbs and returns the KB summary slice.
 func (c *Client) ListKBs(ctx context.Context) ([]harbor.KBSummary, error) {
 	panic("not implemented: transport.Client.ListKBs")
 }
 
+// Reload calls POST /reload.
 func (c *Client) Reload(ctx context.Context) (harbor.ReloadReport, error) {
 	panic("not implemented: transport.Client.Reload")
 }
 
+// Sync calls POST /kbs/{kbName}/sync with opts.
 func (c *Client) Sync(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
 	panic("not implemented: transport.Client.Sync")
 }
 
+// Status calls GET /kbs/{kbName}/status.
 func (c *Client) Status(ctx context.Context, kbName string) (harbor.StatusResult, error) {
 	panic("not implemented: transport.Client.Status")
 }
 
+// List calls GET /kbs/{kbName}/list.
 func (c *Client) List(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
 	panic("not implemented: transport.Client.List")
 }
 
+// Search calls POST /kbs/{kbName}/search.
 func (c *Client) Search(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error) {
 	panic("not implemented: transport.Client.Search")
 }
 
+// Get calls GET /kbs/{kbName}/get.
 func (c *Client) Get(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error) {
 	panic("not implemented: transport.Client.Get")
 }

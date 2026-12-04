@@ -71,14 +71,17 @@ type Store struct {
 // Open opens or initializes the SQLite database at dbPath for expectedRootPath.
 //
 // Behavior:
+//   - Creates missing parent directories of dbPath (0o755) if needed.
 //   - Constructs the SQLite DSN using url.URL so paths with '?', '#', or spaces
 //     cannot break connection parameters; sets foreign_keys=on,
 //     busy_timeout=5000, and journal_mode=wal via DSN, and enforces
 //     MaxOpenConns(1) / MaxIdleConns(1).
-//   - Verifies active journal_mode after open ("wal", or "memory" for in-memory
+//   - Verifies active journal_mode after open ("wal", or "memory" for ":memory:"
 //     test databases).
-//   - Inspects sqlite_master before creating or recreating tables so lock or
-//     corruption errors never wipe existing data.
+//   - Inspects sqlite_master before creating tables: initializes schema only
+//     when meta table does not exist, or drops and recreates derived tables
+//     when meta.schema_version != CurrentSchemaVersion. Lock or corruption
+//     errors are returned without wiping data.
 //   - Persists expectedRootPath in meta on fresh initialization; on existing
 //     databases, verifies meta.root_path == expectedRootPath.
 //
@@ -113,8 +116,12 @@ func (s *Store) ListDocumentStats(ctx context.Context) (map[string]DocStat, erro
 // Behavior:
 //   - Uses INSERT ... ON CONFLICT(path) DO UPDATE (never INSERT OR REPLACE) so
 //     unchanged or metadata-only updates never trigger ON DELETE CASCADE.
-//   - Replaces chunks and links only for documents in batch.Upserts.
-//   - Updates mtime/size for batch.Touches and removes batch.Deletes.
+//   - Replaces chunks and links only for documents in batch.Upserts
+//     (UpsertDoc.Chunks[].ID is ignored on insert; SQLite assigns row IDs).
+//   - links.to_path is stored without a foreign key constraint so dangling
+//     links survive until target documents appear.
+//   - Updates mtime/size for batch.Touches and removes batch.Deletes (missing
+//     paths in Touches or Deletes are safe no-ops).
 //   - Updates meta.last_sync_unix_nano, and updates meta.embed_fingerprint only
 //     when batch.UpdateEmbedFP is true.
 //

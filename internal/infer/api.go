@@ -18,12 +18,16 @@ import (
 
 // Sentinel errors returned by Client implementations.
 var (
+	// ErrInvalidOptions is returned by NewHTTPClient when Options fail validation.
+	ErrInvalidOptions = errors.New("infer: invalid options")
+
 	// ErrDisabled is returned when Embed or Rerank is invoked while that
 	// capability is disabled in configuration.
 	ErrDisabled = errors.New("infer: capability disabled")
 
 	// ErrUnavailable is returned when an enabled inference endpoint cannot be
-	// reached, returns a non-2xx status, or times out.
+	// reached, returns a non-2xx status, or hits its endpoint timeout while
+	// the caller's context is still active (ctx.Err() == nil).
 	ErrUnavailable = errors.New("infer: service unavailable")
 
 	// ErrInvalidResponse is returned when an inference response fails strict
@@ -34,15 +38,21 @@ var (
 
 // Capabilities reports which external inference features are enabled.
 type Capabilities struct {
+	// BM25 is always true.
 	BM25                   bool    `json:"bm25"`
 	Embedding              bool    `json:"embedding"`
 	Rerank                 bool    `json:"rerank"`
+	// RerankCalibrated is true iff Rerank is enabled and ScoreMode == "sigmoid".
+	// Retrieval uses this flag (never raw score presence) to decide whether
+	// LowConfidenceThreshold applies.
+	RerankCalibrated       bool    `json:"rerank_calibrated"`
 	EmbedModel             string  `json:"embed_model,omitempty"`
 	RerankModel            string  `json:"rerank_model,omitempty"`
 	LowConfidenceThreshold float64 `json:"low_confidence_threshold,omitempty"`
 }
 
 // EndpointHealth describes the reachability of one configured inference service.
+// When Enabled is false, Healthy is false and Error is empty.
 type EndpointHealth struct {
 	Enabled   bool   `json:"enabled"`
 	Healthy   bool   `json:"healthy"`
@@ -56,7 +66,7 @@ type HealthReport struct {
 	Rerank    EndpointHealth `json:"rerank"`
 }
 
-// EmbedInput distinguishes query vs document text so the client applies the
+// EmbedKind distinguishes query vs document text so the client applies the
 // configured QueryPrefix or DocumentPrefix consistently.
 type EmbedKind int
 
@@ -85,7 +95,10 @@ type Client interface {
 	//
 	// Failure:
 	//   - Returns ErrDisabled if embedding is disabled.
-	//   - Returns ErrUnavailable on network/HTTP/timeout failure.
+	//   - If ctx is cancelled or expires, returns an error matching ctx.Err()
+	//     via errors.Is (never misclassified as ErrUnavailable).
+	//   - If the endpoint fails or hits the client's per-request timeout while
+	//     ctx.Err() == nil, returns an error wrapping ErrUnavailable.
 	//   - Returns ErrInvalidResponse on malformed payload, dimension drift
 	//     across batches, NaN/Inf (including float64->float32 overflow), or
 	//     zero-norm vector.
@@ -100,7 +113,8 @@ type Client interface {
 	//
 	// Failure:
 	//   - Returns ErrDisabled if rerank is disabled.
-	//   - Returns ErrUnavailable on network/HTTP/timeout failure.
+	//   - Preserves errors.Is(err, ctx.Err()) on caller cancellation/deadline;
+	//     returns ErrUnavailable on endpoint failure/timeout when ctx.Err()==nil.
 	//   - Returns ErrInvalidResponse on missing/null/duplicate/out-of-range
 	//     indices or non-finite scores.
 	Rerank(ctx context.Context, query string, docs []string) ([]float64, error)
@@ -118,23 +132,27 @@ type Options struct {
 	EmbedAPIKey            string
 	EmbedQueryPrefix       string
 	EmbedDocumentPrefix    string
-	EmbedBatchSize         int
-	EmbedTimeout           time.Duration
+	EmbedBatchSize         int           // 0 -> default 32; <0 -> ErrInvalidOptions
+	EmbedTimeout           time.Duration // 0 -> default 30s; <0 -> ErrInvalidOptions
 	RerankEnabled          bool
 	RerankBaseURL          string
 	RerankModel            string
 	RerankAPIKey           string
-	RerankScoreMode        string
-	LowConfidenceThreshold float64
-	RerankTimeout          time.Duration
+	RerankScoreMode        string        // "" -> "sigmoid"; must be "sigmoid" or "raw" when enabled
+	LowConfidenceThreshold float64       // 0 -> default 0.25; must be finite in (0, 1] when enabled
+	RerankTimeout          time.Duration // 0 -> default 30s; <0 -> ErrInvalidOptions
 }
 
 // NewHTTPClient constructs a concurrency-safe HTTP Client from Options.
 //
 // Behavior:
 //   - Does not require external services to be reachable at construction time.
-//   - Validates configuration invariants (e.g., enabled endpoints must specify
-//     BaseURL and Model; LowConfidenceThreshold in (0, 1]; ScoreMode valid).
+//   - Applies defaults for zero BatchSize, Timeout, ScoreMode, and
+//     LowConfidenceThreshold; ignores disabled endpoint sub-fields.
+//
+// Failure:
+//   - Returns an error wrapping ErrInvalidOptions when enabled endpoint
+//     invariants are violated.
 func NewHTTPClient(opts Options) (Client, error) {
 	panic("not implemented: infer.NewHTTPClient")
 }

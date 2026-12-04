@@ -160,10 +160,19 @@ type SyncResult struct {
 	DurationMS   int64  `json:"duration_ms"`
 }
 
+// Re-exported nested types so harbor can expose them cleanly under the DAG.
+type (
+	Hit             = retrieval.Hit
+	OtherLocation   = retrieval.OtherLocation
+	LinkRef         = retrieval.LinkRef
+	Capabilities    = infer.Capabilities
+	EndpointHealth  = infer.EndpointHealth
+	HealthReport    = infer.HealthReport
+)
+
 // Options configures Open for one KB instance.
 type Options struct {
 	Name         string
-	Summary      string
 	RootPath     string       // resolved, symlink-evaluated absolute directory
 	HostRootPath string       // optional mapped host root directory
 	DBPath       string       // absolute path to <index_dir>/<kb>.db
@@ -171,6 +180,8 @@ type Options struct {
 }
 
 // KB is an opaque, concurrency-safe handle to a single knowledge base instance.
+// Note: KB does not store the mutable manifest Summary description; Harbor owns
+// Summary inside its immutable roster entries so reload updates are atomic.
 type KB struct {
 	_ struct{}
 }
@@ -191,20 +202,25 @@ func Open(opts Options) (*KB, error) {
 	panic("not implemented: kb.Open")
 }
 
-// Meta returns the KB's current summary metadata. Safe for concurrent use.
+// Meta returns the KB's current metadata (Name, HostPath, DocCount,
+// LastSyncUnixNano). Summary is left empty for Harbor to populate from its
+// immutable roster entry. Safe for concurrent use.
 func (k *KB) Meta() Summary {
 	panic("not implemented: kb.KB.Meta")
 }
 
-// UpdateSummary atomically updates the KB's summary description in place
-// without disturbing the active snapshot, SQLite connection, or running sync.
-// Safe for concurrent use.
-func (k *KB) UpdateSummary(summary string) {
-	panic("not implemented: kb.KB.UpdateSummary")
-}
-
 // List returns indexed documents matching filterPath from the current immutable
-// Snapshot without touching disk or SQLite. Safe for concurrent use.
+// Snapshot without touching disk or SQLite.
+//
+// Behavior:
+//   - Preserves a trailing '/' on filterPath so directory-only filtering works.
+//   - Frontmatter is nil (omitted in JSON) when a document has no frontmatter.
+//   - Safe for concurrent use; after Close, returns ErrClosed.
+//
+// Failure:
+//   - Returns ErrClosed if KB is closed.
+//   - Returns ErrInvalidInput if filterPath is absolute, contains "..", or
+//     starts with a Windows drive prefix.
 func (k *KB) List(filterPath string) (ListResult, error) {
 	panic("not implemented: kb.KB.List")
 }
@@ -212,16 +228,20 @@ func (k *KB) List(filterPath string) (ListResult, error) {
 // Search executes hybrid retrieval against the current immutable Snapshot.
 //
 // Behavior:
-//   - Lock-free against concurrent Sync; validates req.Question non-empty and
-//     optional req.Limit >= 1.
-//   - When embedding is enabled and the KB has DocCount > 0, checks
+//   - Lock-free against concurrent Sync; validates trimmed req.Question is
+//     non-empty and optional req.Limit >= 1 (values > MaxSearchLimit are clamped).
+//   - On an empty KB (DocCount == 0), returns an empty Hits slice immediately
+//     without calling infer.Embed or infer.Rerank.
+//   - When embedding is enabled and DocCount > 0, checks
 //     snap.Meta().EmbedFingerprint == infer.VectorFingerprint() before querying.
+//   - Propagates infer.Capabilities().RerankCalibrated into retrieval.Search.
 //   - Safe for concurrent use.
 //
 // Failure:
+//   - Returns ErrClosed if KB is closed.
 //   - Returns ErrInvalidInput for invalid parameters.
 //   - Returns ErrEmbedFingerprintMismatch if vector coordinates do not match.
-//   - Propagates infer.ErrUnavailable / infer.ErrInvalidResponse / ctx errors.
+//   - Propagates infer errors and caller ctx errors.
 func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error) {
 	panic("not implemented: kb.KB.Search")
 }
@@ -232,22 +252,42 @@ func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error
 // mapping and live os.Stat existence checks.
 //
 // Behavior:
-//   - end_line > total_lines is clamped to total_lines (not an error).
-//   - 0-line empty files return ("", 0, 0, 0) for any valid line request.
+//   - Readable non-ignored .md files on disk succeed even if not yet indexed
+//     in the snapshot (with Stale=true, Title derived via markdown.Parse, and
+//     empty Inlinks/Outlinks).
+//   - Stale is true iff the document is absent from the captured snapshot OR
+//     its raw-content SHA-256 differs from the snapshot's Document.ContentHash.
+//   - When StartLine is nil it defaults to 1; when EndLine is nil it defaults
+//     to TotalLines; EndLine > TotalLines is clamped to TotalLines.
+//   - Lines in Content are joined with "\n" (no trailing newline).
+//   - 0-line empty files return ("", 0, 0, 0) for any valid line request
+//     (nil bounds or positive StartLine <= EndLine).
 //   - Safe for concurrent use.
 //
 // Failure:
+//   - Returns ErrClosed if KB is closed.
 //   - Returns ErrInvalidInput for invalid paths or invalid line ranges
-//     (start_line <= 0, end_line <= 0, start_line > end_line, or
-//     start_line > total_lines on non-empty files).
+//     (StartLine <= 0, EndLine <= 0, StartLine > EndLine, or StartLine >
+//     TotalLines on non-empty files).
 //   - Returns ErrIgnored if path matches .velaignore or built-in exclusions.
-//   - Returns ErrDocNotFound if the file does not exist.
+//   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
+//   - Returns ErrDocNotFound if the file does not exist on disk.
 func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
 	panic("not implemented: kb.KB.Get")
 }
 
 // Status reports index counts, lightweight stat-based pending disk changes,
-// capability flags, and live inference health. Safe for concurrent use.
+// capability flags, and live inference health.
+//
+// Behavior:
+//   - EmbedFingerprintMatch is true when embedding is disabled, or DocCount==0,
+//     or snap.Meta().EmbedFingerprint == infer.VectorFingerprint().
+//   - StatusResult.Summary is populated by Harbor from its immutable roster.
+//   - Safe for concurrent use.
+//
+// Failure:
+//   - Returns ErrClosed if KB is closed.
+//   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
 func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 	panic("not implemented: kb.KB.Status")
 }
@@ -258,34 +298,52 @@ func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 //   - Single-writer per KB with coalescing and strict no-piggybacking: a call
 //     arriving while a round is already running waits for a subsequent round so
 //     changes persisted before the call are guaranteed to be observed.
-//   - If multiple callers share one pending round, cancelling one caller's ctx
-//     only decrements its waiter count; the round cancels only when all waiters
-//     cancel (or the KB closes).
-//   - All disk scanning, hashing, Markdown parsing, and embedding calls happen
-//     outside SQLite transactions; mid-flight file edits are skipped via
-//     optimistic hash re-check (and prevent fingerprint promotion on full
-//     re-embed). After commit, Snapshot reload uses context.Background().
+//   - Option merging: if any waiter coalesced into a pending round requests
+//     Full: true, that pending round is upgraded to Full: true.
+//   - Waiter cancellation: if one of multiple waiters cancels ctx, it returns
+//     ctx.Err() promptly without aborting the round; the round cancels only
+//     when all waiters cancel (or Close is called).
+//   - Automatic full re-embed: if embedding is enabled and the active
+//     VectorFingerprint differs from the persisted meta fingerprint, the round
+//     performs a full re-embed (FullReembed=true).
+//   - All-or-nothing fingerprint transition: if a fingerprint transition
+//     (full re-embed due to fingerprint change) encounters ANY mid-flight file
+//     edit (optimistic hash mismatch), the entire transition is aborted without
+//     committing mixed vectors or promoting the fingerprint, returning an error
+//     so the next sync retries cleanly.
+//   - For normal incremental rounds (same fingerprint), mid-flight edited files
+//     are skipped (counted in SyncResult.Skipped) and left for the next round.
+//   - Snapshot reload recovery: after SQLite commits, Snapshot reload runs with
+//     context.Background(). If reload still fails, Sync marks the KB as needing
+//     snapshot publication and returns an error; the next Sync retries
+//     publication even when the disk diff is empty.
 //   - Safe for concurrent use.
 //
 // Failure:
 //   - Returns ErrClosed if KB is closed before or while waiting.
-//   - Returns an error if disk walk encounters non-ErrNotExist I/O/permission
-//     errors, .velaignore has unsupported syntax, inference fails, or SQLite
-//     commit fails.
+//   - Returns ctx.Err() if this caller's context is cancelled.
+//   - Returns an error on non-ErrNotExist disk I/O errors, malformed
+//     .velaignore, inference failure, or SQLite/snapshot failure.
 func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
 	panic("not implemented: kb.KB.Sync")
 }
 
-// Close cancels any running or queued Sync, waits for the active sync worker
-// to exit cleanly, and closes SQLite while preserving the .db file on disk.
-// Idempotent; safe for concurrent use.
+// Close stops accepting new operations, cancels any running or queued Sync
+// (waking queued waiters with ErrClosed), waits for in-flight operations and
+// the sync worker to exit cleanly until ctx expires, and closes SQLite while
+// preserving the .db file on disk.
+//
+// Failure:
+//   - If ctx expires before in-flight work finishes, returns ctx.Err() without
+//     closing SQLite so active workers are never torn down underneath.
+//   - Idempotent once closed; safe for concurrent use.
 func (k *KB) Close(ctx context.Context) error {
 	panic("not implemented: kb.KB.Close")
 }
 
-// CloseAndRemove performs Close and, once SQLite is closed, deletes the .db
-// file along with any WAL sidecars ("-wal", "-shm"). Used when a KB is removed
-// or repointed during Harbor.Reload.
+// CloseAndRemove performs Close and, ONLY if Close succeeds cleanly, deletes
+// the .db file along with any WAL sidecars ("-wal", "-shm"). Calling
+// CloseAndRemove after an earlier successful Close still deletes the .db files.
 func (k *KB) CloseAndRemove(ctx context.Context) error {
 	panic("not implemented: kb.KB.CloseAndRemove")
 }

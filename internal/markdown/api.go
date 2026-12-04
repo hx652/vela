@@ -48,10 +48,13 @@ type ParsedDoc struct {
 
 // Chunk is a single indexable unit derived from a Markdown document.
 type Chunk struct {
-	// Ordinal is the 0-based order of the chunk within the document.
+	// Ordinal is the 0-based order of the chunk within ParsedDoc.Chunks.
+	// Body chunks come first in document order (0..N-1); if an IsSummary
+	// pseudo-chunk is generated, it is appended last (ordinal N).
 	Ordinal int
-	// StartLine and EndLine are 1-based inclusive body line numbers.
-	// For IsSummary pseudo-chunks or 0-line empty files, both are 0.
+	// StartLine and EndLine are 1-based inclusive FILE line numbers matching
+	// SplitLines (including any frontmatter lines). For IsSummary pseudo-chunks
+	// or 0-line empty files, both are 0.
 	StartLine int
 	EndLine   int
 	// HeadingChain is the " > "-joined ATX heading path for this chunk, with
@@ -59,24 +62,31 @@ type Chunk struct {
 	HeadingChain string
 	// IsSummary marks the synthetic title+summary pseudo-chunk used for recall
 	// scoring. Callers must never expose it as a representative body snippet.
+	// When generated, Text is "Title\nSummary" (or whichever is non-empty).
 	IsSummary bool
 	// Text is the raw chunk content preserving original indentation/blank lines
-	// across merged multi-line spans and avoiding word gluing on split lines.
+	// across merged multi-line spans and inserting a space separator when
+	// merging split fragments of an overlong single line.
 	Text string
 	// IndexText is the context-prefixed text fed to BM25, Embedding, and
-	// Reranker ("Title › HeadingChain\nText", deduplicating identical Title and
-	// HeadingChain).
+	// Reranker:
+	//   - If HeadingChain is non-empty and differs from Title:
+	//     "Title › HeadingChain\nText"
+	//   - If HeadingChain is empty or equals Title:
+	//     "Title\nText" (or just Text when Title is also empty).
 	IndexText string
 }
 
 // Outlink is a resolved in-KB Markdown link extracted from a document.
 type Outlink struct {
 	// TargetPath is the normalized KB-relative path to the linked Markdown file
-	// (with #fragment and ?query stripped, self-links and root-escaping links
-	// excluded).
+	// (case-insensitive ".md" extension, with #fragment and ?query stripped,
+	// self-links and root-escaping links excluded). Leading '/' targets are
+	// resolved relative to the KB root; other relative targets resolve relative
+	// to filepath.Dir(docPath).
 	TargetPath string
 	// ContextLine is the trimmed source line containing the link, capped at
-	// MaxContextLineRunes runes.
+	// MaxContextLineRunes runes (appending "…" when truncated).
 	ContextLine string
 }
 
@@ -96,7 +106,8 @@ func SplitLines(raw []byte) []string {
 // Parse parses a single Markdown file into its pure-data representation.
 //
 // Behavior:
-//   - Uses SplitLines so TotalLines and all chunk line ranges match Get.
+//   - Uses SplitLines so TotalLines and all chunk 1-based file line ranges
+//     match Get identically.
 //   - Tolerates malformed or non-mapping YAML frontmatter by treating the file
 //     as having no frontmatter (never fails the sync).
 //   - Respects CommonMark fenced code blocks (backtick vs tilde fences, closing
@@ -105,8 +116,12 @@ func SplitLines(raw []byte) []string {
 //   - Merges short paragraphs within a section using MinChunkRunes /
 //     TargetChunkRunes / MaxChunkRunes, skips empty header-only shell sections,
 //     and splits single lines exceeding MaxChunkRunes.
+//   - Appends one IsSummary pseudo-chunk last when Title or Summary is non-empty.
 //   - Decodes link targets in strict order: Markdown backslash unescape ->
 //     url.PathUnescape -> backslash-to-slash normalization.
+//   - Outlinks exclude image syntax (![alt](target)), deduplicate by
+//     (TargetPath, ContextLine), cap at MaxContextLinesPerTarget per TargetPath,
+//     and preserve first-seen order.
 //   - Pure function; safe for concurrent use.
 func Parse(docPath string, raw []byte) ParsedDoc {
 	panic("not implemented: markdown.Parse")
@@ -118,8 +133,9 @@ func Parse(docPath string, raw []byte) ParsedDoc {
 // Behavior:
 //   - Shares the same code-fence, inline-code, and link-decoding rules as Parse.
 //   - Includes both Markdown image syntax (![alt](target)) and regular links
-//     ([label](target)) whose resolved targets point to non-.md files inside the
-//     knowledge base root.
+//     ([label](target)) whose resolved targets do NOT have a case-insensitive
+//     ".md" extension and stay within the knowledge base root. (Leading '/'
+//     resolves relative to KB root.)
 //   - Skips external URIs (with RFC 3986 scheme or "//" prefix), anchor-only
 //     links, and paths escaping the knowledge base root.
 //   - Strips #fragment and ?query before normalizing the KB-relative path.

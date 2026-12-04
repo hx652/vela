@@ -9,7 +9,10 @@ import (
 	"testing"
 )
 
-const modulePrefix = "github.com/hx652/vela/"
+const (
+	modulePath   = "github.com/hx652/vela"
+	modulePrefix = modulePath + "/"
+)
 
 // allowedDeps defines the strict one-way internal package dependency DAG.
 // Any internal import not listed here fails the architecture test.
@@ -21,7 +24,7 @@ var allowedDeps = map[string][]string{
 	"internal/retrieval": {},
 	"internal/store":     {"internal/retrieval"},
 	"internal/kb":        {"internal/ignore", "internal/markdown", "internal/retrieval", "internal/store", "internal/infer"},
-	"internal/harbor":    {"internal/config", "internal/infer", "internal/kb"},
+	"internal/harbor":    {"internal/config", "internal/ignore", "internal/infer", "internal/kb"},
 	"internal/transport": {"internal/harbor"},
 	"internal/watcher":   {}, // zero coupling to any vela package
 	"cmd/vela":           {"internal/config", "internal/infer", "internal/harbor", "internal/transport"},
@@ -50,10 +53,13 @@ func TestPackageDependencyDAG(t *testing.T) {
 			}
 			t.Fatalf("decode go list output: %v", err)
 		}
-		if !strings.HasPrefix(pkg.ImportPath, modulePrefix) {
+		if pkg.ImportPath != modulePath && !strings.HasPrefix(pkg.ImportPath, modulePrefix) {
 			continue
 		}
 		rel := strings.TrimPrefix(pkg.ImportPath, modulePrefix)
+		if pkg.ImportPath == modulePath {
+			rel = "."
+		}
 		if rel == "internal" {
 			continue
 		}
@@ -67,7 +73,7 @@ func TestPackageDependencyDAG(t *testing.T) {
 			allowedSet[a] = true
 		}
 		for _, imp := range pkg.Imports {
-			if !strings.HasPrefix(imp, modulePrefix) {
+			if imp != modulePath && !strings.HasPrefix(imp, modulePrefix) {
 				continue
 			}
 			impRel := strings.TrimPrefix(imp, modulePrefix)

@@ -20,81 +20,110 @@ var (
 )
 
 // ServerConfig holds static harbor settings loaded from server.yaml.
+//
+// Example server.yaml:
+//
+//	listen: "0.0.0.0:8180"
+//	index_dir: "./indexes"
+//	kbs_file: "./kbs.yaml"
+//	path_mappings:
+//	  - container_prefix: "/kbs"
+//	    host_prefix: "/home/user/kbs"
+//	embedding:
+//	  enabled: true
+//	  base_url: "http://llama-embed:8080"
+//	  model: "Qwen3-Embedding-0.6B"
+//	rerank:
+//	  enabled: true
+//	  base_url: "http://llama-rerank:8080"
+//	  model: "bge-reranker-v2-m3"
 type ServerConfig struct {
 	// Listen is the HTTP listen address (default "0.0.0.0:8180").
-	Listen string
-	// IndexDir is the resolved absolute directory storing <kb>.db files.
-	IndexDir string
-	// KBsFile is the resolved absolute path to kbs.yaml.
-	KBsFile string
+	Listen string `yaml:"listen"`
+	// IndexDir is required; resolved absolute directory storing <kb>.db files.
+	IndexDir string `yaml:"index_dir"`
+	// KBsFile is required; resolved absolute path to kbs.yaml.
+	KBsFile string `yaml:"kbs_file"`
 	// PathMappings maps container-visible path prefixes to host absolute paths.
-	PathMappings []PathMapping
+	PathMappings []PathMapping `yaml:"path_mappings"`
 	// Embedding configures the shared external /v1/embeddings endpoint.
-	Embedding EmbeddingConfig
+	Embedding EmbeddingConfig `yaml:"embedding"`
 	// Rerank configures the shared external /v1/rerank endpoint.
-	Rerank RerankConfig
+	Rerank RerankConfig `yaml:"rerank"`
 }
 
 // PathMapping translates a container path prefix into a host absolute prefix.
 type PathMapping struct {
-	// ContainerPrefix is a resolved absolute path inside the container.
-	ContainerPrefix string
-	// HostPrefix must be an absolute path on the host.
-	HostPrefix string
+	// ContainerPrefix is required; resolved relative to server.yaml if relative.
+	ContainerPrefix string `yaml:"container_prefix"`
+	// HostPrefix is required and MUST be an absolute path on the host.
+	HostPrefix string `yaml:"host_prefix"`
 }
 
 // EmbeddingConfig configures the optional shared embedding service.
+// When Enabled is false, sub-fields are ignored during validation.
 type EmbeddingConfig struct {
-	Enabled        bool
-	BaseURL        string
-	Model          string
-	APIKey         string
-	QueryPrefix    string
-	DocumentPrefix string
-	BatchSize      int           // default 32
-	Timeout        time.Duration // default 30s
+	Enabled        bool          `yaml:"enabled"`
+	BaseURL        string        `yaml:"base_url"`
+	Model          string        `yaml:"model"`
+	APIKey         string        `yaml:"api_key"`
+	QueryPrefix    string        `yaml:"query_prefix"`
+	DocumentPrefix string        `yaml:"document_prefix"`
+	BatchSize      int           `yaml:"batch_size"` // 0 -> default 32; <0 -> invalid
+	Timeout        time.Duration `yaml:"timeout"`    // 0 -> default 30s; <0 -> invalid (YAML duration string e.g. "30s")
 }
 
 // RerankConfig configures the optional shared reranker service.
+// When Enabled is false, sub-fields are ignored during validation.
 type RerankConfig struct {
-	Enabled                bool
-	BaseURL                string
-	Model                  string
-	APIKey                 string
-	ScoreMode              string        // "sigmoid" (default) or "raw"
-	LowConfidenceThreshold float64       // default 0.25, must be in (0, 1]
-	Timeout                time.Duration // default 30s
+	Enabled                bool          `yaml:"enabled"`
+	BaseURL                string        `yaml:"base_url"`
+	Model                  string        `yaml:"model"`
+	APIKey                 string        `yaml:"api_key"`
+	ScoreMode              string        `yaml:"score_mode"`               // "" -> "sigmoid"; must be "sigmoid" or "raw"
+	LowConfidenceThreshold float64       `yaml:"low_confidence_threshold"` // 0 -> default 0.25; must be finite in (0, 1]
+	Timeout                time.Duration `yaml:"timeout"`                  // 0 -> default 30s; <0 -> invalid
 }
 
 // KBEntry describes a single knowledge base declared in kbs.yaml.
 type KBEntry struct {
-	// Name is the unique KB identifier (ASCII letters, digits, '-', '_').
-	Name string
+	// Name is the unique KB identifier matching ^[A-Za-z0-9_-]+$.
+	Name string `yaml:"name"`
 	// Path is the resolved, symlink-evaluated absolute directory path.
-	Path string
-	// Summary is a concise human-readable description exposed by list_kbs.
-	Summary string
+	Path string `yaml:"path"`
+	// Summary is a non-empty concise description exposed by list_kbs.
+	Summary string `yaml:"summary"`
 }
 
 // KBsConfig holds the validated manifest loaded from kbs.yaml.
+//
+// Example kbs.yaml:
+//
+//	kbs:
+//	  - name: personal-kb
+//	    path: ./personal-kb
+//	    summary: Personal knowledge base
+//
+// An empty kbs list is valid (harbor starts with zero KBs until reloaded).
 type KBsConfig struct {
-	KBs []KBEntry
+	KBs []KBEntry `yaml:"kbs"`
 }
 
 // LoadServer loads and validates server.yaml from path.
 //
 // Behavior:
-//   - Applies defaults for Listen, Embedding.BatchSize/Timeout, and
-//     Rerank.ScoreMode/LowConfidenceThreshold/Timeout.
+//   - Applies defaults for Listen ("0.0.0.0:8180"), Embedding.BatchSize (32),
+//     Embedding.Timeout (30s), Rerank.ScoreMode ("sigmoid"),
+//     Rerank.LowConfidenceThreshold (0.25), and Rerank.Timeout (30s) when zero.
 //   - Resolves relative IndexDir, KBsFile, and PathMappings[].ContainerPrefix
 //     relative to filepath.Dir(path).
 //   - Rejects unknown YAML fields fail-fast.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig if the file cannot be read,
-//     fails YAML parsing, violates field constraints (including NaN/Inf floats
-//     or non-absolute HostPrefix), or if enabled inference endpoints lack
-//     BaseURL/Model.
+//     fails YAML parsing, misses required fields (IndexDir, KBsFile), has
+//     negative BatchSize/Timeout, NaN/Inf/out-of-range LowConfidenceThreshold,
+//     non-absolute HostPrefix, or enabled inference endpoints lacking BaseURL/Model.
 func LoadServer(path string) (ServerConfig, error) {
 	panic("not implemented: config.LoadServer")
 }
@@ -105,8 +134,9 @@ func LoadServer(path string) (ServerConfig, error) {
 //   - Resolves each entry's relative Path relative to filepath.Dir(path), then
 //     verifies it exists as a directory and resolves symlinks via EvalSymlinks.
 //   - Rejects unknown YAML fields fail-fast.
-//   - Enforces unique KB names (matching [A-Za-z0-9_-]+), unique resolved
-//     directory paths, and non-empty summaries.
+//   - Enforces unique KB names (matching ^[A-Za-z0-9_-]+$), unique resolved
+//     directory paths, and non-empty trimmed summaries.
+//   - An empty kbs list is allowed.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.

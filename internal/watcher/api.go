@@ -29,24 +29,36 @@ const DefaultIgnoreFile = ".watchignore"
 var ErrInvalidConfig = errors.New("watcher: invalid configuration")
 
 // Config holds the validated watcher.yaml configuration.
+//
+// Example watcher.yaml:
+//
+//	defaults:
+//	  debounce: 30s
+//	  ignore_file: ".watchignore"
+//	targets:
+//	  - name: personal-kb
+//	    path: ./personal-kb
+//	    commands:
+//	      - "git add -A && (git diff --cached --quiet || git commit -m 'auto')"
+//	      - "curl -fsS -X POST http://vela:8180/kbs/personal-kb/sync"
 type Config struct {
-	Defaults DefaultsConfig
-	Targets  []TargetConfig
+	Defaults DefaultsConfig `yaml:"defaults"`
+	Targets  []TargetConfig `yaml:"targets"`
 }
 
 // DefaultsConfig defines fallback settings shared across targets.
 type DefaultsConfig struct {
-	Debounce   time.Duration
-	IgnoreFile string
+	Debounce   time.Duration `yaml:"debounce"`    // 0 -> DefaultDebounce; <0 -> ErrInvalidConfig
+	IgnoreFile string        `yaml:"ignore_file"` // "" -> DefaultIgnoreFile
 }
 
 // TargetConfig describes one watched directory and its serial command pipeline.
 type TargetConfig struct {
-	Name       string
-	Path       string // resolved absolute directory path
-	Debounce   time.Duration
-	IgnoreFile string // relative to Path (e.g. ".watchignore")
-	Commands   []string
+	Name       string        `yaml:"name"`
+	Path       string        `yaml:"path"` // resolved relative to watcher.yaml if relative
+	Debounce   time.Duration `yaml:"debounce"`
+	IgnoreFile string        `yaml:"ignore_file"` // relative to Path (default ".watchignore")
+	Commands   []string      `yaml:"commands"`
 }
 
 // LoadConfig loads and validates watcher.yaml from path.
@@ -56,8 +68,8 @@ type TargetConfig struct {
 //     verifies it exists as a directory.
 //   - Applies DefaultsConfig (falling back to DefaultDebounce and
 //     DefaultIgnoreFile) when target fields are omitted.
-//   - Rejects unknown YAML fields, duplicate target names, empty Commands, or
-//     non-positive debounce durations fail-fast.
+//   - Rejects unknown YAML fields, empty Targets, duplicate target names,
+//     empty Commands, or non-positive debounce durations fail-fast.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.
@@ -65,31 +77,51 @@ func LoadConfig(path string) (Config, error) {
 	panic("not implemented: watcher.LoadConfig")
 }
 
-// Runner is an opaque handle to the multi-directory watcher loop.
+// RunnerOptions configures optional Runner hooks (such as startup readiness
+// notification for deterministic black-box tests).
+type RunnerOptions struct {
+	Logger *slog.Logger
+	// OnReady, if non-nil, is called once initial recursive watch registration
+	// across all targets succeeds and the event loop is active.
+	OnReady func()
+}
+
+// Runner is an opaque, single-use handle to the multi-directory watcher loop.
 type Runner struct {
 	_ struct{}
 }
 
-// NewRunner creates a Runner for cfg. If logger is nil, slog.Default() is used.
-func NewRunner(cfg Config, logger *slog.Logger) (*Runner, error) {
+// NewRunner validates cfg and constructs a Runner without starting OS watches.
+//
+// Failure:
+//   - Returns an error wrapping ErrInvalidConfig if cfg is invalid.
+func NewRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
 	panic("not implemented: watcher.NewRunner")
 }
 
 // Run starts recursive directory watching across all configured targets and
-// blocks until ctx is cancelled.
+// blocks until ctx is cancelled or initial watch registration fails.
 //
 // Behavior:
-//   - Registers existing non-ignored subdirectories on startup and dynamically
-//     watches newly created non-ignored subdirectories.
+//   - Reads each target's IgnoreFile (if present) using the same rule subset as
+//     .velaignore (comments, root-anchored '/', trailing '/' dirs, path.Match
+//     globs; always ignoring .git and hidden directories; missing IgnoreFile is
+//     allowed; edits to IgnoreFile reload rules dynamically; invalid IgnoreFile
+//     syntax logs an error and keeps prior rules).
+//   - Registers existing non-ignored subdirectories on startup, calls
+//     opts.OnReady (if set), and dynamically watches newly created non-ignored
+//     subdirectories.
 //   - Debounces events per target independently; when a target's debounce timer
-//     fires, runs its Commands serially via "sh -c" with cmd.Dir = target.Path.
+//     fires, runs its Commands serially via "sh -c" in its own process group
+//     with cmd.Dir = target.Path.
 //   - Stops a target's current round on the first command failure and logs the
 //     error (remaining targets are unaffected).
-//   - If new non-ignored events arrive while a target's commands are running,
-//     records a dirty flag and schedules another debounced round after the
-//     current round finishes.
-//   - On ctx cancellation, stops watching, cancels running commands, waits for
-//     in-flight workers to exit, and returns nil.
+//   - If new non-ignored events arrive while a target's commands are running
+//     (whether that round succeeds or fails), records a dirty flag and
+//     schedules another debounced round after the current round finishes.
+//   - On ctx cancellation, stops scheduling new rounds, terminates active
+//     command process groups (preventing orphaned child processes), waits for
+//     all workers to exit, and returns nil.
 func (r *Runner) Run(ctx context.Context) error {
 	panic("not implemented: watcher.Runner.Run")
 }
