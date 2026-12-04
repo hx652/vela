@@ -183,7 +183,7 @@ type Options struct {
 // Note: KB does not store the mutable manifest Summary description; Harbor owns
 // Summary inside its immutable roster entries so reload updates are atomic.
 type KB struct {
-	_ struct{}
+	eng *engine
 }
 
 // Open initializes a KB instance by opening its SQLite store and loading the
@@ -199,14 +199,18 @@ type KB struct {
 //   - Returns an error if options are invalid, RootPath cannot be opened as a
 //     directory root, or store initialization/loading fails.
 func Open(opts Options) (*KB, error) {
-	panic("not implemented: kb.Open")
+	eng, err := openEngine(opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KB{eng: eng}, nil
 }
 
 // Meta returns the KB's current metadata (Name, HostPath, DocCount,
 // LastSyncUnixNano). Summary is left empty for Harbor to populate from its
 // immutable roster entry. Safe for concurrent use.
 func (k *KB) Meta() Summary {
-	panic("not implemented: kb.KB.Meta")
+	return k.eng.meta()
 }
 
 // List returns indexed documents matching filterPath from the current immutable
@@ -222,7 +226,7 @@ func (k *KB) Meta() Summary {
 //   - Returns ErrInvalidInput if filterPath is absolute, contains "..", or
 //     starts with a Windows drive prefix.
 func (k *KB) List(filterPath string) (ListResult, error) {
-	panic("not implemented: kb.KB.List")
+	return k.eng.list(filterPath)
 }
 
 // Search executes hybrid retrieval against the current immutable Snapshot.
@@ -243,7 +247,7 @@ func (k *KB) List(filterPath string) (ListResult, error) {
 //   - Returns ErrEmbedFingerprintMismatch if vector coordinates do not match.
 //   - Propagates infer errors and caller ctx errors.
 func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error) {
-	panic("not implemented: kb.KB.Search")
+	return k.eng.search(ctx, req)
 }
 
 // Get reads a Markdown document from disk (respecting .velaignore and root
@@ -273,7 +277,7 @@ func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error
 //   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
 //   - Returns ErrDocNotFound if the file does not exist on disk.
 func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
-	panic("not implemented: kb.KB.Get")
+	return k.eng.get(ctx, req)
 }
 
 // Status reports index counts, lightweight stat-based pending disk changes,
@@ -289,7 +293,7 @@ func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
 //   - Returns ErrClosed if KB is closed.
 //   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
 func (k *KB) Status(ctx context.Context) (StatusResult, error) {
-	panic("not implemented: kb.KB.Status")
+	return k.eng.status(ctx)
 }
 
 // Sync runs or schedules an incremental (or Full) synchronization round.
@@ -325,7 +329,7 @@ func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 //   - Returns an error on non-ErrNotExist disk I/O errors, malformed
 //     .velaignore, inference failure, or SQLite/snapshot failure.
 func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
-	panic("not implemented: kb.KB.Sync")
+	return k.eng.sync(ctx, opts)
 }
 
 // Close stops accepting new operations, cancels any running or queued Sync
@@ -338,12 +342,12 @@ func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
 //     closing SQLite so active workers are never torn down underneath.
 //   - Idempotent once closed; safe for concurrent use.
 func (k *KB) Close(ctx context.Context) error {
-	panic("not implemented: kb.KB.Close")
+	return k.eng.close(ctx)
 }
 
 // CloseAndRemove performs Close and, ONLY if Close succeeds cleanly, deletes
 // the .db file along with any WAL sidecars ("-wal", "-shm"). Calling
 // CloseAndRemove after an earlier successful Close still deletes the .db files.
 func (k *KB) CloseAndRemove(ctx context.Context) error {
-	panic("not implemented: kb.KB.CloseAndRemove")
+	return k.eng.closeAndRemove(ctx)
 }
