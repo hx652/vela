@@ -118,6 +118,8 @@ func (s *Store) ListDocumentStats(ctx context.Context) (map[string]DocStat, erro
 //     unchanged or metadata-only updates never trigger ON DELETE CASCADE.
 //   - Replaces chunks and links only for documents in batch.Upserts
 //     (UpsertDoc.Chunks[].ID is ignored on insert; SQLite assigns row IDs).
+//     Empty Chunk.DocPath or Link.FromPath values default to the parent
+//     UpsertDoc.Document.Path; non-empty mismatched paths are rejected.
 //   - links.to_path is stored without a foreign key constraint so dangling
 //     links survive until target documents appear.
 //   - Updates mtime/size for batch.Touches and removes batch.Deletes (missing
@@ -126,7 +128,8 @@ func (s *Store) ListDocumentStats(ctx context.Context) (map[string]DocStat, erro
 //     when batch.UpdateEmbedFP is true.
 //
 // Failure:
-//   - Rolls back the entire transaction on any error.
+//   - Rolls back (or rejects before beginning) the entire transaction on any
+//     validation or SQLite error.
 //   - Returns ErrClosed if Store has been closed.
 func (s *Store) ApplySyncBatch(ctx context.Context, batch SyncBatch) error {
 	return s.applySyncBatch(ctx, batch)

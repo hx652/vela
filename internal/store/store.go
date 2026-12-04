@@ -412,6 +412,21 @@ func (s *Store) applySyncBatch(ctx context.Context, batch SyncBatch) error {
 		return ErrClosed
 	}
 
+	// Input validation: ensure every chunk and outlink belongs to its parent document.
+	for _, u := range batch.Upserts {
+		parentPath := u.Document.Path
+		for _, ch := range u.Chunks {
+			if ch.DocPath != "" && ch.DocPath != parentPath {
+				return fmt.Errorf("store: chunk doc_path %q does not match parent document %q", ch.DocPath, parentPath)
+			}
+		}
+		for _, l := range u.Outlinks {
+			if l.FromPath != "" && l.FromPath != parentPath {
+				return fmt.Errorf("store: link from_path %q does not match parent document %q", l.FromPath, parentPath)
+			}
+		}
+	}
+
 	tx, err := s.impl.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: begin sync tx: %w", err)

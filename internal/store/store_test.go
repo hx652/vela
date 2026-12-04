@@ -385,3 +385,86 @@ func TestCloseIdempotencyErrClosedAndRemoveFiles(t *testing.T) {
 		t.Fatalf("RemoveFiles on missing files failed: %v", err)
 	}
 }
+
+func TestApplySyncBatchValidatesChildPaths(t *testing.T) {
+	st, err := store.Open(":memory:", "/kb")
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer st.Close()
+
+	ctx := context.Background()
+
+	// Empty DocPath and FromPath default to parent Document.Path.
+	err = st.ApplySyncBatch(ctx, store.SyncBatch{
+		Upserts: []store.UpsertDoc{
+			{
+				Document: retrieval.Document{Path: "a.md", Title: "A"},
+				Chunks: []retrieval.Chunk{
+					{Ordinal: 0, StartLine: 1, EndLine: 2, Text: "body", IndexText: "body"},
+				},
+				Outlinks: []retrieval.Link{
+					{ToPath: "b.md", ContextLine: "see b"},
+				},
+			},
+		},
+		LastSyncUnixNano: 100,
+	})
+	if err != nil {
+		t.Fatalf("ApplySyncBatch with empty child paths failed: %v", err)
+	}
+
+	snap, err := st.LoadSnapshotData(ctx)
+	if err != nil {
+		t.Fatalf("LoadSnapshotData failed: %v", err)
+	}
+	if len(snap.Chunks) != 1 || snap.Chunks[0].DocPath != "a.md" {
+		t.Fatalf("chunk DocPath = %+v, want a.md", snap.Chunks)
+	}
+	if len(snap.Links) != 1 || snap.Links[0].FromPath != "a.md" {
+		t.Fatalf("link FromPath = %+v, want a.md", snap.Links)
+	}
+
+	// Mismatched Chunk.DocPath must fail without committing any changes.
+	err = st.ApplySyncBatch(ctx, store.SyncBatch{
+		Upserts: []store.UpsertDoc{
+			{
+				Document: retrieval.Document{Path: "b.md", Title: "B"},
+				Chunks: []retrieval.Chunk{
+					{DocPath: "a.md", Ordinal: 0, StartLine: 1, EndLine: 2, Text: "rogue", IndexText: "rogue"},
+				},
+			},
+		},
+		Deletes:          []string{"a.md"},
+		LastSyncUnixNano: 200,
+	})
+	if err == nil {
+		t.Fatalf("ApplySyncBatch with mismatched chunk DocPath succeeded, want error")
+	}
+
+	// Mismatched Link.FromPath must fail without committing any changes.
+	err = st.ApplySyncBatch(ctx, store.SyncBatch{
+		Upserts: []store.UpsertDoc{
+			{
+				Document: retrieval.Document{Path: "b.md", Title: "B"},
+				Outlinks: []retrieval.Link{
+					{FromPath: "a.md", ToPath: "c.md", ContextLine: "rogue"},
+				},
+			},
+		},
+		Deletes:          []string{"a.md"},
+		LastSyncUnixNano: 300,
+	})
+	if err == nil {
+		t.Fatalf("ApplySyncBatch with mismatched link FromPath succeeded, want error")
+	}
+
+	// Verify earlier state is untouched (a.md still present, b.md not inserted, LastSyncUnixNano still 100).
+	snapAfter, err := st.LoadSnapshotData(ctx)
+	if err != nil {
+		t.Fatalf("LoadSnapshotData after rejected batches failed: %v", err)
+	}
+	if snapAfter.Meta.LastSyncUnixNano != 100 || len(snapAfter.Documents) != 1 || snapAfter.Documents[0].Path != "a.md" {
+		t.Fatalf("rejected batches mutated store state: meta=%+v docs=%+v", snapAfter.Meta, snapAfter.Documents)
+	}
+}
