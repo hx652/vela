@@ -121,7 +121,9 @@ func NewRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
 //     debounced round runs and no edits are silently lost.
 //   - Debounces events per target independently; when a target's debounce timer
 //     fires, runs its Commands serially via "sh -c" in its own process group
-//     with cmd.Dir = target.Path.
+//     with cmd.Dir = target.Path, capturing bounded diagnostic output (64 KiB)
+//     and terminating any remaining process-group members after each command
+//     finishes so background children cannot linger.
 //   - Stops a target's current round on the first command failure and logs the
 //     error (remaining targets are unaffected).
 //   - If new non-ignored events arrive while a target's commands are running

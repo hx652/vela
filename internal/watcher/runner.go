@@ -1,6 +1,7 @@
 package watcher
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -358,29 +359,105 @@ func (w *targetWorker) run(ctx context.Context) {
 	}
 }
 
+const maxCommandOutputBytes = 64 * 1024
+
+type limitedBuffer struct {
+	mu        sync.Mutex
+	buf       bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func newLimitedBuffer(limit int) *limitedBuffer {
+	return &limitedBuffer{limit: limit}
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	rem := b.limit - b.buf.Len()
+	if rem > 0 {
+		if len(p) > rem {
+			b.buf.Write(p[:rem])
+			b.truncated = true
+		} else {
+			b.buf.Write(p)
+		}
+	} else if len(p) > 0 {
+		b.truncated = true
+	}
+	return len(p), nil
+}
+
+func (b *limitedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	s := strings.TrimSpace(b.buf.String())
+	if b.truncated {
+		if s != "" {
+			return s + " ... (truncated)"
+		}
+		return "... (truncated)"
+	}
+	return s
+}
+
+func killProcessGroup(pgid int) error {
+	if pgid <= 0 {
+		return nil
+	}
+	err := syscall.Kill(-pgid, syscall.SIGKILL)
+	if errors.Is(err, syscall.ESRCH) {
+		return nil
+	}
+	return err
+}
+
 func (w *targetWorker) runRound(ctx context.Context) {
 	for _, command := range w.cfg.Commands {
 		if ctx.Err() != nil {
 			return
 		}
 
+		out := newLimitedBuffer(maxCommandOutputBytes)
 		cmd := exec.CommandContext(ctx, "sh", "-c", command)
 		cmd.Dir = w.cfg.Path
+		cmd.Stdout = out
+		cmd.Stderr = out
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		cmd.Cancel = func() error {
 			if cmd.Process == nil {
 				return nil
 			}
 			// Terminate the entire process group (-pgid) to prevent orphaned child processes.
-			err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			if errors.Is(err, syscall.ESRCH) {
-				return nil
-			}
-			return err
+			return killProcessGroup(cmd.Process.Pid)
 		}
 		cmd.WaitDelay = 2 * time.Second
 
-		out, err := cmd.CombinedOutput()
+		if err := cmd.Start(); err != nil {
+			if ctx.Err() != nil {
+				w.logger.Info("target command terminated on shutdown",
+					"target", w.cfg.Name,
+					"command", command,
+				)
+				return
+			}
+			w.logger.Error("target command failed to start; stopping round",
+				"target", w.cfg.Name,
+				"command", command,
+				"err", err,
+			)
+			return
+		}
+
+		pgid := cmd.Process.Pid
+		err := cmd.Wait()
+		// Terminate any remaining process-group members after each command
+		// finishes so background children cannot linger.
+		_ = killProcessGroup(pgid)
+
 		if err != nil {
 			if ctx.Err() != nil {
 				w.logger.Info("target command terminated on shutdown",
@@ -393,7 +470,7 @@ func (w *targetWorker) runRound(ctx context.Context) {
 				"target", w.cfg.Name,
 				"command", command,
 				"err", err,
-				"output", strings.TrimSpace(string(out)),
+				"output", out.String(),
 			)
 			return
 		}

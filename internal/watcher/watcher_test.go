@@ -853,3 +853,101 @@ func TestShutdownKillsProcessGroupNoOrphans(t *testing.T) {
 		return errors.Is(err, syscall.ESRCH)
 	})
 }
+
+func TestCommandCompletionKillsLingeringBackgroundChildren(t *testing.T) {
+	watchDir := t.TempDir()
+	outDir := t.TempDir()
+	pidFile := filepath.Join(outDir, "bg.pid")
+	doneFile := filepath.Join(outDir, "done")
+
+	// Start a detached background child with stdio redirected so the shell exits
+	// immediately with status 0; watcher must still kill the remaining -pgid.
+	cmd1 := fmt.Sprintf("sleep 30 </dev/null >/dev/null 2>&1 & echo $! > %s", pidFile)
+	cmd2 := fmt.Sprintf("echo ok > %s", doneFile)
+
+	cfg := watcher.Config{
+		Targets: []watcher.TargetConfig{
+			{
+				Name:     "bg-cleanup",
+				Path:     watchDir,
+				Debounce: 40 * time.Millisecond,
+				Commands: []string{cmd1, cmd2},
+			},
+		},
+	}
+
+	logger, _ := newTestLogger()
+	startRunner(t, cfg, logger)
+
+	if err := os.WriteFile(filepath.Join(watchDir, "trigger.md"), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Wait for the entire round (both commands) to finish.
+	waitForCondition(t, 3*time.Second, "round to complete", func() bool {
+		_, err := os.Stat(doneFile)
+		return err == nil
+	})
+
+	lines := readLines(pidFile)
+	if len(lines) == 0 {
+		t.Fatal("expected background child pid file to be written")
+	}
+	childPID, err := strconv.Atoi(strings.TrimSpace(lines[0]))
+	if err != nil || childPID <= 0 {
+		t.Fatalf("invalid child pid %q: %v", lines[0], err)
+	}
+
+	// Background child must be terminated after cmd1 finished, even while Runner keeps running.
+	waitForCondition(t, 2*time.Second, "lingering background child to be killed", func() bool {
+		err := syscall.Kill(childPID, 0)
+		return errors.Is(err, syscall.ESRCH)
+	})
+}
+
+func TestCommandOutputBounded(t *testing.T) {
+	watchDir := t.TempDir()
+	outDir := t.TempDir()
+	step2File := filepath.Join(outDir, "step2.log")
+
+	// Step 1 produces 200 KiB and succeeds (must not fail with SIGPIPE).
+	// Step 2 marks that step 1 succeeded, then produces 200 KiB and fails so
+	// diagnostic output is logged and must be truncated to <= 64 KiB.
+	cmd1 := "dd if=/dev/zero bs=1024 count=200 2>/dev/null | tr '\\0' 'A'"
+	cmd2 := fmt.Sprintf("echo ok > %s && dd if=/dev/zero bs=1024 count=200 2>/dev/null | tr '\\0' 'B' && exit 1", step2File)
+
+	cfg := watcher.Config{
+		Targets: []watcher.TargetConfig{
+			{
+				Name:     "bounded-out",
+				Path:     watchDir,
+				Debounce: 40 * time.Millisecond,
+				Commands: []string{cmd1, cmd2},
+			},
+		},
+	}
+
+	logger, logBuf := newTestLogger()
+	startRunner(t, cfg, logger)
+
+	if err := os.WriteFile(filepath.Join(watchDir, "noisy.md"), []byte("hi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	waitForCondition(t, 3*time.Second, "failed noisy command to be logged", func() bool {
+		return strings.Contains(logBuf.String(), "target command failed")
+	})
+
+	if _, err := os.Stat(step2File); err != nil {
+		t.Fatalf("expected noisy succeeding cmd1 to allow cmd2 to run, stat error: %v", err)
+	}
+
+	logs := logBuf.String()
+	if !strings.Contains(logs, "(truncated)") {
+		t.Errorf("expected truncated marker in command failure log")
+	}
+	// Logged output must be bounded well below the 200 KiB emitted by cmd2.
+	if len(logs) > 80*1024 {
+		t.Errorf("log output length = %d bytes, want bounded near 64 KiB", len(logs))
+	}
+}
