@@ -83,7 +83,7 @@ type ReloadReport struct {
 
 // Harbor is an opaque, concurrency-safe facade over all loaded knowledge bases.
 type Harbor struct {
-	_ struct{}
+	impl *harborImpl
 }
 
 // New constructs a Harbor from validated ServerConfig and shared infer.Client.
@@ -95,19 +95,23 @@ type Harbor struct {
 //   - If any KB fails to open, closes all previously opened KBs (preserving
 //     their .db files) and returns an error.
 func New(serverCfg config.ServerConfig, inferClient infer.Client) (*Harbor, error) {
-	panic("not implemented: harbor.New")
+	impl, err := newHarborImpl(serverCfg, inferClient)
+	if err != nil {
+		return nil, err
+	}
+	return &Harbor{impl: impl}, nil
 }
 
 // ListKBs returns summaries for all currently online KBs sorted by Name
 // (always non-nil; returns an empty slice after Close). Safe for concurrent use.
 func (h *Harbor) ListKBs() []KBSummary {
-	panic("not implemented: harbor.Harbor.ListKBs")
+	return h.impl.listKBs()
 }
 
 // Health returns harbor liveness ("ok" when open, "closed" after Close) and
 // current online KB count. Safe for concurrent use.
 func (h *Harbor) Health(ctx context.Context) HealthResult {
-	panic("not implemented: harbor.Harbor.Health")
+	return h.impl.health(ctx)
 }
 
 // Reload re-reads kbs.yaml, validates it completely, and applies an incremental
@@ -138,28 +142,28 @@ func (h *Harbor) Health(ctx context.Context) HealthResult {
 //   - Returns ErrClosed if Harbor is closed.
 //   - Returns ErrInvalidConfig if kbs.yaml fails validation or changes a KB's path.
 func (h *Harbor) Reload(ctx context.Context) (ReloadReport, error) {
-	panic("not implemented: harbor.Harbor.Reload")
+	return h.impl.reload(ctx)
 }
 
 // List delegates to the named KB's List.
 // Returns ErrClosed if Harbor is closed (takes precedence), ctx.Err() if
 // cancelled, or ErrKBNotFound if the KB is absent or concurrently removed.
 func (h *Harbor) List(ctx context.Context, kbName, filterPath string) (ListResult, error) {
-	panic("not implemented: harbor.Harbor.List")
+	return h.impl.list(ctx, kbName, filterPath)
 }
 
 // Search delegates to the named KB's Search.
 // Translates kb.ErrClosed (from concurrent removal) to ErrKBNotFound; returns
 // ErrClosed if Harbor itself is closed.
 func (h *Harbor) Search(ctx context.Context, kbName string, req SearchRequest) (SearchResult, error) {
-	panic("not implemented: harbor.Harbor.Search")
+	return h.impl.search(ctx, kbName, req)
 }
 
 // Get delegates to the named KB's Get.
 // Translates kb.ErrClosed (from concurrent removal) to ErrKBNotFound; returns
 // ErrClosed if Harbor itself is closed.
 func (h *Harbor) Get(ctx context.Context, kbName string, req GetRequest) (GetResult, error) {
-	panic("not implemented: harbor.Harbor.Get")
+	return h.impl.get(ctx, kbName, req)
 }
 
 // Status delegates to the named KB's Status and populates StatusResult.Summary
@@ -167,14 +171,14 @@ func (h *Harbor) Get(ctx context.Context, kbName string, req GetRequest) (GetRes
 // Translates kb.ErrClosed (from concurrent removal) to ErrKBNotFound; returns
 // ErrClosed if Harbor itself is closed.
 func (h *Harbor) Status(ctx context.Context, kbName string) (StatusResult, error) {
-	panic("not implemented: harbor.Harbor.Status")
+	return h.impl.status(ctx, kbName)
 }
 
 // Sync delegates to the named KB's Sync.
 // Translates kb.ErrClosed (from concurrent removal) to ErrKBNotFound; returns
 // ErrClosed if Harbor itself is closed.
 func (h *Harbor) Sync(ctx context.Context, kbName string, opts SyncOptions) (SyncResult, error) {
-	panic("not implemented: harbor.Harbor.Sync")
+	return h.impl.sync(ctx, kbName, opts)
 }
 
 // Close acquires the shared lifecycle gate, marks Harbor closed (preventing
@@ -182,5 +186,5 @@ func (h *Harbor) Sync(ctx context.Context, kbName string, opts SyncOptions) (Syn
 // closes all online KBs (preserving all .db files on disk).
 // Idempotent; safe for concurrent use.
 func (h *Harbor) Close(ctx context.Context) error {
-	panic("not implemented: harbor.Harbor.Close")
+	return h.impl.close(ctx)
 }
