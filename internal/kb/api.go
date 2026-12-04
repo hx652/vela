@@ -45,27 +45,41 @@ var (
 
 // Summary is the lightweight descriptor returned by list_kbs and Meta.
 type Summary struct {
-	Name             string `json:"name"`
-	Summary          string `json:"summary"`
-	HostPath         string `json:"host_path,omitempty"`
-	DocCount         int    `json:"doc_count"`
-	LastSyncUnixNano int64  `json:"last_sync_unix_nano,omitempty"`
+	Name     string `json:"name"`
+	Summary  string `json:"summary"`
+	HostPath string `json:"host_path,omitempty"`
+	DocCount int    `json:"doc_count"`
+	LastSync string `json:"last_sync,omitempty"`
+}
+
+// ListRequest holds parameters for KB.List.
+type ListRequest struct {
+	// Path is an optional path prefix filter. A trailing '/' restricts
+	// matches to documents under that directory.
+	Path string `json:"path,omitempty"`
+	// Sort controls ordering: "" or "path" (default, ascending by Path),
+	// "updated" (newest updated first), or "created" (newest created first).
+	Sort string `json:"sort,omitempty"`
+	// Limit optionally caps the number of returned items (must be >= 1).
+	Limit *int `json:"limit,omitempty"`
 }
 
 // ListItem describes one indexed Markdown document in ListResult.
 type ListItem struct {
-	Path          string          `json:"path"`
-	Title         string          `json:"title"`
-	Summary       string          `json:"summary,omitempty"`
-	TotalLines    int             `json:"total_lines"`
-	MtimeUnixNano int64           `json:"mtime_unix_nano"`
-	Size          int64           `json:"size"`
-	Frontmatter   json.RawMessage `json:"frontmatter,omitempty"`
+	Path        string          `json:"path"`
+	Title       string          `json:"title"`
+	Summary     string          `json:"summary,omitempty"`
+	Created     string          `json:"created,omitempty"`
+	Updated     string          `json:"updated,omitempty"`
+	Mtime       string          `json:"mtime,omitempty"`
+	TotalLines  int             `json:"total_lines"`
+	Frontmatter json.RawMessage `json:"frontmatter,omitempty"`
 }
 
 // ListResult is returned by KB.List.
 type ListResult struct {
 	KB    string     `json:"kb"`
+	Total int        `json:"total"`
 	Count int        `json:"count"`
 	Items []ListItem `json:"items"`
 }
@@ -133,7 +147,7 @@ type StatusResult struct {
 	DocCount                  int                `json:"doc_count"`
 	ChunkCount                int                `json:"chunk_count"`
 	LinkCount                 int                `json:"link_count"`
-	LastSyncUnixNano          int64              `json:"last_sync_unix_nano,omitempty"`
+	LastSync                  string             `json:"last_sync,omitempty"`
 	EmbedFingerprint          string             `json:"embed_fingerprint,omitempty"`
 	EmbedFingerprintMatch     bool               `json:"embed_fingerprint_match"`
 	Pending                   PendingChanges     `json:"pending"`
@@ -206,27 +220,44 @@ func Open(opts Options) (*KB, error) {
 	return &KB{eng: eng}, nil
 }
 
-// Meta returns the KB's current metadata (Name, HostPath, DocCount,
-// LastSyncUnixNano). Summary is left empty for Harbor to populate from its
-// immutable roster entry. Safe for concurrent use.
+// Meta returns the KB's current metadata (Name, HostPath, DocCount, LastSync).
+// LastSync is formatted as an RFC3339 UTC timestamp (empty when never synced).
+// Summary is left empty for Harbor to populate from its immutable roster entry.
+// Safe for concurrent use.
 func (k *KB) Meta() Summary {
 	return k.eng.meta()
 }
 
-// List returns indexed documents matching filterPath from the current immutable
+// List returns indexed documents matching req from the current immutable
 // Snapshot without touching disk or SQLite.
 //
 // Behavior:
-//   - Preserves a trailing '/' on filterPath so directory-only filtering works.
-//   - Frontmatter is nil (omitted in JSON) when a document has no frontmatter.
+//   - Preserves a trailing '/' on req.Path so directory-only filtering works.
+//   - Promotes frontmatter "created" and "updated" (case-insensitive) to
+//     top-level ListItem fields, formatting midnight-UTC timestamps (such as
+//     YAML dates parsed as "2026-12-04T00:00:00Z") compactly as "2026-12-04"
+//     and otherwise preserving a clean RFC3339 or raw string date.
+//   - Strips promoted keys ("title", "summary", "created", "updated",
+//     case-insensitive) from ListItem.Frontmatter; sets Frontmatter to nil
+//     (omitted in JSON) when no extra custom keys remain.
+//   - Formats Mtime as an RFC3339 UTC timestamp (omitted if <= 0).
+//   - Orders matched documents according to req.Sort:
+//     * "" or "path" (default): Path ascending.
+//     * "updated": updated timestamp (fallback created, fallback file mtime)
+//       descending, tie-broken by file mtime descending then Path ascending.
+//     * "created": created timestamp (fallback file mtime) descending,
+//       tie-broken by file mtime descending then Path ascending.
+//   - Sets ListResult.Total to the total number of matched documents before
+//     applying req.Limit, and ListResult.Count to len(Items).
 //   - Safe for concurrent use; after Close, returns ErrClosed.
 //
 // Failure:
 //   - Returns ErrClosed if KB is closed.
-//   - Returns ErrInvalidInput if filterPath is absolute, contains "..", or
-//     starts with a Windows drive prefix.
-func (k *KB) List(filterPath string) (ListResult, error) {
-	return k.eng.list(filterPath)
+//   - Returns ErrInvalidInput if req.Path is invalid (absolute, contains "..",
+//     or starts with a Windows drive prefix), req.Sort is not "", "path",
+//     "updated", or "created", or req.Limit is non-nil and <= 0.
+func (k *KB) List(req ListRequest) (ListResult, error) {
+	return k.eng.list(req)
 }
 
 // Search executes hybrid retrieval against the current immutable Snapshot.

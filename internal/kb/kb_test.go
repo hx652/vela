@@ -2,9 +2,11 @@ package kb_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -361,33 +363,39 @@ func TestListGetSearchStatus(t *testing.T) {
 		t.Fatalf("sync: %v", err)
 	}
 
-	// List filtering & frontmatter nil check.
-	lr, err := k.List("")
+	// List filtering & frontmatter stripping check.
+	lr, err := k.List(kb.ListRequest{})
 	if err != nil {
 		t.Fatalf("list all: %v", err)
 	}
-	if lr.Count != 3 || len(lr.Items) != 3 {
+	if lr.Total != 3 || lr.Count != 3 || len(lr.Items) != 3 {
 		t.Fatalf("expected 3 items, got %+v", lr)
 	}
 	for _, it := range lr.Items {
 		if it.Path == "arch.md" && it.Frontmatter != nil {
 			t.Fatalf("expected nil Frontmatter for arch.md, got %s", string(it.Frontmatter))
 		}
-		if it.Path == "guide/intro.md" && it.Frontmatter == nil {
-			t.Fatal("expected non-nil Frontmatter for guide/intro.md")
+		if it.Path == "guide/intro.md" && it.Frontmatter != nil {
+			t.Fatalf("expected nil Frontmatter when only promoted keys exist, got %s", string(it.Frontmatter))
+		}
+		if it.Mtime == "" {
+			t.Fatalf("expected non-empty RFC3339 Mtime for %s", it.Path)
+		}
+		if _, err := time.Parse(time.RFC3339, it.Mtime); err != nil {
+			t.Fatalf("invalid RFC3339 Mtime %q for %s: %v", it.Mtime, it.Path, err)
 		}
 	}
 
-	lrDir, err := k.List("guide/")
+	lrDir, err := k.List(kb.ListRequest{Path: "guide/"})
 	if err != nil {
 		t.Fatalf("list dir: %v", err)
 	}
-	if lrDir.Count != 1 || lrDir.Items[0].Path != "guide/intro.md" {
+	if lrDir.Total != 1 || lrDir.Count != 1 || lrDir.Items[0].Path != "guide/intro.md" {
 		t.Fatalf("unexpected dir list: %+v", lrDir)
 	}
 
 	for _, bad := range []string{"/abs", "../up", "a/../b", "C:drive"} {
-		if _, err := k.List(bad); !errors.Is(err, kb.ErrInvalidInput) {
+		if _, err := k.List(kb.ListRequest{Path: bad}); !errors.Is(err, kb.ErrInvalidInput) {
 			t.Fatalf("List(%q): expected ErrInvalidInput, got %v", bad, err)
 		}
 	}
@@ -586,7 +594,7 @@ func TestSyncCoalescingNoPiggybackingFullUpgradeAndWaiterCancel(t *testing.T) {
 	}
 
 	// Verify b.md is now indexed.
-	lr, err := k.List("")
+	lr, err := k.List(kb.ListRequest{})
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -735,7 +743,7 @@ func TestCloseDrainTimeoutAndCloseAndRemove(t *testing.T) {
 	}
 
 	// Subsequent operations return ErrClosed.
-	if _, err := k.List(""); !errors.Is(err, kb.ErrClosed) {
+	if _, err := k.List(kb.ListRequest{}); !errors.Is(err, kb.ErrClosed) {
 		t.Fatalf("expected ErrClosed from List, got %v", err)
 	}
 	if _, err := k.Search(context.Background(), kb.SearchRequest{Question: "x"}); !errors.Is(err, kb.ErrClosed) {
@@ -826,8 +834,11 @@ func TestReopenLoadsPersistedSnapshotAndConcurrentReads(t *testing.T) {
 	// Re-open without syncing: snapshot must already contain a.md.
 	k2 := openTestKB(t, root, dbPath, inf)
 	meta := k2.Meta()
-	if meta.DocCount != 1 || meta.LastSyncUnixNano == 0 {
+	if meta.DocCount != 1 || meta.LastSync == "" {
 		t.Fatalf("unexpected reopened meta: %+v", meta)
+	}
+	if _, err := time.Parse(time.RFC3339, meta.LastSync); err != nil {
+		t.Fatalf("expected RFC3339 LastSync, got %q: %v", meta.LastSync, err)
 	}
 
 	// Concurrent reads + sync under -race.
@@ -837,7 +848,7 @@ func TestReopenLoadsPersistedSnapshotAndConcurrentReads(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			ctx := context.Background()
-			_, _ = k2.List("")
+			_, _ = k2.List(kb.ListRequest{})
 			_, _ = k2.Search(ctx, kb.SearchRequest{Question: "Persistent"})
 			_, _ = k2.Get(ctx, kb.GetRequest{Path: "a.md"})
 			_, _ = k2.Status(ctx)
@@ -1050,7 +1061,7 @@ func TestInRootSymlinkTargetValidation(t *testing.T) {
 		t.Fatalf("expected 2 added, got %+v", res)
 	}
 
-	listRes, err := k.List("")
+	listRes, err := k.List(kb.ListRequest{})
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -1088,5 +1099,225 @@ func TestInRootSymlinkTargetValidation(t *testing.T) {
 	}
 	if got.Path != "visible_upper.md" || got.Title != "Upper" || got.Stale {
 		t.Fatalf("unexpected Get(visible_upper.md): %+v", got)
+	}
+}
+
+func setFileMtime(t *testing.T, root, rel string, ts time.Time) {
+	t.Helper()
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.Chtimes(full, ts, ts); err != nil {
+		t.Fatalf("chtimes %s: %v", rel, err)
+	}
+}
+
+func TestListFormattingSortingAndLimit(t *testing.T) {
+	root := t.TempDir()
+	dbPath := filepath.Join(t.TempDir(), "kb.db")
+	ctx := context.Background()
+
+	// 1. YAML date-only created/updated (midnight UTC -> "YYYY-MM-DD") + custom frontmatter key + mixed-case promoted keys.
+	writeFile(t, root, "a-same-day-older.md", strings.Join([]string{
+		"---",
+		"Title: Alpha Same Day Older",
+		"Summary: Promoted summary",
+		"Created: 2026-01-10",
+		"Updated: 2026-03-01",
+		"tags: [go, design]",
+		"---",
+		"",
+		"# Alpha Same Day Older",
+	}, "\n"))
+	setFileMtime(t, root, "a-same-day-older.md", time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC))
+
+	// 2. Same updated date as #1, but newer file mtime -> should tie-break before #1.
+	writeFile(t, root, "b-same-day-newer.md", strings.Join([]string{
+		"---",
+		"title: Beta Same Day Newer",
+		"created: 2026-01-05",
+		"updated: 2026-03-01",
+		"---",
+		"",
+		"# Beta Same Day Newer",
+	}, "\n"))
+	setFileMtime(t, root, "b-same-day-newer.md", time.Date(2026, 3, 1, 18, 30, 0, 0, time.UTC))
+
+	// 3. Explicit RFC3339 updated timestamp with time-of-day preserved.
+	writeFile(t, root, "c-rfc3339.md", strings.Join([]string{
+		"---",
+		"title: Gamma RFC3339",
+		"created: 2026-02-01T12:30:00Z",
+		"updated: 2026-03-05T15:45:00Z",
+		"---",
+		"",
+		"# Gamma RFC3339",
+	}, "\n"))
+	setFileMtime(t, root, "c-rfc3339.md", time.Date(2026, 3, 5, 16, 0, 0, 0, time.UTC))
+
+	// 4. Only created (no updated) -> sort=updated falls back to created.
+	writeFile(t, root, "d-created-only.md", strings.Join([]string{
+		"---",
+		"title: Delta Created Only",
+		"created: 2026-03-03",
+		"---",
+		"",
+		"# Delta Created Only",
+	}, "\n"))
+	setFileMtime(t, root, "d-created-only.md", time.Date(2026, 2, 1, 10, 0, 0, 0, time.UTC))
+
+	// 5. No frontmatter dates -> both sort=updated and sort=created fall back to file mtime.
+	writeFile(t, root, "e-mtime-only.md", "# Echo Mtime Only\n\nBody.\n")
+	setFileMtime(t, root, "e-mtime-only.md", time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC))
+
+	k := openTestKB(t, root, dbPath, newBM25OnlyInfer())
+
+	// Pre-sync LastSync must be empty (omitted in JSON).
+	preMeta := k.Meta()
+	if preMeta.LastSync != "" {
+		t.Fatalf("expected empty pre-sync Meta.LastSync, got %q", preMeta.LastSync)
+	}
+	preStatus, err := k.Status(ctx)
+	if err != nil {
+		t.Fatalf("pre-sync status: %v", err)
+	}
+	if preStatus.LastSync != "" {
+		t.Fatalf("expected empty pre-sync Status.LastSync, got %q", preStatus.LastSync)
+	}
+
+	if _, err := k.Sync(ctx, kb.SyncOptions{}); err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+
+	// Post-sync LastSync on Meta and Status must be valid RFC3339 UTC.
+	postMeta := k.Meta()
+	if _, err := time.Parse(time.RFC3339, postMeta.LastSync); err != nil {
+		t.Fatalf("expected RFC3339 Meta.LastSync, got %q: %v", postMeta.LastSync, err)
+	}
+	postStatus, err := k.Status(ctx)
+	if _, err := time.Parse(time.RFC3339, postStatus.LastSync); err != nil {
+		t.Fatalf("expected RFC3339 Status.LastSync, got %q: %v", postStatus.LastSync, err)
+	}
+
+	// Default sort (path ascending) + formatting + slim JSON verification.
+	byPath, err := k.List(kb.ListRequest{})
+	if err != nil {
+		t.Fatalf("list default: %v", err)
+	}
+	if byPath.Total != 5 || byPath.Count != 5 {
+		t.Fatalf("unexpected total/count: %+v", byPath)
+	}
+	wantPathOrder := []string{
+		"a-same-day-older.md",
+		"b-same-day-newer.md",
+		"c-rfc3339.md",
+		"d-created-only.md",
+		"e-mtime-only.md",
+	}
+	var gotPaths []string
+	for _, it := range byPath.Items {
+		gotPaths = append(gotPaths, it.Path)
+	}
+	if !reflect.DeepEqual(gotPaths, wantPathOrder) {
+		t.Fatalf("path order = %v, want %v", gotPaths, wantPathOrder)
+	}
+
+	// Verify promoted dates, stripped frontmatter, and slim JSON keys.
+	a := byPath.Items[0]
+	if a.Created != "2026-01-10" || a.Updated != "2026-03-01" || a.Mtime != "2026-03-01T09:00:00Z" {
+		t.Fatalf("unexpected dates for a: %+v", a)
+	}
+	if a.Frontmatter == nil {
+		t.Fatal("expected custom frontmatter 'tags' to be preserved for a")
+	}
+	var aFM map[string]any
+	if err := json.Unmarshal(a.Frontmatter, &aFM); err != nil {
+		t.Fatalf("unmarshal a.Frontmatter: %v", err)
+	}
+	if len(aFM) != 1 || aFM["tags"] == nil {
+		t.Fatalf("expected only 'tags' in a.Frontmatter, got %v", aFM)
+	}
+
+	b := byPath.Items[1]
+	if b.Frontmatter != nil {
+		t.Fatalf("expected nil Frontmatter when only promoted keys exist, got %s", string(b.Frontmatter))
+	}
+	rawB, err := json.Marshal(b)
+	if err != nil {
+		t.Fatalf("marshal b: %v", err)
+	}
+	var rawBMap map[string]any
+	if err := json.Unmarshal(rawB, &rawBMap); err != nil {
+		t.Fatalf("unmarshal rawB: %v", err)
+	}
+	for _, forbidden := range []string{"size", "mtime_unix_nano", "frontmatter"} {
+		if _, exists := rawBMap[forbidden]; exists {
+			t.Fatalf("expected %q to be absent from ListItem JSON, got %s", forbidden, string(rawB))
+		}
+	}
+
+	c := byPath.Items[2]
+	if c.Created != "2026-02-01T12:30:00Z" || c.Updated != "2026-03-05T15:45:00Z" {
+		t.Fatalf("expected non-midnight RFC3339 preserved for c, got created=%q updated=%q", c.Created, c.Updated)
+	}
+
+	// Sort by "updated": c (Mar 5) > d (fallback created Mar 3) > e (fallback mtime Mar 2) > b (Mar 1, mtime 18:30) > a (Mar 1, mtime 09:00).
+	byUpdated, err := k.List(kb.ListRequest{Sort: "updated"})
+	if err != nil {
+		t.Fatalf("list sort=updated: %v", err)
+	}
+	wantUpdatedOrder := []string{
+		"c-rfc3339.md",
+		"d-created-only.md",
+		"e-mtime-only.md",
+		"b-same-day-newer.md",
+		"a-same-day-older.md",
+	}
+	gotPaths = nil
+	for _, it := range byUpdated.Items {
+		gotPaths = append(gotPaths, it.Path)
+	}
+	if !reflect.DeepEqual(gotPaths, wantUpdatedOrder) {
+		t.Fatalf("sort=updated order = %v, want %v", gotPaths, wantUpdatedOrder)
+	}
+
+	// Sort by "created": d (Mar 3) > e (fallback mtime Mar 2) > c (Feb 1) > a (Jan 10) > b (Jan 5).
+	byCreated, err := k.List(kb.ListRequest{Sort: "created"})
+	if err != nil {
+		t.Fatalf("list sort=created: %v", err)
+	}
+	wantCreatedOrder := []string{
+		"d-created-only.md",
+		"e-mtime-only.md",
+		"c-rfc3339.md",
+		"a-same-day-older.md",
+		"b-same-day-newer.md",
+	}
+	gotPaths = nil
+	for _, it := range byCreated.Items {
+		gotPaths = append(gotPaths, it.Path)
+	}
+	if !reflect.DeepEqual(gotPaths, wantCreatedOrder) {
+		t.Fatalf("sort=created order = %v, want %v", gotPaths, wantCreatedOrder)
+	}
+
+	// Limit caps Count while preserving Total.
+	limited, err := k.List(kb.ListRequest{Sort: "updated", Limit: intPtr(2)})
+	if err != nil {
+		t.Fatalf("list with limit: %v", err)
+	}
+	if limited.Total != 5 || limited.Count != 2 || len(limited.Items) != 2 {
+		t.Fatalf("unexpected limited result: total=%d count=%d len=%d", limited.Total, limited.Count, len(limited.Items))
+	}
+	if limited.Items[0].Path != "c-rfc3339.md" || limited.Items[1].Path != "d-created-only.md" {
+		t.Fatalf("unexpected limited items: %+v", limited.Items)
+	}
+
+	// Validation: invalid sort and non-positive limit return ErrInvalidInput.
+	if _, err := k.List(kb.ListRequest{Sort: "size"}); !errors.Is(err, kb.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for invalid sort, got %v", err)
+	}
+	for _, badLimit := range []int{0, -1, -100} {
+		if _, err := k.List(kb.ListRequest{Limit: intPtr(badLimit)}); !errors.Is(err, kb.ErrInvalidInput) {
+			t.Fatalf("expected ErrInvalidInput for limit=%d, got %v", badLimit, err)
+		}
 	}
 }

@@ -2,7 +2,6 @@ package kb
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -137,47 +136,11 @@ func (e *engine) meta() Summary {
 	docCount, _, _ := snap.Counts()
 	meta := snap.Meta()
 	return Summary{
-		Name:             e.name,
-		HostPath:         e.hostRootPath,
-		DocCount:         docCount,
-		LastSyncUnixNano: meta.LastSyncUnixNano,
+		Name:     e.name,
+		HostPath: e.hostRootPath,
+		DocCount: docCount,
+		LastSync: formatUnixNanoRFC3339(meta.LastSyncUnixNano),
 	}
-}
-
-func (e *engine) list(filterPath string) (ListResult, error) {
-	if !e.beginOp() {
-		return ListResult{}, ErrClosed
-	}
-	defer e.endOp()
-
-	normFilter, err := validateFilterPath(filterPath)
-	if err != nil {
-		return ListResult{}, err
-	}
-
-	snap := e.snap.Load()
-	docs := snap.ListDocuments(normFilter)
-	items := make([]ListItem, 0, len(docs))
-	for _, doc := range docs {
-		var fm json.RawMessage
-		if doc.FrontmatterJSON != "" && doc.FrontmatterJSON != "{}" {
-			fm = json.RawMessage(doc.FrontmatterJSON)
-		}
-		items = append(items, ListItem{
-			Path:          doc.Path,
-			Title:         doc.Title,
-			Summary:       doc.Summary,
-			TotalLines:    doc.TotalLines,
-			MtimeUnixNano: doc.MtimeUnixNano,
-			Size:          doc.Size,
-			Frontmatter:   fm,
-		})
-	}
-	return ListResult{
-		KB:    e.name,
-		Count: len(items),
-		Items: items,
-	}, nil
 }
 
 func (e *engine) search(ctx context.Context, req SearchRequest) (SearchResult, error) {
@@ -443,7 +406,7 @@ func (e *engine) status(ctx context.Context) (StatusResult, error) {
 		DocCount:              docCount,
 		ChunkCount:            chunkCount,
 		LinkCount:             linkCount,
-		LastSyncUnixNano:      meta.LastSyncUnixNano,
+		LastSync:              formatUnixNanoRFC3339(meta.LastSyncUnixNano),
 		EmbedFingerprint:      meta.EmbedFingerprint,
 		EmbedFingerprintMatch: fpMatch,
 		Pending:               pending,
