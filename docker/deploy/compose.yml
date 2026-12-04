@@ -19,6 +19,7 @@ services:
       target: runtime
     image: vela:v2
     restart: unless-stopped
+    stop_grace_period: 25s
     ports:
       - "127.0.0.1:${VELA_PORT:-8180}:8180"
     volumes:
