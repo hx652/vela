@@ -1,26 +1,31 @@
-# Optional lightweight watcher overlay for knowledge bases that want automatic
-# git commit + vela sync after a quiet debounce window (default 30s).
+# Optional standalone Go multi-KB watcher overlay.
+#
+# Watches multiple knowledge bases configured in ${CONFIG_DIR}/watcher.yaml,
+# debounces edits per KB, and runs each KB's configured shell pipeline serially
+# (e.g. git commit + curl POST http://vela:8180/kbs/<kb>/sync).
 #
 # Usage (combined with docker/deploy/compose.yml):
 #   docker compose -f docker/deploy/compose.yml -f docker/deploy/compose.watcher.yml \
-#     --env-file /path/to/kb/.vela.env up -d --build
+#     --env-file <path>/.env -p vela up -d --build
+#
+# Reload watcher.yaml changes by restarting the lightweight watcher container:
+#   docker compose -f docker/deploy/compose.yml -f docker/deploy/compose.watcher.yml \
+#     --env-file <path>/.env -p vela restart watcher
 #
 services:
   watcher:
+    container_name: ${WATCHER_CONTAINER_NAME:-vela-watcher}
     build:
-      context: ./watcher
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: docker/Dockerfile
+      target: watcher
     image: vela-watcher:v2
     user: "${UID:-1000}:${GID:-1000}"
     init: true
     restart: unless-stopped
-    environment:
-      KB_PATH: /kb
-      VELA_SYNC_URL: http://vela:8182/sync
-      KB_DEBOUNCE_MS: ${KB_DEBOUNCE_MS:-30000}
-      KB_AUTO_COMMIT: ${KB_AUTO_COMMIT:-true}
     volumes:
-      - "${KB_ROOT:?KB_ROOT must point to a Markdown directory}:/kb"
+      - "${KBS_DIR:?KBS_DIR must point to the root directory containing your knowledge bases}:/kbs"
+      - "${CONFIG_DIR:?CONFIG_DIR must point to the directory containing watcher.yaml}:/config:ro"
       - /etc/localtime:/etc/localtime:ro
       - type: bind
         source: ${HOME}/.gitconfig
@@ -30,6 +35,8 @@ services:
           create_host_path: false
     networks:
       - default
+    command:
+      - --config=/config/watcher.yaml
     depends_on:
       vela:
         condition: service_healthy

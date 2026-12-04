@@ -1,0 +1,24 @@
+# Static harbor settings for vela v2 (restart container after edits).
+# Relative paths resolve relative to this file's directory (/config).
+listen: "0.0.0.0:8180"
+index_dir: "/data/indexes"
+kbs_file: "./kbs.yaml"
+
+# Map container-visible KB paths back to host absolute paths for list_kbs and get attachments.
+path_mappings:
+  - container_prefix: "/kbs"
+    host_prefix: "/home/fainic/data/kbs"
+
+# Shared external inference endpoints (explicit-switch fail-fast).
+embedding:
+  enabled: true
+  base_url: "http://llama-router:8080"
+  model: "Qwen3-Embedding-0.6B"
+  query_prefix: "Instruct: Given a search query, retrieve relevant passages that answer the query\nQuery: "
+
+rerank:
+  enabled: true
+  base_url: "http://llama-router:8080"
+  model: "bge-reranker-v2-m3"
+  score_mode: "sigmoid"
+  low_confidence_threshold: 0.25

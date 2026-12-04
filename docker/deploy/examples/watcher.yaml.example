@@ -1,0 +1,18 @@
+# Standalone multi-KB watcher configuration (restart watcher container after edits).
+# Relative target paths resolve relative to this file's directory (/config).
+defaults:
+  debounce: 30s
+  ignore_file: ".watchignore"
+
+targets:
+  - name: personal-kb
+    path: /kbs/personal-kb
+    commands:
+      - "git add -A && (git diff --cached --quiet || git commit -m 'auto: update notes')"
+      - "curl -fsS -X POST http://vela:8180/kbs/personal-kb/sync"
+
+  - name: vela-kb
+    path: /kbs/vela-kb
+    commands:
+      - "git add -A && (git diff --cached --quiet || git commit -m 'auto: update notes')"
+      - "curl -fsS -X POST http://vela:8180/kbs/vela-kb/sync"

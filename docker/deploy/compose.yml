@@ -1,14 +1,18 @@
-# Reusable single-KB deployment template for vela.
+# Single-container multi-KB harbor deployment for vela v2.
 #
-# Launch any number of physically isolated knowledge base instances from this
-# single file by giving each KB its own -p <project-name> and --env-file:
+# Usage:
+#   docker compose -f docker/deploy/compose.yml --env-file <path>/.env -p vela up -d --build
 #
-#   docker compose -f docker/deploy/compose.yml --env-file <kb>.env -p vela-<name> up -d --build
+# With optional standalone Go multi-KB watcher:
+#   docker compose -f docker/deploy/compose.yml -f docker/deploy/compose.watcher.yml \
+#     --env-file <path>/.env -p vela up -d --build
 #
-# See docker/deploy/kb.env.example for the minimal 2-line configuration.
+# Hot-reload kbs.yaml after edits (no container restart):
+#   docker exec vela vela reload --sync
 #
 services:
   vela:
+    container_name: ${VELA_CONTAINER_NAME:-vela}
     build:
       context: ../..
       dockerfile: docker/Dockerfile
@@ -16,33 +20,26 @@ services:
     image: vela:v2
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${VELA_PORT:-8182}:8182"
+      - "127.0.0.1:${VELA_PORT:-8180}:8180"
     volumes:
-      - "${KB_ROOT:?KB_ROOT must point to a Markdown directory}:/kb:ro"
-      - vela-data:/home/vela
+      - "${KBS_DIR:?KBS_DIR must point to the root directory containing your knowledge bases}:/kbs:ro"
+      - "${CONFIG_DIR:?CONFIG_DIR must point to the directory containing server.yaml and kbs.yaml}:/config:ro"
+      - vela-indexes:/data/indexes
     networks:
       - default
       - inference
     command:
       - serve
-      - --root=/kb
-      - --db=/home/vela/vela.db
-      - --listen=0.0.0.0:8182
-      - --low-confidence-threshold=${LOW_CONFIDENCE_THRESHOLD:-0.25}
-      - --embed-url=${INFERENCE_URL:-http://llama-router:8080}
-      - --embed-model=${EMBED_MODEL:-Qwen3-Embedding-0.6B}
-      - "--embed-query-prefix=Instruct: Given a search query, retrieve relevant passages that answer the query\nQuery: "
-      - --rerank-url=${INFERENCE_URL:-http://llama-router:8080}
-      - --rerank-model=${RERANK_MODEL:-bge-reranker-v2-m3}
+      - --config=/config/server.yaml
     healthcheck:
-      test: ["CMD", "vela", "status", "--addr", "http://127.0.0.1:8182"]
+      test: ["CMD", "vela", "health", "--addr", "http://127.0.0.1:8180"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 5s
 
 volumes:
-  vela-data:
+  vela-indexes:
 
 networks:
   inference:

@@ -1,0 +1,10 @@
+# Declarative knowledge base manifest (hot-reloaded via `docker exec vela vela reload --sync`).
+# Relative paths resolve relative to this file's directory (/config).
+kbs:
+  - name: personal-kb
+    path: /kbs/personal-kb
+    summary: Personal general knowledge base
+
+  - name: vela-kb
+    path: /kbs/vela-kb
+    summary: Vela project knowledge base
