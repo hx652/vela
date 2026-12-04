@@ -125,18 +125,23 @@ func (h *Harbor) Health(ctx context.Context) HealthResult {
 //     then re-add with the new path). This guarantees fixed <kb>.db paths and
 //     zero-impact rollback on any validation/open failure.
 //   - Validation or initialization failure rejects the entire reload, closes
-//     any newly staged KBs (preserving existing .db files), and leaves the live
+//     any newly staged KBs (preserving pre-existing .db files while removing
+//     newly created .db files from the failed staging), and leaves the live
 //     roster untouched.
 //   - Diff semantics:
 //     * Unchanged (same name, path, summary): kept in place untouched.
 //     * Summary-only change: new immutable roster entry pairs the new summary
 //       with the existing *kb.KB handle, published atomically with the roster.
 //     * Added KB: opened from <index_dir>/<kb>.db without triggering Sync.
+//       If a previous Reload deferred cleanup for that KB's DB path, Reload
+//       must finish that pending CloseAndRemove under the lifecycle gate before
+//       reopening; if cleanup fails again, Reload fails without opening a
+//       colliding handle.
 //     * Removed KB: delisted first by atomically publishing the new roster,
 //       then synchronously drained and deleted via KB.CloseAndRemove before
 //       Reload returns. If teardown/cleanup returns an error after the new
-//       roster is published, Reload returns both the applied ReloadReport and
-//       the cleanup error.
+//       roster is published, Reload reserves that DB path for deferred cleanup
+//       and returns both the applied ReloadReport and the cleanup error.
 //
 // Failure:
 //   - Returns ErrClosed if Harbor is closed.

@@ -410,3 +410,201 @@ func TestCloseTranslatesInFlightSyncToErrClosed(t *testing.T) {
 		t.Fatalf("expected harbor.ErrClosed for sync interrupted by Harbor.Close, got %v", err)
 	}
 }
+
+func TestReloadDeferredCleanupReservationProtectsReplacementDB(t *testing.T) {
+	base := t.TempDir()
+	kbA1 := filepath.Join(base, "alpha1")
+	kbA2 := filepath.Join(base, "alpha2")
+	writeFile(t, filepath.Join(kbA1, "old.md"), "# Old\n\nOld body.\n")
+	writeFile(t, filepath.Join(kbA2, "new.md"), "# New\n\nNew body.\n")
+
+	kbsFile := filepath.Join(base, "kbs.yaml")
+	indexDir := filepath.Join(base, "indexes")
+	writeKBsYAML(t, kbsFile, []config.KBEntry{
+		{Name: "alpha", Path: kbA1, Summary: "Alpha v1"},
+	})
+
+	embedStarted := make(chan struct{})
+	releaseEmbed := make(chan struct{})
+	var blockOnce sync.Once
+	inf := newEmbedInfer("fp-v1", func(ctx context.Context, kind infer.EmbedKind, texts []string) ([][]float32, error) {
+		blocked := false
+		blockOnce.Do(func() {
+			blocked = true
+			close(embedStarted)
+			<-releaseEmbed
+		})
+		if blocked {
+			return nil, ctx.Err()
+		}
+		out := make([][]float32, len(texts))
+		for i := range texts {
+			out[i] = []float32{1, 0}
+		}
+		return out, nil
+	})
+
+	h, err := harbor.New(config.ServerConfig{IndexDir: indexDir, KBsFile: kbsFile}, inf)
+	if err != nil {
+		t.Fatalf("harbor.New: %v", err)
+	}
+
+	// Start a blocking sync on alpha (v1).
+	syncErrCh := make(chan error, 1)
+	go func() {
+		_, err := h.Sync(context.Background(), "alpha", harbor.SyncOptions{})
+		syncErrCh <- err
+	}()
+	<-embedStarted
+
+	// 1. Delist alpha with a short timeout so cleanup is deferred and alpha.db is reserved.
+	writeKBsYAML(t, kbsFile, nil)
+	shortCtx, cancelShort := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancelShort()
+	rep, err := h.Reload(shortCtx)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected DeadlineExceeded on deferred removal, got rep=%+v err=%v", rep, err)
+	}
+	if !reflect.DeepEqual(rep.Removed, []string{"alpha"}) {
+		t.Fatalf("expected alpha removed in report, got %+v", rep)
+	}
+
+	// 2. Re-add alpha with a new root while old alpha is still blocked:
+	//    Reload must fail cleanly without opening a colliding handle.
+	writeKBsYAML(t, kbsFile, []config.KBEntry{
+		{Name: "alpha", Path: kbA2, Summary: "Alpha v2"},
+	})
+	retryShortCtx, cancelRetryShort := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancelRetryShort()
+	if _, err := h.Reload(retryShortCtx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected DeadlineExceeded while pending removal still blocked, got %v", err)
+	}
+	if len(h.ListKBs()) != 0 {
+		t.Fatalf("expected roster still empty after failed reopen, got %+v", h.ListKBs())
+	}
+
+	// 3. Unblock old alpha; next Reload must finish pending cleanup and open replacement alpha cleanly.
+	close(releaseEmbed)
+	if err := <-syncErrCh; !errors.Is(err, harbor.ErrKBNotFound) {
+		t.Fatalf("expected ErrKBNotFound from old sync, got %v", err)
+	}
+
+	ctx := context.Background()
+	rep, err = h.Reload(ctx)
+	if err != nil {
+		t.Fatalf("reopen reload after drain: %v", err)
+	}
+	if !reflect.DeepEqual(rep.Added, []string{"alpha"}) {
+		t.Fatalf("expected alpha added, got %+v", rep)
+	}
+
+	// Sync replacement alpha so it persists 1 doc into alpha.db.
+	syncRes, err := h.Sync(ctx, "alpha", harbor.SyncOptions{})
+	if err != nil {
+		t.Fatalf("sync replacement alpha: %v", err)
+	}
+	if syncRes.Added != 1 {
+		t.Fatalf("expected 1 added doc in replacement alpha, got %+v", syncRes)
+	}
+
+	// 4. Harbor.Close must NOT delete the replacement alpha.db.
+	if err := h.Close(ctx); err != nil {
+		t.Fatalf("harbor.Close: %v", err)
+	}
+	alphaDB := filepath.Join(indexDir, "alpha.db")
+	if _, err := os.Stat(alphaDB); err != nil {
+		t.Fatalf("expected replacement alpha.db preserved after Close, stat err: %v", err)
+	}
+
+	// Reopening Harbor confirms replacement alpha.db is intact with 1 doc.
+	h2, err := harbor.New(config.ServerConfig{IndexDir: indexDir, KBsFile: kbsFile}, inf)
+	if err != nil {
+		t.Fatalf("reopen harbor: %v", err)
+	}
+	defer func() { _ = h2.Close(ctx) }()
+	st, err := h2.Status(ctx, "alpha")
+	if err != nil || st.DocCount != 1 {
+		t.Fatalf("expected intact replacement alpha with 1 doc, got st=%+v err=%v", st, err)
+	}
+}
+
+func TestReloadStagingRollbackRemovesNewlyCreatedDBsAndPreservesExisting(t *testing.T) {
+	base := t.TempDir()
+	kbA := filepath.Join(base, "alpha")
+	kbExisting := filepath.Join(base, "existing")
+	kbFresh1 := filepath.Join(base, "fresh1")
+	kbFresh2 := filepath.Join(base, "fresh2")
+	kbBroken := filepath.Join(base, "broken")
+	kbWrong := filepath.Join(base, "wrong")
+	for _, dir := range []string{kbA, kbExisting, kbFresh1, kbFresh2, kbBroken, kbWrong} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+	}
+
+	kbsFile := filepath.Join(base, "kbs.yaml")
+	indexDir := filepath.Join(base, "indexes")
+	writeKBsYAML(t, kbsFile, []config.KBEntry{
+		{Name: "alpha", Path: kbA, Summary: "Alpha"},
+	})
+
+	ctx := context.Background()
+	h, err := harbor.New(config.ServerConfig{IndexDir: indexDir, KBsFile: kbsFile}, newBM25Infer())
+	if err != nil {
+		t.Fatalf("harbor.New: %v", err)
+	}
+	t.Cleanup(func() { _ = h.Close(ctx) })
+
+	// Pre-create existing.db (valid) and broken.db (mismatched root).
+	existingDB := filepath.Join(indexDir, "existing.db")
+	exKB, err := kb.Open(kb.Options{Name: "existing", RootPath: kbExisting, DBPath: existingDB, Infer: newBM25Infer()})
+	if err != nil {
+		t.Fatalf("pre-create existing.db: %v", err)
+	}
+	_ = exKB.Close(ctx)
+
+	brokenDB := filepath.Join(indexDir, "broken.db")
+	brKB, err := kb.Open(kb.Options{Name: "broken", RootPath: kbWrong, DBPath: brokenDB, Infer: newBM25Infer()})
+	if err != nil {
+		t.Fatalf("pre-create broken.db: %v", err)
+	}
+	_ = brKB.Close(ctx)
+
+	// Reload stages existing (pre-existing DB) and fresh (newly created DB), then fails on broken.
+	writeKBsYAML(t, kbsFile, []config.KBEntry{
+		{Name: "alpha", Path: kbA, Summary: "Alpha"},
+		{Name: "existing", Path: kbExisting, Summary: "Existing"},
+		{Name: "fresh", Path: kbFresh1, Summary: "Fresh v1"},
+		{Name: "broken", Path: kbBroken, Summary: "Broken"},
+	})
+	if _, err := h.Reload(ctx); err == nil {
+		t.Fatal("expected Reload to fail on broken root mismatch")
+	}
+
+	// Newly created fresh.db must have been removed during rollback.
+	freshDB := filepath.Join(indexDir, "fresh.db")
+	if _, err := os.Stat(freshDB); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected newly created fresh.db removed on rollback, stat err: %v", err)
+	}
+	// Pre-existing existing.db must be preserved.
+	if _, err := os.Stat(existingDB); err != nil {
+		t.Fatalf("expected pre-existing existing.db preserved on rollback, stat err: %v", err)
+	}
+	// Live roster remains untouched.
+	if len(h.ListKBs()) != 1 || h.ListKBs()[0].Name != "alpha" {
+		t.Fatalf("expected live roster unchanged with only alpha, got %+v", h.ListKBs())
+	}
+
+	// Adding fresh with a different root path kbFresh2 must now succeed cleanly.
+	writeKBsYAML(t, kbsFile, []config.KBEntry{
+		{Name: "alpha", Path: kbA, Summary: "Alpha"},
+		{Name: "fresh", Path: kbFresh2, Summary: "Fresh v2"},
+	})
+	rep, err := h.Reload(ctx)
+	if err != nil {
+		t.Fatalf("reload fresh with kbFresh2: %v", err)
+	}
+	if !reflect.DeepEqual(rep.Added, []string{"fresh"}) {
+		t.Fatalf("expected fresh added, got %+v", rep)
+	}
+}

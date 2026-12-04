@@ -13,6 +13,7 @@ import (
 	"github.com/hx652/vela/internal/config"
 	"github.com/hx652/vela/internal/infer"
 	"github.com/hx652/vela/internal/kb"
+	"github.com/hx652/vela/internal/store"
 )
 
 type rosterEntry struct {
@@ -51,8 +52,9 @@ type harborImpl struct {
 	gate chan struct{}
 
 	// Protected by gate: KBs whose Close or CloseAndRemove timed out and need retry.
+	// pendingRemovals is keyed by clean DB path to reserve the path until cleanup finishes.
 	pendingCloses   []*kb.KB
-	pendingRemovals []*kb.KB
+	pendingRemovals map[string]*kb.KB
 }
 
 func newHarborImpl(serverCfg config.ServerConfig, inferClient infer.Client) (*harborImpl, error) {
@@ -94,17 +96,22 @@ func newHarborImpl(serverCfg config.ServerConfig, inferClient infer.Client) (*ha
 	}
 
 	h := &harborImpl{
-		serverCfg:   serverCfg,
-		inferClient: inferClient,
-		gate:        make(chan struct{}, 1),
+		serverCfg:       serverCfg,
+		inferClient:     inferClient,
+		gate:            make(chan struct{}, 1),
+		pendingRemovals: make(map[string]*kb.KB),
 	}
 	h.roster.Store(buildRoster(entries))
 	return h, nil
 }
 
+func kbDBPath(indexDir, name string) string {
+	return filepath.Clean(filepath.Join(indexDir, name+".db"))
+}
+
 func openKB(serverCfg config.ServerConfig, inferClient infer.Client, e config.KBEntry) (*kb.KB, error) {
 	hostRoot, _ := config.MapToHostPath(serverCfg.PathMappings, e.Path)
-	dbPath := filepath.Join(serverCfg.IndexDir, e.Name+".db")
+	dbPath := kbDBPath(serverCfg.IndexDir, e.Name)
 	return kb.Open(kb.Options{
 		Name:         e.Name,
 		RootPath:     e.Path,
@@ -208,6 +215,21 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 		}
 	}
 
+	// Drain any deferred removal reserving a DB path we are about to reopen so
+	// no colliding handle is opened and Harbor.Close can never delete a replacement DB.
+	for _, ne := range kbsCfg.KBs {
+		if _, exists := cur.entries[ne.Name]; exists {
+			continue
+		}
+		dbPath := kbDBPath(h.serverCfg.IndexDir, ne.Name)
+		if pendingKB, reserved := h.pendingRemovals[dbPath]; reserved {
+			if err := pendingKB.CloseAndRemove(ctx); err != nil {
+				return ReloadReport{}, fmt.Errorf("harbor: pending removal for kb %q not finished: %w", ne.Name, err)
+			}
+			delete(h.pendingRemovals, dbPath)
+		}
+	}
+
 	report := ReloadReport{
 		Added:     []string{},
 		Updated:   []string{},
@@ -215,7 +237,12 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 		Unchanged: []string{},
 	}
 	newEntries := make(map[string]rosterEntry, len(kbsCfg.KBs))
-	staged := make([]*kb.KB, 0)
+	type stagedKB struct {
+		kb            *kb.KB
+		dbPath        string
+		existedBefore bool
+	}
+	staged := make([]stagedKB, 0)
 
 	for _, ne := range kbsCfg.KBs {
 		if old, exists := cur.entries[ne.Name]; exists {
@@ -233,14 +260,25 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 			continue
 		}
 
+		dbPath := kbDBPath(h.serverCfg.IndexDir, ne.Name)
+		_, statErr := os.Stat(dbPath)
+		existedBefore := statErr == nil || !errors.Is(statErr, os.ErrNotExist)
+
 		k, err := openKB(h.serverCfg, h.inferClient, ne)
 		if err != nil {
 			for _, sk := range staged {
-				_ = sk.Close(context.Background())
+				_ = sk.kb.Close(context.Background())
+				if !sk.existedBefore {
+					_ = store.RemoveFiles(sk.dbPath)
+				}
 			}
 			return ReloadReport{}, fmt.Errorf("harbor: open kb %q: %w", ne.Name, err)
 		}
-		staged = append(staged, k)
+		staged = append(staged, stagedKB{
+			kb:            k,
+			dbPath:        dbPath,
+			existedBefore: existedBefore,
+		})
 		newEntries[ne.Name] = rosterEntry{
 			kb:      k,
 			path:    ne.Path,
@@ -249,11 +287,18 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 		report.Added = append(report.Added, ne.Name)
 	}
 
-	removedKBs := make([]*kb.KB, 0)
+	type removedKB struct {
+		kb     *kb.KB
+		dbPath string
+	}
+	removedKBs := make([]removedKB, 0)
 	for _, name := range cur.ordered {
 		if _, kept := newEntries[name]; !kept {
 			report.Removed = append(report.Removed, name)
-			removedKBs = append(removedKBs, cur.entries[name].kb)
+			removedKBs = append(removedKBs, removedKB{
+				kb:     cur.entries[name].kb,
+				dbPath: kbDBPath(h.serverCfg.IndexDir, name),
+			})
 		}
 	}
 
@@ -267,8 +312,8 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 
 	var cleanupErrs []error
 	for _, rk := range removedKBs {
-		if err := rk.CloseAndRemove(ctx); err != nil {
-			h.pendingRemovals = append(h.pendingRemovals, rk)
+		if err := rk.kb.CloseAndRemove(ctx); err != nil {
+			h.pendingRemovals[rk.dbPath] = rk.kb
 			cleanupErrs = append(cleanupErrs, err)
 		}
 	}
@@ -367,14 +412,19 @@ func (h *harborImpl) close(ctx context.Context) error {
 	}
 	h.pendingCloses = stillPendingCloses
 
-	var stillPendingRemovals []*kb.KB
-	for _, rk := range h.pendingRemovals {
+	pendingPaths := make([]string, 0, len(h.pendingRemovals))
+	for dbPath := range h.pendingRemovals {
+		pendingPaths = append(pendingPaths, dbPath)
+	}
+	sort.Strings(pendingPaths)
+	for _, dbPath := range pendingPaths {
+		rk := h.pendingRemovals[dbPath]
 		if err := rk.CloseAndRemove(ctx); err != nil {
-			stillPendingRemovals = append(stillPendingRemovals, rk)
 			errs = append(errs, err)
+		} else {
+			delete(h.pendingRemovals, dbPath)
 		}
 	}
-	h.pendingRemovals = stillPendingRemovals
 
 	return errors.Join(errs...)
 }
