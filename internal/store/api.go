@@ -65,7 +65,7 @@ type SyncBatch struct {
 
 // Store is an opaque handle to a single knowledge base's SQLite database.
 type Store struct {
-	_ struct{}
+	impl *storeImpl
 }
 
 // Open opens or initializes the SQLite database at dbPath for expectedRootPath.
@@ -89,7 +89,7 @@ type Store struct {
 //   - Returns ErrRootMismatch if an existing database belongs to another root.
 //   - Returns an error if the database cannot be opened, locked, or verified.
 func Open(dbPath, expectedRootPath string) (*Store, error) {
-	panic("not implemented: store.Open")
+	return openStore(dbPath, expectedRootPath)
 }
 
 // LoadSnapshotData reads the entire meta, documents, chunks, and links tables
@@ -98,7 +98,7 @@ func Open(dbPath, expectedRootPath string) (*Store, error) {
 // Failure:
 //   - Returns ErrClosed if Store has been closed, or any SQLite/context error.
 func (s *Store) LoadSnapshotData(ctx context.Context) (retrieval.SnapshotData, error) {
-	panic("not implemented: store.Store.LoadSnapshotData")
+	return s.loadSnapshotData(ctx)
 }
 
 // ListDocumentStats returns lightweight (mtime, size, hash) stats keyed by
@@ -107,7 +107,7 @@ func (s *Store) LoadSnapshotData(ctx context.Context) (retrieval.SnapshotData, e
 // Failure:
 //   - Returns ErrClosed if Store has been closed, or any SQLite/context error.
 func (s *Store) ListDocumentStats(ctx context.Context) (map[string]DocStat, error) {
-	panic("not implemented: store.Store.ListDocumentStats")
+	return s.listDocumentStats(ctx)
 }
 
 // ApplySyncBatch commits all changes from one sync round in a single short
@@ -129,17 +129,17 @@ func (s *Store) ListDocumentStats(ctx context.Context) (map[string]DocStat, erro
 //   - Rolls back the entire transaction on any error.
 //   - Returns ErrClosed if Store has been closed.
 func (s *Store) ApplySyncBatch(ctx context.Context, batch SyncBatch) error {
-	panic("not implemented: store.Store.ApplySyncBatch")
+	return s.applySyncBatch(ctx, batch)
 }
 
 // Close closes the underlying SQLite connection. Idempotent.
 func (s *Store) Close() error {
-	panic("not implemented: store.Store.Close")
+	return s.closeStore()
 }
 
 // RemoveFiles removes dbPath along with SQLite WAL sidecar files ("-wal" and
 // "-shm") if present. Missing files are ignored. Callers must close any open
 // Store handle before calling RemoveFiles.
 func RemoveFiles(dbPath string) error {
-	panic("not implemented: store.RemoveFiles")
+	return removeFiles(dbPath)
 }
