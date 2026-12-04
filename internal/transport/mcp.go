@@ -87,7 +87,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "search",
-		Description: "Search a knowledge base by question and/or keywords. Returns document-level probe clues (ranked candidate documents and anchor pointers), not exhaustive excerpts; call get to read full document content.",
+		Description: "Search a knowledge base by natural-language question (with optional keywords). Returns document-level probe clues (ranked candidate documents and anchor pointers), not exhaustive excerpts; call get to read full document content.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -97,7 +97,7 @@ var mcpTools = []mcpToolDef{
 				},
 				"question": map[string]any{
 					"type":        "string",
-					"description": "Natural-language search question.",
+					"description": "Required natural-language search question.",
 				},
 				"keywords": map[string]any{
 					"type":        "array",
@@ -109,7 +109,7 @@ var mcpTools = []mcpToolDef{
 					"description": "Optional maximum number of hits to return.",
 				},
 			},
-			"required":             []string{"kb"},
+			"required":             []string{"kb", "question"},
 			"additionalProperties": false,
 		},
 	},
@@ -360,7 +360,7 @@ func (s *Server) handleMCPToolsCall(w http.ResponseWriter, ctx context.Context, 
 	case "search":
 		var args struct {
 			KB       string   `json:"kb"`
-			Question string   `json:"question,omitempty"`
+			Question string   `json:"question"`
 			Keywords []string `json:"keywords,omitempty"`
 			Limit    *int     `json:"limit,omitempty"`
 		}
@@ -370,6 +370,10 @@ func (s *Server) handleMCPToolsCall(w http.ResponseWriter, ctx context.Context, 
 		}
 		if strings.TrimSpace(args.KB) == "" {
 			writeRPCError(w, http.StatusOK, id, rpcCodeInvalidParams, "missing required argument: kb")
+			return
+		}
+		if strings.TrimSpace(args.Question) == "" {
+			writeRPCError(w, http.StatusOK, id, rpcCodeInvalidParams, "missing required argument: question")
 			return
 		}
 		payload, execErr = s.svc.Search(ctx, args.KB, harbor.SearchRequest{

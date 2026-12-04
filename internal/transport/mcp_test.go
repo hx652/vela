@@ -242,6 +242,9 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 		Tools []struct {
 			Name        string `json:"name"`
 			Description string `json:"description"`
+			InputSchema struct {
+				Required []string `json:"required"`
+			} `json:"inputSchema"`
 		} `json:"tools"`
 	}
 	if err := json.Unmarshal(r.Result, &listRes); err != nil {
@@ -253,19 +256,38 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 		t.Fatalf("got %d tools, want %d: %+v", len(listRes.Tools), len(wantNames), listRes.Tools)
 	}
 
-	var searchDesc string
+	var (
+		searchDesc     string
+		searchRequired []string
+	)
 	for i, want := range wantNames {
 		if listRes.Tools[i].Name != want {
 			t.Errorf("tool[%d].Name = %q, want %q", i, listRes.Tools[i].Name, want)
 		}
 		if listRes.Tools[i].Name == "search" {
 			searchDesc = listRes.Tools[i].Description
+			searchRequired = listRes.Tools[i].InputSchema.Required
 		}
 	}
 
 	lowerDesc := strings.ToLower(searchDesc)
 	if !strings.Contains(lowerDesc, "probe clues") || !strings.Contains(lowerDesc, "not exhaustive excerpts") {
 		t.Errorf("search tool description must state document-level probe clues, not exhaustive excerpts; got %q", searchDesc)
+	}
+	if strings.Contains(lowerDesc, "question and/or keywords") {
+		t.Errorf("search tool description must not imply question is optional; got %q", searchDesc)
+	}
+	hasKB, hasQuestion := false, false
+	for _, req := range searchRequired {
+		if req == "kb" {
+			hasKB = true
+		}
+		if req == "question" {
+			hasQuestion = true
+		}
+	}
+	if !hasKB || !hasQuestion {
+		t.Errorf("search inputSchema.required = %v, want both kb and question", searchRequired)
 	}
 }
 
@@ -426,6 +448,10 @@ func TestMCPToolsCallAllFiveToolsAndInvariants(t *testing.T) {
 	status, r = callTool(`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get","arguments":{"kb":"notes"}}}`)
 	if status != http.StatusOK || r.Error == nil || r.Error.Code != -32602 {
 		t.Fatalf("expected HTTP 200 + -32602 for missing path arg, got status=%d err=%+v", status, r.Error)
+	}
+	status, r = callTool(`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"search","arguments":{"kb":"notes","keywords":["only"]}}}`)
+	if status != http.StatusOK || r.Error == nil || r.Error.Code != -32602 {
+		t.Fatalf("expected HTTP 200 + -32602 for missing question arg, got status=%d err=%+v", status, r.Error)
 	}
 
 	// 11. Non-object arguments -> HTTP 200 + RPC -32602.
