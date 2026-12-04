@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -452,4 +453,148 @@ func TestServerListenAndShutdown(t *testing.T) {
 	if err := <-errCh; err != nil {
 		t.Fatalf("ListenAndServe returned error after graceful Shutdown: %v", err)
 	}
+}
+
+func TestPlainHTTPOriginEnforcement(t *testing.T) {
+	ts, _ := newTestEnv(t, &fakeService{}, transport.ClientOptions{})
+
+	routes := []struct {
+		method string
+		path   string
+		body   string
+	}{
+		{http.MethodGet, "/health", ""},
+		{http.MethodGet, "/kbs", ""},
+		{http.MethodPost, "/reload", ""},
+		{http.MethodPost, "/kbs/docs/sync", `{}`},
+		{http.MethodGet, "/kbs/docs/status", ""},
+		{http.MethodGet, "/kbs/docs/list", ""},
+		{http.MethodPost, "/kbs/docs/search", `{"question":"hello"}`},
+		{http.MethodGet, "/kbs/docs/get?path=a.md", ""},
+	}
+
+	for _, rt := range routes {
+		t.Run("reject_cross_origin_"+rt.method+"_"+rt.path, func(t *testing.T) {
+			req, err := http.NewRequest(rt.method, ts.URL+rt.path, strings.NewReader(rt.body))
+			if err != nil {
+				t.Fatalf("new request: %v", err)
+			}
+			req.Header.Set("Origin", "https://evil.example.com")
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatalf("do request: %v", err)
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusForbidden {
+				t.Fatalf("status = %d, want 403", resp.StatusCode)
+			}
+			var apiErr transport.APIError
+			if err := json.NewDecoder(resp.Body).Decode(&apiErr); err != nil {
+				t.Fatalf("decode error: %v", err)
+			}
+			if apiErr.Code != "forbidden_origin" {
+				t.Fatalf("code = %q, want forbidden_origin", apiErr.Code)
+			}
+		})
+
+		t.Run("allow_localhost_"+rt.method+"_"+rt.path, func(t *testing.T) {
+			req, err := http.NewRequest(rt.method, ts.URL+rt.path, strings.NewReader(rt.body))
+			if err != nil {
+				t.Fatalf("new request: %v", err)
+			}
+			req.Header.Set("Origin", "http://localhost:3000")
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatalf("do request: %v", err)
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("status = %d, want 200", resp.StatusCode)
+			}
+		})
+	}
+}
+
+func TestReadBodyTimeoutAndSyncDeadlineClearance(t *testing.T) {
+	svc := &fakeService{
+		syncFn: func(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
+			select {
+			case <-time.After(220 * time.Millisecond):
+				return harbor.SyncResult{KB: kbName, Added: 2}, nil
+			case <-ctx.Done():
+				return harbor.SyncResult{}, ctx.Err()
+			}
+		},
+	}
+
+	srv := transport.NewServer(svc, transport.ServerOptions{
+		ReadBodyTimeout: 80 * time.Millisecond,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	t.Run("slow_plain_http_body_times_out", func(t *testing.T) {
+		pr, pw := io.Pipe()
+		defer pw.Close()
+		go func() {
+			_, _ = pw.Write([]byte(`{"question":"`))
+			// Stall without closing so the server's ReadBodyTimeout fires.
+		}()
+
+		req, err := http.NewRequest(http.MethodPost, ts.URL+"/kbs/docs/search", pr)
+		if err != nil {
+			t.Fatalf("new request: %v", err)
+		}
+		resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
+		if err != nil {
+			t.Fatalf("do request: %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusRequestTimeout {
+			t.Fatalf("status = %d, want 408", resp.StatusCode)
+		}
+		var apiErr transport.APIError
+		if err := json.NewDecoder(resp.Body).Decode(&apiErr); err != nil {
+			t.Fatalf("decode error: %v", err)
+		}
+		if apiErr.Code != "request_timeout" {
+			t.Fatalf("code = %q, want request_timeout", apiErr.Code)
+		}
+	})
+
+	t.Run("slow_mcp_body_times_out", func(t *testing.T) {
+		pr, pw := io.Pipe()
+		defer pw.Close()
+		go func() {
+			_, _ = pw.Write([]byte(`{"jsonrpc":"2.0",`))
+		}()
+
+		req, err := http.NewRequest(http.MethodPost, ts.URL+"/mcp", pr)
+		if err != nil {
+			t.Fatalf("new request: %v", err)
+		}
+		resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
+		if err != nil {
+			t.Fatalf("do request: %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusRequestTimeout {
+			t.Fatalf("status = %d, want 408", resp.StatusCode)
+		}
+	})
+
+	t.Run("sync_clears_read_deadline_before_execution", func(t *testing.T) {
+		client := transport.NewClient(ts.URL, transport.ClientOptions{})
+		res, err := client.Sync(context.Background(), "docs", harbor.SyncOptions{Full: true})
+		if err != nil {
+			t.Fatalf("Sync failed despite prompt body delivery: %v", err)
+		}
+		if res.Added != 2 {
+			t.Fatalf("unexpected Sync result: %+v", res)
+		}
+	})
 }

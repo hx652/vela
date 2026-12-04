@@ -18,6 +18,8 @@ import (
 const (
 	MaxRequestBodyBytes      = 1 << 20 // 1 MiB
 	DefaultReadHeaderTimeout = 10 * time.Second
+	DefaultReadBodyTimeout   = 15 * time.Second
+	DefaultIdleTimeout       = 60 * time.Second
 	DefaultClientTimeout     = 60 * time.Second
 )
 
@@ -38,24 +40,39 @@ type Service interface {
 type ServerOptions struct {
 	ListenAddr        string
 	ReadHeaderTimeout time.Duration // default DefaultReadHeaderTimeout
+	ReadBodyTimeout   time.Duration // default DefaultReadBodyTimeout
+	IdleTimeout       time.Duration // default DefaultIdleTimeout
 }
 
 // Server is an opaque handle to vela's HTTP + Streamable HTTP MCP server.
 type Server struct {
-	svc        Service
-	handler    http.Handler
-	httpServer *http.Server
+	svc             Service
+	handler         http.Handler
+	httpServer      *http.Server
+	readBodyTimeout time.Duration
 }
 
 // NewServer constructs a Server bound to svc.
 //
+// Security and timeouts:
+//   - All routes (both /mcp and plain HTTP) enforce an empty or localhost /
+//     loopback Origin header, rejecting cross-origin browser requests with 403
+//     (code: "forbidden_origin").
+//   - ReadHeaderTimeout defaults to DefaultReadHeaderTimeout (10s), IdleTimeout
+//     defaults to DefaultIdleTimeout (60s), and JSON request body reads enforce
+//     ReadBodyTimeout (default DefaultReadBodyTimeout, 15s) via
+//     http.ResponseController.SetReadDeadline before clearing the deadline prior
+//     to handler execution.
+//   - WriteTimeout is intentionally left unset so long-running /sync requests
+//     are never cut short by the HTTP server.
+//
 // Exposed routes:
 //   - POST /mcp: strict read-only Streamable HTTP MCP endpoint registering
-//     exactly 5 tools (list_kbs, list, search, get, status). Enforces localhost
-//     or empty Origin header, supports 2025-03-26 / 2024-11-05 negotiation,
-//     returns 202 Accepted for notifications, implements ping, rejects unknown
-//     tool arguments, distinguishes JSON-RPC parse vs structure errors, and
-//     uses pointers for optional integer arguments (0 != omitted).
+//     exactly 5 tools (list_kbs, list, search, get, status). Supports
+//     2025-03-26 / 2024-11-05 negotiation, returns 202 Accepted for
+//     notifications, implements ping, rejects unknown tool arguments,
+//     distinguishes JSON-RPC parse vs structure errors, and uses pointers for
+//     optional integer arguments (0 != omitted).
 //     GET /mcp returns 405 Method Not Allowed (stateless Streamable HTTP).
 //   - GET  /health                   -> 200 harbor.HealthResult
 //   - GET  /kbs                      -> 200 {"kbs": []harbor.KBSummary}
@@ -67,6 +84,8 @@ type Server struct {
 //   - GET  /kbs/{kb}/get             -> query ?path=...&start_line=...&end_line=... -> 200 harbor.GetResult
 //
 // Plain HTTP error mapping (JSON body: APIError):
+//   - disallowed Origin                 -> 403 (code: "forbidden_origin")
+//   - request body read timeout         -> 408 (code: "request_timeout")
 //   - harbor.ErrKBNotFound              -> 404 (code: "kb_not_found")
 //   - harbor.ErrDocNotFound             -> 404 (code: "doc_not_found")
 //   - harbor.ErrIgnored                 -> 403 (code: "path_ignored")
@@ -81,9 +100,6 @@ type Server struct {
 //   - context.DeadlineExceeded          -> 504 (code: "timeout")
 //   - body > MaxRequestBodyBytes        -> 413 (code: "body_too_large")
 //   - other errors                      -> 500 (code: "internal_error")
-//
-// WriteTimeout is intentionally left unset so long-running /sync requests are
-// never cut short by the HTTP server.
 func NewServer(svc Service, opts ServerOptions) *Server {
 	return newServer(svc, opts)
 }

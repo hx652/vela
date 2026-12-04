@@ -12,9 +12,18 @@ func newServer(svc Service, opts ServerOptions) *Server {
 	if readHeaderTimeout <= 0 {
 		readHeaderTimeout = DefaultReadHeaderTimeout
 	}
+	readBodyTimeout := opts.ReadBodyTimeout
+	if readBodyTimeout <= 0 {
+		readBodyTimeout = DefaultReadBodyTimeout
+	}
+	idleTimeout := opts.IdleTimeout
+	if idleTimeout <= 0 {
+		idleTimeout = DefaultIdleTimeout
+	}
 
 	s := &Server{
-		svc: svc,
+		svc:             svc,
+		readBodyTimeout: readBodyTimeout,
 	}
 
 	mux := http.NewServeMux()
@@ -33,16 +42,33 @@ func newServer(svc Service, opts ServerOptions) *Server {
 	mux.HandleFunc("POST /kbs/{kb}/search", s.handleSearch)
 	mux.HandleFunc("GET /kbs/{kb}/get", s.handleGet)
 
-	s.handler = mux
+	handler := originMiddleware(mux)
+	s.handler = handler
 	s.httpServer = &http.Server{
 		Addr:              opts.ListenAddr,
-		Handler:           mux,
+		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
 		// WriteTimeout is intentionally left unset so long-running /sync
 		// requests are never cut short by the HTTP server.
 	}
 
 	return s
+}
+
+func originMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Input validation: enforce empty or localhost-only Origin header across all routes.
+		if !isAllowedOrigin(r.Header.Get("Origin")) {
+			writeAPIError(w, APIError{
+				StatusCode: http.StatusForbidden,
+				Code:       "forbidden_origin",
+				Message:    "origin is not allowed",
+			})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) listenAndServe() error {

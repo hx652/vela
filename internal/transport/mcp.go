@@ -158,21 +158,15 @@ var mcpTools = []mcpToolDef{
 }
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
-	// Input validation: enforce empty or localhost-only Origin header.
-	if !isAllowedOrigin(r.Header.Get("Origin")) {
-		writeAPIError(w, APIError{
-			StatusCode: http.StatusForbidden,
-			Code:       "forbidden_origin",
-			Message:    "origin is not allowed",
-		})
-		return
-	}
-
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes))
+	raw, err := s.readRequestBody(w, r)
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
 			writeRPCError(w, http.StatusRequestEntityTooLarge, jsonNull, rpcCodeParseError, "request body exceeds maximum allowed size")
+			return
+		}
+		if isReadTimeoutError(err) {
+			writeRPCError(w, http.StatusRequestTimeout, jsonNull, rpcCodeParseError, "timed out reading request body")
 			return
 		}
 		writeRPCError(w, http.StatusBadRequest, jsonNull, rpcCodeParseError, fmt.Sprintf("failed to read request body: %v", err))

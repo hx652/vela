@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
+	"time"
 
 	"github.com/hx652/vela/internal/harbor"
 )
@@ -42,7 +45,7 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	kb := r.PathValue("kb")
 	var opts harbor.SyncOptions
-	if apiErr := decodeJSONBody(w, r, &opts, true); apiErr != nil {
+	if apiErr := s.decodeJSONBody(w, r, &opts, true); apiErr != nil {
 		writeAPIError(w, *apiErr)
 		return
 	}
@@ -79,7 +82,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	kb := r.PathValue("kb")
 	var req harbor.SearchRequest
-	if apiErr := decodeJSONBody(w, r, &req, false); apiErr != nil {
+	if apiErr := s.decodeJSONBody(w, r, &req, false); apiErr != nil {
 		writeAPIError(w, *apiErr)
 		return
 	}
@@ -144,9 +147,32 @@ func parseOptionalIntQuery(q url.Values, key string) (*int, error) {
 	return &v, nil
 }
 
+// Input validation: read a bounded request body under a per-request read
+// deadline, then clear the deadline before handler execution (so long /sync
+// calls never inherit a body-read deadline).
+func (s *Server) readRequestBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	if s.readBodyTimeout > 0 {
+		rc := http.NewResponseController(w)
+		if err := rc.SetReadDeadline(time.Now().Add(s.readBodyTimeout)); err == nil {
+			defer func() {
+				_ = rc.SetReadDeadline(time.Time{})
+			}()
+		}
+	}
+	return io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes))
+}
+
+func isReadTimeoutError(err error) bool {
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
 // Input validation: read and strictly decode a bounded JSON object body.
-func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any, optional bool) *APIError {
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes))
+func (s *Server) decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any, optional bool) *APIError {
+	raw, err := s.readRequestBody(w, r)
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
@@ -154,6 +180,13 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any, optional bo
 				StatusCode: http.StatusRequestEntityTooLarge,
 				Code:       "body_too_large",
 				Message:    "request body exceeds maximum allowed size",
+			}
+		}
+		if isReadTimeoutError(err) {
+			return &APIError{
+				StatusCode: http.StatusRequestTimeout,
+				Code:       "request_timeout",
+				Message:    "timed out reading request body",
 			}
 		}
 		return &APIError{
