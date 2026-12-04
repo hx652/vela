@@ -100,7 +100,7 @@ type Outlink struct {
 //     phantom empty final line.
 //   - Pure function; safe for concurrent use.
 func SplitLines(raw []byte) []string {
-	panic("not implemented: markdown.SplitLines")
+	return splitLines(raw)
 }
 
 // Parse parses a single Markdown file into its pure-data representation.
@@ -124,7 +124,7 @@ func SplitLines(raw []byte) []string {
 //     and preserve first-seen order.
 //   - Pure function; safe for concurrent use.
 func Parse(docPath string, raw []byte) ParsedDoc {
-	panic("not implemented: markdown.Parse")
+	return parse(docPath, raw)
 }
 
 // ExtractAttachments scans raw Markdown bytes and returns deduplicated,
@@ -142,5 +142,5 @@ func Parse(docPath string, raw []byte) ParsedDoc {
 //   - Preserves first-seen order and deduplicates identical normalized paths.
 //   - Pure function; safe for concurrent use.
 func ExtractAttachments(docPath string, raw []byte) []string {
-	panic("not implemented: markdown.ExtractAttachments")
+	return extractAttachments(docPath, raw)
 }
