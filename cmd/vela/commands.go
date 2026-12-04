@@ -130,11 +130,31 @@ func parseKeywordsCSV(raw string) []string {
 	return out
 }
 
-func formatUnixNano(ns int64) string {
-	if ns <= 0 {
-		return "never"
+func compactDate(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "-"
 	}
-	return time.Unix(0, ns).UTC().Format(time.RFC3339)
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t.UTC().Format("2006-01-02")
+	}
+	return s
+}
+
+func listItemDate(item harbor.ListItem, sortMode string) string {
+	if sortMode == "created" {
+		if item.Created != "" {
+			return compactDate(item.Created)
+		}
+		return compactDate(item.Mtime)
+	}
+	if item.Updated != "" {
+		return compactDate(item.Updated)
+	}
+	if item.Created != "" {
+		return compactDate(item.Created)
+	}
+	return compactDate(item.Mtime)
 }
 
 func formatStringList(items []string) string {
@@ -385,7 +405,11 @@ func cmdStatus(ctx context.Context, args []string, globals globalOptions, env cl
 		fmt.Fprintf(env.stdout, "host_path: %s\n", res.HostPath)
 	}
 	fmt.Fprintf(env.stdout, "docs: %d  chunks: %d  links: %d\n", res.DocCount, res.ChunkCount, res.LinkCount)
-	fmt.Fprintf(env.stdout, "last_sync: %s\n", formatUnixNano(res.LastSyncUnixNano))
+	lastSync := res.LastSync
+	if lastSync == "" {
+		lastSync = "never"
+	}
+	fmt.Fprintf(env.stdout, "last_sync: %s\n", lastSync)
 	fmt.Fprintf(env.stdout, "pending: added=%d modified=%d deleted=%d\n",
 		res.Pending.Added, res.Pending.Modified, res.Pending.Deleted)
 	if res.EmbedFingerprint != "" {
@@ -413,11 +437,14 @@ func cmdStatus(ctx context.Context, args []string, globals globalOptions, env cl
 }
 
 func cmdList(ctx context.Context, args []string, globals globalOptions, env cliEnv) error {
-	const usage = "Usage: vela list <kb> [--path <prefix>] [--addr URL] [--json]\n"
+	const usage = "Usage: vela list <kb> [--path <prefix>] [--sort path|updated|created] [--limit N] [--addr URL] [--json]\n"
 	fs := flag.NewFlagSet("list", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cf := bindClientFlags(fs, globals)
 	prefix := fs.String("path", "", "filter by path prefix")
+	sortBy := fs.String("sort", "", "sort order: path, updated, or created")
+	var limit optionalIntFlag
+	fs.Var(&limit, "limit", "maximum number of documents to return")
 
 	pos, err := parseFlagsInterleaved(fs, args)
 	if err != nil {
@@ -431,8 +458,13 @@ func cmdList(ctx context.Context, args []string, globals globalOptions, env cliE
 		return &usageError{err: fmt.Errorf("expected 1 argument (<kb>), got %d", len(pos)), usage: usage}
 	}
 
+	req := harbor.ListRequest{
+		Path:  *prefix,
+		Sort:  *sortBy,
+		Limit: limit.ptr(),
+	}
 	client := transport.NewClient(cf.addr, transport.ClientOptions{})
-	res, err := client.List(ctx, pos[0], *prefix)
+	res, err := client.List(ctx, pos[0], req)
 	if err != nil {
 		return err
 	}
@@ -444,12 +476,23 @@ func cmdList(ctx context.Context, args []string, globals globalOptions, env cliE
 		return nil
 	}
 
-	tw := tabwriter.NewWriter(env.stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "PATH\tLINES\tTITLE")
-	for _, item := range res.Items {
-		fmt.Fprintf(tw, "%s\t%d\t%s\n", item.Path, item.TotalLines, item.Title)
+	dateHeader := "UPDATED"
+	if *sortBy == "created" {
+		dateHeader = "CREATED"
 	}
-	return tw.Flush()
+
+	tw := tabwriter.NewWriter(env.stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintf(tw, "PATH\t%s\tLINES\tTITLE\n", dateHeader)
+	for _, item := range res.Items {
+		fmt.Fprintf(tw, "%s\t%s\t%d\t%s\n", item.Path, listItemDate(item, *sortBy), item.TotalLines, item.Title)
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	if res.Total > res.Count {
+		fmt.Fprintf(env.stdout, "\nShowing %d of %d documents.\n", res.Count, res.Total)
+	}
+	return nil
 }
 
 func cmdSearch(ctx context.Context, args []string, globals globalOptions, env cliEnv) error {

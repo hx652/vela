@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/hx652/vela/internal/harbor"
 	"github.com/hx652/vela/internal/transport"
@@ -23,7 +22,7 @@ type fakeService struct {
 	healthFn  func(ctx context.Context) harbor.HealthResult
 	listKBsFn func() []harbor.KBSummary
 	reloadFn  func(ctx context.Context) (harbor.ReloadReport, error)
-	listFn    func(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error)
+	listFn    func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	searchFn  func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	getFn     func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
 	statusFn  func(ctx context.Context, kbName string) (harbor.StatusResult, error)
@@ -41,8 +40,8 @@ type syncCall struct {
 }
 
 type listCall struct {
-	kb     string
-	prefix string
+	kb  string
+	req harbor.ListRequest
 }
 
 type searchCall struct {
@@ -81,12 +80,12 @@ func (f *fakeService) Reload(ctx context.Context) (harbor.ReloadReport, error) {
 	}, nil
 }
 
-func (f *fakeService) List(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
+func (f *fakeService) List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
 	f.mu.Lock()
-	f.listCalls = append(f.listCalls, listCall{kb: kbName, prefix: filterPath})
+	f.listCalls = append(f.listCalls, listCall{kb: kbName, req: req})
 	f.mu.Unlock()
 	if f.listFn != nil {
-		return f.listFn(ctx, kbName, filterPath)
+		return f.listFn(ctx, kbName, req)
 	}
 	return harbor.ListResult{KB: kbName, Items: []harbor.ListItem{}}, nil
 }
@@ -516,7 +515,6 @@ func TestSync(t *testing.T) {
 }
 
 func TestStatus(t *testing.T) {
-	tsNow := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC).UnixNano()
 	svc := &fakeService{
 		statusFn: func(_ context.Context, kbName string) (harbor.StatusResult, error) {
 			return harbor.StatusResult{
@@ -526,7 +524,7 @@ func TestStatus(t *testing.T) {
 				DocCount:              40,
 				ChunkCount:            210,
 				LinkCount:             15,
-				LastSyncUnixNano:      tsNow,
+				LastSync:              "2026-05-01T12:00:00Z",
 				EmbedFingerprint:      "fp-v1",
 				EmbedFingerprintMatch: true,
 				Pending:               harbor.PendingChanges{Added: 1, Modified: 2, Deleted: 0},
@@ -575,27 +573,54 @@ func TestStatus(t *testing.T) {
 
 func TestList(t *testing.T) {
 	svc := &fakeService{
-		listFn: func(_ context.Context, kbName, filterPath string) (harbor.ListResult, error) {
+		listFn: func(_ context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
 			return harbor.ListResult{
 				KB:    kbName,
-				Count: 1,
+				Total: 5,
+				Count: 2,
 				Items: []harbor.ListItem{
-					{Path: "notes/design.md", Title: "Design Doc", TotalLines: 88},
+					{
+						Path:       "notes/design.md",
+						Title:      "Design Doc",
+						Created:    "2026-01-10",
+						Updated:    "2026-03-04T15:30:00Z",
+						Mtime:      "2026-03-04T16:00:00Z",
+						TotalLines: 88,
+					},
+					{
+						Path:       "notes/raw.md",
+						Title:      "Raw Note",
+						Mtime:      "2026-02-20T09:15:00Z",
+						TotalLines: 12,
+					},
 				},
 			}, nil
 		},
 	}
 	ts := newTestServer(t, svc)
 
-	code, out, errOut := execCLI(t, []string{"list", "eng", "--path", "notes/", "--addr", ts.URL}, nil)
+	code, out, errOut := execCLI(t, []string{"list", "eng", "--path", "notes/", "--sort", "updated", "--limit", "2", "--addr", ts.URL}, nil)
 	if code != exitOK {
 		t.Fatalf("code=%d, stderr=%q", code, errOut)
 	}
-	if len(svc.listCalls) != 1 || svc.listCalls[0].kb != "eng" || svc.listCalls[0].prefix != "notes/" {
+	if len(svc.listCalls) != 1 || svc.listCalls[0].kb != "eng" ||
+		svc.listCalls[0].req.Path != "notes/" || svc.listCalls[0].req.Sort != "updated" ||
+		svc.listCalls[0].req.Limit == nil || *svc.listCalls[0].req.Limit != 2 {
 		t.Fatalf("unexpected listCalls: %+v", svc.listCalls)
 	}
-	if !strings.Contains(out, "notes/design.md") || !strings.Contains(out, "Design Doc") {
-		t.Fatalf("unexpected stdout: %q", out)
+	for _, want := range []string{"UPDATED", "notes/design.md", "2026-03-04", "Design Doc", "notes/raw.md", "2026-02-20", "Showing 2 of 5 documents."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout missing %q:\n%s", want, out)
+		}
+	}
+
+	// Sort by created uses CREATED header and created date.
+	code, out, errOut = execCLI(t, []string{"list", "eng", "--sort", "created", "--addr", ts.URL}, nil)
+	if code != exitOK {
+		t.Fatalf("code=%d, stderr=%q", code, errOut)
+	}
+	if !strings.Contains(out, "CREATED") || !strings.Contains(out, "2026-01-10") {
+		t.Fatalf("unexpected sort=created stdout:\n%s", out)
 	}
 
 	code, out, errOut = execCLI(t, []string{"list", "eng", "--json", "--addr", ts.URL}, nil)
@@ -606,7 +631,7 @@ func TestList(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if got.Count != 1 || len(got.Items) != 1 || got.Items[0].Path != "notes/design.md" {
+	if got.Total != 5 || got.Count != 2 || len(got.Items) != 2 || got.Items[0].Path != "notes/design.md" {
 		t.Fatalf("unexpected json: %+v", got)
 	}
 }

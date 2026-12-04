@@ -197,6 +197,8 @@ func TestEndToEndMultiKBHarborMCPAndWatcher(t *testing.T) {
 		"---",
 		"title: Harbor Architecture",
 		"summary: Overview of the multi-KB harbor design",
+		"created: 2026-01-10",
+		"updated: 2026-02-01",
 		"---",
 		"",
 		"# Harbor Architecture",
@@ -208,6 +210,9 @@ func TestEndToEndMultiKBHarborMCPAndWatcher(t *testing.T) {
 		"---",
 		"title: SQLite WAL Guide",
 		"summary: Persistence details",
+		"created: 2026-01-15",
+		"updated: 2026-03-01",
+		"topic: storage",
 		"---",
 		"",
 		"# SQLite WAL Guide",
@@ -305,6 +310,57 @@ rerank:
 	tools := toolsResp["result"].(map[string]any)["tools"].([]any)
 	if len(tools) != 5 {
 		t.Fatalf("expected 5 MCP tools, got %d", len(tools))
+	}
+
+	// MCP list on alpha with sort=updated & limit=1 verifies slim ListItem, promoted dates, and total/count.
+	status, listResp := mcpCall(t, baseURL, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      25,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "list",
+			"arguments": map[string]any{
+				"kb":    "alpha",
+				"sort":  "updated",
+				"limit": 1,
+			},
+		},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("mcp list status=%d", status)
+	}
+	listText := listResp["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	var mcpList struct {
+		Total int `json:"total"`
+		Count int `json:"count"`
+		Items []struct {
+			Path        string          `json:"path"`
+			Created     string          `json:"created"`
+			Updated     string          `json:"updated"`
+			Mtime       string          `json:"mtime"`
+			Frontmatter json.RawMessage `json:"frontmatter"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(listText), &mcpList); err != nil {
+		t.Fatalf("decode mcp list: %v (raw=%s)", err, listText)
+	}
+	if mcpList.Total != 2 || mcpList.Count != 1 || len(mcpList.Items) != 1 ||
+		mcpList.Items[0].Path != "sqlite.md" || mcpList.Items[0].Updated != "2026-03-01" ||
+		mcpList.Items[0].Created != "2026-01-15" || mcpList.Items[0].Mtime == "" ||
+		!strings.Contains(string(mcpList.Items[0].Frontmatter), `"topic":"storage"`) {
+		t.Fatalf("unexpected mcp list result: %+v (raw=%s)", mcpList, listText)
+	}
+	if strings.Contains(listText, `"size"`) || strings.Contains(listText, `"mtime_unix_nano"`) {
+		t.Fatalf("expected slim ListItem without size/mtime_unix_nano, got: %s", listText)
+	}
+
+	// CLI list with --sort updated --limit 1 in text mode displays compact date and truncation footer.
+	listCLIOut, stderr, err := runCLI(t, velaBin, "--addr", baseURL, "list", "alpha", "--sort", "updated", "--limit", "1")
+	if err != nil {
+		t.Fatalf("vela list failed: %v\nstderr=%s", err, stderr)
+	}
+	if !strings.Contains(listCLIOut, "sqlite.md") || !strings.Contains(listCLIOut, "2026-03-01") || !strings.Contains(listCLIOut, "Showing 1 of 2 documents.") {
+		t.Fatalf("unexpected vela list output:\n%s", listCLIOut)
 	}
 
 	// MCP search on alpha.
