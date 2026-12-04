@@ -109,6 +109,12 @@ func truncateContextLine(line string) string {
 }
 
 func scanLineLinks(line string) []rawLink {
+	if strings.IndexByte(line, '[') < 0 || strings.IndexByte(line, ']') < 0 || strings.IndexByte(line, '(') < 0 {
+		return nil
+	}
+
+	matchClose := computeMatchingBrackets(line)
+
 	var links []rawLink
 	n := len(line)
 	i := 0
@@ -140,8 +146,8 @@ func scanLineLinks(line string) []rawLink {
 				bracketStart = i + 1
 			}
 
-			closeBracket := findMatchingBracket(line, bracketStart)
-			if closeBracket < 0 || closeBracket+1 >= n || line[closeBracket+1] != '(' {
+			closeBracket := matchClose[bracketStart]
+			if closeBracket == 0 || closeBracket+1 >= n || line[closeBracket+1] != '(' {
 				i++
 				continue
 			}
@@ -194,12 +200,16 @@ func skipInlineCodeSpan(line string, start int) int {
 	return tickEnd
 }
 
-func findMatchingBracket(line string, openIdx int) int {
+// computeMatchingBrackets maps each matched '[' byte index in line to its
+// corresponding ']' index in a single linear pass, respecting backslash
+// escapes and inline code spans. Unmatched '[' entries remain 0 (valid closing
+// indices are always > 0).
+func computeMatchingBrackets(line string) []int {
 	n := len(line)
-	depth := 1
-	i := openIdx + 1
+	matchClose := make([]int, n)
+	var stack []int
 
-	for i < n {
+	for i := 0; i < n; {
 		switch line[i] {
 		case '\\':
 			i += 2
@@ -208,16 +218,17 @@ func findMatchingBracket(line string, openIdx int) int {
 			i = skipInlineCodeSpan(line, i)
 			continue
 		case '[':
-			depth++
+			stack = append(stack, i)
 		case ']':
-			depth--
-			if depth == 0 {
-				return i
+			if len(stack) > 0 {
+				openIdx := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				matchClose[openIdx] = i
 			}
 		}
 		i++
 	}
-	return -1
+	return matchClose
 }
 
 // parseLinkDestination parses "(destination [title])" starting at openParen.

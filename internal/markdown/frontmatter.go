@@ -56,7 +56,12 @@ func parseFrontmatter(lines []string) frontmatterResult {
 		return empty
 	}
 
-	converted, ok := yamlNodeToJSONValue(root, 0).(map[string]any)
+	budget := maxYAMLNodes
+	val, ok := yamlNodeToJSONValue(root, 0, &budget)
+	if !ok {
+		return empty
+	}
+	converted, ok := val.(map[string]any)
 	if !ok {
 		return empty
 	}
@@ -79,38 +84,53 @@ func parseFrontmatter(lines []string) frontmatterResult {
 	return res
 }
 
-const maxYAMLDepth = 64
+const (
+	maxYAMLDepth = 64
+	maxYAMLNodes = 10000
+)
 
-func yamlNodeToJSONValue(node *yaml.Node, depth int) any {
-	if node == nil || depth > maxYAMLDepth {
-		return nil
+func yamlNodeToJSONValue(node *yaml.Node, depth int, remaining *int) (any, bool) {
+	if depth > maxYAMLDepth || *remaining <= 0 {
+		return nil, false
+	}
+	*remaining--
+	if node == nil {
+		return nil, true
 	}
 
 	switch node.Kind {
 	case yaml.AliasNode:
-		return yamlNodeToJSONValue(node.Alias, depth+1)
+		return yamlNodeToJSONValue(node.Alias, depth+1, remaining)
 
 	case yaml.MappingNode:
 		m := make(map[string]any, len(node.Content)/2)
 		for i := 0; i+1 < len(node.Content); i += 2 {
 			keyNode := node.Content[i]
 			valNode := node.Content[i+1]
-			m[keyNode.Value] = yamlNodeToJSONValue(valNode, depth+1)
+			val, ok := yamlNodeToJSONValue(valNode, depth+1, remaining)
+			if !ok {
+				return nil, false
+			}
+			m[keyNode.Value] = val
 		}
-		return m
+		return m, true
 
 	case yaml.SequenceNode:
 		arr := make([]any, 0, len(node.Content))
 		for _, item := range node.Content {
-			arr = append(arr, yamlNodeToJSONValue(item, depth+1))
+			val, ok := yamlNodeToJSONValue(item, depth+1, remaining)
+			if !ok {
+				return nil, false
+			}
+			arr = append(arr, val)
 		}
-		return arr
+		return arr, true
 
 	case yaml.ScalarNode:
-		return yamlScalarToJSONValue(node)
+		return yamlScalarToJSONValue(node), true
 
 	default:
-		return nil
+		return nil, true
 	}
 }
 

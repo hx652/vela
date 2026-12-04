@@ -403,4 +403,39 @@ func TestParseEdgeCasesAndConcurrency(t *testing.T) {
 			t.Errorf("ContextLine rune count = %d, want %d", utf8.RuneCountInString(ctx), markdown.MaxContextLineRunes)
 		}
 	})
+
+	t.Run("yaml alias expansion bomb falls back to no frontmatter", func(t *testing.T) {
+		raw := strings.Join([]string{
+			"---",
+			"title: Bomb",
+			"a: &a [x, x, x, x]",
+			"b: &b [*a, *a, *a, *a]",
+			"c: &c [*b, *b, *b, *b]",
+			"d: &d [*c, *c, *c, *c]",
+			"e: &e [*d, *d, *d, *d]",
+			"f: &f [*e, *e, *e, *e]",
+			"g: &g [*f, *f, *f, *f]",
+			"h: &h [*g, *g, *g, *g]",
+			"---",
+			"# Safe Body",
+			"",
+			"Normal content.",
+		}, "\n")
+
+		doc := markdown.Parse("bomb.md", []byte(raw))
+		if doc.FrontmatterJSON != "{}" {
+			t.Errorf("FrontmatterJSON = %q, want {}", doc.FrontmatterJSON)
+		}
+		if doc.Title != "Safe Body" {
+			t.Errorf("Title = %q, want Safe Body", doc.Title)
+		}
+	})
+
+	t.Run("many unmatched open brackets stay linear and still parse trailing link", func(t *testing.T) {
+		raw := strings.Repeat("[", 50000) + " [ok](target.md)\n"
+		doc := markdown.Parse("brackets.md", []byte(raw))
+		if len(doc.Outlinks) != 1 || doc.Outlinks[0].TargetPath != "target.md" {
+			t.Errorf("Outlinks = %+v, want [target.md]", doc.Outlinks)
+		}
+	})
 }
