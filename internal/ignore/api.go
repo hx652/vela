@@ -35,7 +35,7 @@ var ErrUnsupportedSyntax = errors.New("ignore: unsupported rule syntax")
 // Matcher is an immutable, concurrency-safe compiled set of ignore rules.
 // A zero-value or nil Matcher applies only the built-in exclusions.
 type Matcher struct {
-	_ struct{}
+	rules []rule
 }
 
 // Compile parses raw .velaignore bytes into an immutable Matcher.
@@ -50,7 +50,7 @@ type Matcher struct {
 //   - Returns an error wrapping ErrUnsupportedSyntax (with 1-based line number)
 //     if any rule starts with '!', contains '**', or has an invalid glob.
 func Compile(raw []byte) (*Matcher, error) {
-	panic("not implemented: ignore.Compile")
+	return compile(raw)
 }
 
 // Match reports whether relPath should be ignored.
@@ -64,5 +64,5 @@ func Compile(raw []byte) (*Matcher, error) {
 //     (Get) match recursive directory traversal (Sync/Status) identically.
 //   - Safe for concurrent use by multiple goroutines, including on a nil receiver.
 func (m *Matcher) Match(relPath string, isDir bool) bool {
-	panic("not implemented: ignore.Matcher.Match")
+	return m.match(relPath, isDir)
 }
