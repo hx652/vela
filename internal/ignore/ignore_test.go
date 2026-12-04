@@ -218,3 +218,35 @@ func TestMatcherConcurrentUse(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestMatchDeepPathAncestors(t *testing.T) {
+	m, err := ignore.Compile([]byte("drafts/\n/a/b/c/\n*.tmp\n"))
+	if err != nil {
+		t.Fatalf("Compile() error: %v", err)
+	}
+
+	deep := strings.Repeat("dir/", 200) + "leaf.md"
+	if m.Match(deep, false) {
+		t.Errorf("expected deep clean path not to match")
+	}
+
+	deepDrafts := strings.Repeat("dir/", 150) + "drafts/" + strings.Repeat("sub/", 50) + "leaf.md"
+	if !m.Match(deepDrafts, false) {
+		t.Errorf("expected deep path under drafts/ to match")
+	}
+
+	deepAnchored := "a/b/c/" + strings.Repeat("sub/", 100) + "leaf.md"
+	if !m.Match(deepAnchored, false) {
+		t.Errorf("expected deep path under anchored /a/b/c/ to match")
+	}
+
+	deepClean := strings.Repeat("dir/", 64) + "leaf.md"
+	allocs := testing.AllocsPerRun(100, func() {
+		if m.Match(deepClean, false) {
+			t.Fatal("unexpected match")
+		}
+	})
+	if allocs > 2 {
+		t.Errorf("Match on clean deep path allocated %.1f times, want <= 2", allocs)
+	}
+}

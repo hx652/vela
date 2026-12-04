@@ -84,15 +84,23 @@ func (m *Matcher) match(relPath string, isDir bool) bool {
 		return false
 	}
 
-	// Evaluate every ancestor directory first, then the target path itself.
-	segments := strings.Split(cleaned, "/")
-	for i := 0; i < len(segments); i++ {
-		candidateIsDir := true
-		if i == len(segments)-1 {
+	// Evaluate every ancestor directory first, then the target path itself,
+	// slicing directly into cleaned to avoid per-depth allocations.
+	segStart := 0
+	for {
+		slashIdx := strings.IndexByte(cleaned[segStart:], '/')
+		var candidatePath, base string
+		var candidateIsDir bool
+		if slashIdx < 0 {
+			candidatePath = cleaned
+			base = cleaned[segStart:]
 			candidateIsDir = isDir
+		} else {
+			segEnd := segStart + slashIdx
+			candidatePath = cleaned[:segEnd]
+			base = cleaned[segStart:segEnd]
+			candidateIsDir = true
 		}
-		candidatePath := strings.Join(segments[:i+1], "/")
-		base := segments[i]
 
 		if isBuiltinIgnored(base, candidateIsDir) {
 			return true
@@ -100,6 +108,11 @@ func (m *Matcher) match(relPath string, isDir bool) bool {
 		if m != nil && m.matchRules(candidatePath, base, candidateIsDir) {
 			return true
 		}
+
+		if slashIdx < 0 {
+			break
+		}
+		segStart += slashIdx + 1
 	}
 
 	return false
