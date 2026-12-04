@@ -61,7 +61,7 @@ type Server struct {
 //   - ReadHeaderTimeout defaults to DefaultReadHeaderTimeout (10s), IdleTimeout
 //     defaults to DefaultIdleTimeout (60s), and JSON request body reads enforce
 //     ReadBodyTimeout (default DefaultReadBodyTimeout, 15s) via
-//     http.ResponseController.SetReadDeadline before clearing the deadline prior
+//     for JSON request bodies before clearing the read deadline prior
 //     to handler execution.
 //   - WriteTimeout is intentionally left unset so long-running /sync requests
 //     are never cut short by the HTTP server.

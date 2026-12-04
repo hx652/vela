@@ -329,6 +329,10 @@ func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 //     publication even when the disk diff is empty.
 //   - Safe for concurrent use.
 //
+//   - Symlink handling during disk scans (shared by Sync and Status): skips
+//     broken symlinks and symlinks resolving to ignored or non-.md targets, and
+//     aborts with an error on symlinks that escape the KB root or form loops.
+//
 // Failure:
 //   - Returns ErrClosed if KB is closed before or while waiting.
 //   - Returns ctx.Err() if this caller's context is cancelled.
