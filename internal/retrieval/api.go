@@ -87,7 +87,7 @@ type LinkRef struct {
 // Snapshot is an immutable, concurrency-safe in-memory index of a single KB.
 // Readers acquire an atomic pointer to a Snapshot and run completely lock-free.
 type Snapshot struct {
-	_ struct{}
+	impl *snapshotImpl
 }
 
 // RerankFunc scores candidate chunk IndexText strings against a query.
@@ -165,7 +165,7 @@ type SearchOutput struct {
 // lowercased ASCII alphanumeric words plus overlapping CJK bigrams and single
 // CJK characters. Pure function; safe for concurrent use.
 func Tokenize(text string) []string {
-	panic("not implemented: retrieval.Tokenize")
+	return tokenize(text)
 }
 
 // BuildSnapshot constructs a new immutable Snapshot from SnapshotData.
@@ -180,23 +180,23 @@ func Tokenize(text string) []string {
 //     lines per peer), and builds the in-memory BM25 inverted index using Tokenize.
 //   - Empty SnapshotData produces a valid empty Snapshot.
 func BuildSnapshot(data SnapshotData) *Snapshot {
-	panic("not implemented: retrieval.BuildSnapshot")
+	return buildSnapshot(data)
 }
 
 // Meta returns the snapshot's KB metadata. Safe for concurrent use.
 func (s *Snapshot) Meta() Meta {
-	panic("not implemented: retrieval.Snapshot.Meta")
+	return s.metaValue()
 }
 
 // Counts returns (documentCount, chunkCount, validLinkCount). Safe for concurrent use.
 func (s *Snapshot) Counts() (docs, chunks, links int) {
-	panic("not implemented: retrieval.Snapshot.Counts")
+	return s.countsValue()
 }
 
 // Document looks up a document archive by normalized relative path.
 // Safe for concurrent use.
 func (s *Snapshot) Document(path string) (Document, bool) {
-	panic("not implemented: retrieval.Snapshot.Document")
+	return s.documentValue(path)
 }
 
 // ListDocuments returns a caller-owned slice of documents matching filterPath,
@@ -210,7 +210,7 @@ func (s *Snapshot) Document(path string) (Document, bool) {
 //     (filterPath + "/").
 //   - Safe for concurrent use.
 func (s *Snapshot) ListDocuments(filterPath string) []Document {
-	panic("not implemented: retrieval.Snapshot.ListDocuments")
+	return s.listDocumentsValue(filterPath)
 }
 
 // LinksFor returns caller-owned deep copies (including nested ContextLines) of
@@ -218,7 +218,7 @@ func (s *Snapshot) ListDocuments(filterPath string) []Document {
 // Both returned slices are always non-nil (empty slice when none).
 // Safe for concurrent use.
 func (s *Snapshot) LinksFor(docPath string) (inlinks, outlinks []LinkRef) {
-	panic("not implemented: retrieval.Snapshot.LinksFor")
+	return s.linksForValue(docPath)
 }
 
 // Search executes hybrid retrieval over the immutable Snapshot.
@@ -240,5 +240,5 @@ func (s *Snapshot) LinksFor(docPath string) (inlinks, outlinks []LinkRef) {
 // Failure:
 //   - Propagates context cancellation or any error returned by params.Rerank.
 func (s *Snapshot) Search(ctx context.Context, params SearchParams) (SearchOutput, error) {
-	panic("not implemented: retrieval.Snapshot.Search")
+	return s.search(ctx, params)
 }
