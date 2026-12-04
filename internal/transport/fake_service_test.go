@@ -14,7 +14,7 @@ type fakeService struct {
 	listKBsFn func() []harbor.KBSummary
 	healthFn  func(ctx context.Context) harbor.HealthResult
 	reloadFn  func(ctx context.Context) (harbor.ReloadReport, error)
-	listFn    func(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error)
+	listFn    func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	searchFn  func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	getFn     func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
 	statusFn  func(ctx context.Context, kbName string) (harbor.StatusResult, error)
@@ -58,14 +58,14 @@ func (f *fakeService) Reload(ctx context.Context) (harbor.ReloadReport, error) {
 	}, nil
 }
 
-func (f *fakeService) List(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
+func (f *fakeService) List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
 	f.mu.Lock()
 	fn := f.listFn
 	f.mu.Unlock()
 	if fn != nil {
-		return fn(ctx, kbName, filterPath)
+		return fn(ctx, kbName, req)
 	}
-	return harbor.ListResult{KB: kbName, Count: 0, Items: []harbor.ListItem{}}, nil
+	return harbor.ListResult{KB: kbName, Total: 0, Count: 0, Items: []harbor.ListItem{}}, nil
 }
 
 func (f *fakeService) Search(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error) {

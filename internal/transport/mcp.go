@@ -68,7 +68,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "list",
-		Description: "List documents in a knowledge base, optionally filtered by a path prefix.",
+		Description: "List documents in a knowledge base, optionally filtered by a path prefix, sorted, and limited.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -79,6 +79,16 @@ var mcpTools = []mcpToolDef{
 				"path": map[string]any{
 					"type":        "string",
 					"description": "Optional path prefix filter.",
+				},
+				"sort": map[string]any{
+					"type":        "string",
+					"enum":        []string{"path", "updated", "created"},
+					"description": "Optional sort order: path (default), updated, or created.",
+				},
+				"limit": map[string]any{
+					"type":        "integer",
+					"minimum":     1,
+					"description": "Optional maximum number of documents to return (>= 1).",
 				},
 			},
 			"required":             []string{"kb"},
@@ -344,8 +354,10 @@ func (s *Server) handleMCPToolsCall(w http.ResponseWriter, ctx context.Context, 
 
 	case "list":
 		var args struct {
-			KB   string `json:"kb"`
-			Path string `json:"path,omitempty"`
+			KB    string `json:"kb"`
+			Path  string `json:"path,omitempty"`
+			Sort  string `json:"sort,omitempty"`
+			Limit *int   `json:"limit,omitempty"`
 		}
 		if err := decodeStrictJSON(argBytes, &args); err != nil {
 			writeRPCError(w, http.StatusOK, id, rpcCodeInvalidParams, err.Error())
@@ -355,7 +367,11 @@ func (s *Server) handleMCPToolsCall(w http.ResponseWriter, ctx context.Context, 
 			writeRPCError(w, http.StatusOK, id, rpcCodeInvalidParams, "missing required argument: kb")
 			return
 		}
-		payload, execErr = s.svc.List(ctx, args.KB, args.Path)
+		payload, execErr = s.svc.List(ctx, args.KB, harbor.ListRequest{
+			Path:  args.Path,
+			Sort:  args.Sort,
+			Limit: args.Limit,
+		})
 
 	case "search":
 		var args struct {

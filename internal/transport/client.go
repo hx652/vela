@@ -80,13 +80,22 @@ func (c *Client) status(ctx context.Context, kbName string) (harbor.StatusResult
 	return res, nil
 }
 
-func (c *Client) list(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
+func (c *Client) list(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
 	var res harbor.ListResult
+	q := url.Values{}
+	if req.Path != "" {
+		q.Set("path", req.Path)
+	}
+	if req.Sort != "" {
+		q.Set("sort", req.Sort)
+	}
+	if req.Limit != nil {
+		q.Set("limit", strconv.Itoa(*req.Limit))
+	}
+
 	path := fmt.Sprintf("/kbs/%s/list", url.PathEscape(kbName))
-	if filterPath != "" {
-		q := url.Values{}
-		q.Set("path", filterPath)
-		path += "?" + q.Encode()
+	if encoded := q.Encode(); encoded != "" {
+		path += "?" + encoded
 	}
 	if err := c.doJSON(ctx, c.httpClient, http.MethodGet, path, nil, &res); err != nil {
 		return harbor.ListResult{}, err

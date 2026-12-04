@@ -243,7 +243,8 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 			Name        string `json:"name"`
 			Description string `json:"description"`
 			InputSchema struct {
-				Required []string `json:"required"`
+				Properties map[string]map[string]any `json:"properties"`
+				Required   []string                  `json:"required"`
 			} `json:"inputSchema"`
 		} `json:"tools"`
 	}
@@ -257,6 +258,7 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 	}
 
 	var (
+		listProps      map[string]map[string]any
 		searchDesc     string
 		searchRequired []string
 	)
@@ -264,10 +266,25 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 		if listRes.Tools[i].Name != want {
 			t.Errorf("tool[%d].Name = %q, want %q", i, listRes.Tools[i].Name, want)
 		}
+		if listRes.Tools[i].Name == "list" {
+			listProps = listRes.Tools[i].InputSchema.Properties
+		}
 		if listRes.Tools[i].Name == "search" {
 			searchDesc = listRes.Tools[i].Description
 			searchRequired = listRes.Tools[i].InputSchema.Required
 		}
+	}
+
+	sortProp, ok := listProps["sort"]
+	if !ok {
+		t.Fatalf("list tool missing 'sort' property: %+v", listProps)
+	}
+	if enumRaw, ok := sortProp["enum"].([]any); !ok || len(enumRaw) != 3 {
+		t.Fatalf("list tool 'sort' enum unexpected: %+v", sortProp)
+	}
+	limitProp, ok := listProps["limit"]
+	if !ok || limitProp["type"] != "integer" {
+		t.Fatalf("list tool 'limit' property unexpected: %+v", limitProp)
 	}
 
 	lowerDesc := strings.ToLower(searchDesc)
@@ -293,6 +310,7 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 
 func TestMCPToolsCallAllFiveToolsAndInvariants(t *testing.T) {
 	var (
+		gotListReq   harbor.ListRequest
 		gotSearchReq harbor.SearchRequest
 		gotGetReq    harbor.GetRequest
 	)
@@ -301,8 +319,9 @@ func TestMCPToolsCallAllFiveToolsAndInvariants(t *testing.T) {
 		listKBsFn: func() []harbor.KBSummary {
 			return []harbor.KBSummary{{Name: "notes", Summary: "My Notes", DocCount: 3}}
 		},
-		listFn: func(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
-			return harbor.ListResult{KB: kbName, Count: 1, Items: []harbor.ListItem{{Path: filterPath + "a.md"}}}, nil
+		listFn: func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
+			gotListReq = req
+			return harbor.ListResult{KB: kbName, Total: 1, Count: 1, Items: []harbor.ListItem{{Path: req.Path + "a.md"}}}, nil
 		},
 		searchFn: func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error) {
 			gotSearchReq = req
@@ -373,7 +392,7 @@ func TestMCPToolsCallAllFiveToolsAndInvariants(t *testing.T) {
 		t.Fatalf("list_kbs null args unexpected: isErr=%v text=%s", isErr, text)
 	}
 
-	// 3. list tool.
+	// 3. list tool: omitted limit -> nil; explicit sort & limit: 0 -> non-nil 0.
 	status, r = callTool(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list","arguments":{"kb":"notes","path":"sub/"}}}`)
 	if status != http.StatusOK {
 		t.Fatalf("list status = %d", status)
@@ -381,6 +400,20 @@ func TestMCPToolsCallAllFiveToolsAndInvariants(t *testing.T) {
 	text, isErr = decodeToolResult(r)
 	if isErr || !strings.Contains(text, `"sub/a.md"`) {
 		t.Fatalf("list unexpected: isErr=%v text=%s", isErr, text)
+	}
+	if gotListReq.Path != "sub/" || gotListReq.Sort != "" || gotListReq.Limit != nil {
+		t.Fatalf("list omitted args mismatch: %+v", gotListReq)
+	}
+
+	status, r = callTool(`{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"list","arguments":{"kb":"notes","sort":"updated","limit":0}}}`)
+	if status != http.StatusOK {
+		t.Fatalf("list with sort/limit status = %d", status)
+	}
+	if _, isErr := decodeToolResult(r); isErr {
+		t.Fatal("expected list call with fakeService to succeed")
+	}
+	if gotListReq.Sort != "updated" || gotListReq.Limit == nil || *gotListReq.Limit != 0 {
+		t.Fatalf("list sort/limit mismatch: %+v", gotListReq)
 	}
 
 	// 4. search tool: limit omitted -> nil; limit: 0 -> non-nil 0.

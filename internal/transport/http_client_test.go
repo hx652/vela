@@ -32,7 +32,7 @@ func TestPlainHTTPAndClientRoundTrip(t *testing.T) {
 		gotSyncKB    string
 		gotSyncOpts  harbor.SyncOptions
 		gotListKB    string
-		gotListPath  string
+		gotListReq   harbor.ListRequest
 		gotSearchKB  string
 		gotSearchReq harbor.SearchRequest
 		gotGetKB     string
@@ -65,10 +65,10 @@ func TestPlainHTTPAndClientRoundTrip(t *testing.T) {
 		statusFn: func(ctx context.Context, kbName string) (harbor.StatusResult, error) {
 			return harbor.StatusResult{KB: kbName, Summary: "Alpha KB", DocCount: 10, ChunkCount: 30}, nil
 		},
-		listFn: func(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
+		listFn: func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
 			gotListKB = kbName
-			gotListPath = filterPath
-			return harbor.ListResult{KB: kbName, Count: 1, Items: []harbor.ListItem{{Path: "guides/intro.md"}}}, nil
+			gotListReq = req
+			return harbor.ListResult{KB: kbName, Total: 5, Count: 1, Items: []harbor.ListItem{{Path: "guides/intro.md"}}}, nil
 		},
 		searchFn: func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error) {
 			gotSearchKB = kbName
@@ -130,13 +130,34 @@ func TestPlainHTTPAndClientRoundTrip(t *testing.T) {
 		t.Fatalf("Status unexpected: %+v", statusRes)
 	}
 
-	// List with filterPath
-	listRes, err := client.List(ctx, "alpha", "guides/")
+	// List with Path, Sort, and explicit Limit (including 0 != nil)
+	listRes, err := client.List(ctx, "alpha", harbor.ListRequest{
+		Path:  "guides/",
+		Sort:  "updated",
+		Limit: intPtr(10),
+	})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if gotListKB != "alpha" || gotListPath != "guides/" || listRes.Count != 1 {
-		t.Fatalf("List mismatch: kb=%q path=%q res=%+v", gotListKB, gotListPath, listRes)
+	if gotListKB != "alpha" || gotListReq.Path != "guides/" || gotListReq.Sort != "updated" || gotListReq.Limit == nil || *gotListReq.Limit != 10 {
+		t.Fatalf("List mismatch: kb=%q req=%+v", gotListKB, gotListReq)
+	}
+	if listRes.Total != 5 || listRes.Count != 1 {
+		t.Fatalf("List result mismatch: %+v", listRes)
+	}
+
+	// List with omitted Limit -> nil; explicit 0 Limit -> non-nil 0.
+	if _, err := client.List(ctx, "alpha", harbor.ListRequest{}); err != nil {
+		t.Fatalf("List empty req: %v", err)
+	}
+	if gotListReq.Path != "" || gotListReq.Sort != "" || gotListReq.Limit != nil {
+		t.Fatalf("expected empty ListRequest, got %+v", gotListReq)
+	}
+	if _, err := client.List(ctx, "alpha", harbor.ListRequest{Limit: intPtr(0)}); err != nil {
+		t.Fatalf("List zero limit: %v", err)
+	}
+	if gotListReq.Limit == nil || *gotListReq.Limit != 0 {
+		t.Fatalf("expected non-nil 0 Limit, got %v", gotListReq.Limit)
 	}
 
 	// Search with explicit 0 limit (0 != nil)
@@ -336,6 +357,18 @@ func TestPlainHTTPBodyValidationAndLimits(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusBadRequest || apiErr.Code != "invalid_input" {
 		t.Fatalf("expected 400 invalid_input for bad start_line, got %d %+v", resp.StatusCode, apiErr)
+	}
+
+	// 6. Invalid limit query param on /list returns 400 invalid_input.
+	resp, err = http.Get(ts.URL + "/kbs/docs/list?limit=notanint")
+	if err != nil {
+		t.Fatalf("GET /list invalid limit: %v", err)
+	}
+	apiErr = transport.APIError{}
+	_ = json.NewDecoder(resp.Body).Decode(&apiErr)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest || apiErr.Code != "invalid_input" {
+		t.Fatalf("expected 400 invalid_input for bad limit, got %d %+v", resp.StatusCode, apiErr)
 	}
 }
 

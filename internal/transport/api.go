@@ -29,7 +29,7 @@ type Service interface {
 	ListKBs() []harbor.KBSummary
 	Health(ctx context.Context) harbor.HealthResult
 	Reload(ctx context.Context) (harbor.ReloadReport, error)
-	List(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error)
+	List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	Search(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	Get(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
 	Status(ctx context.Context, kbName string) (harbor.StatusResult, error)
@@ -79,7 +79,7 @@ type Server struct {
 //   - POST /reload                   -> 200 harbor.ReloadReport
 //   - POST /kbs/{kb}/sync            -> optional JSON body harbor.SyncOptions -> 200 harbor.SyncResult
 //   - GET  /kbs/{kb}/status          -> 200 harbor.StatusResult
-//   - GET  /kbs/{kb}/list            -> optional query ?path=... -> 200 harbor.ListResult
+//   - GET  /kbs/{kb}/list            -> optional query ?path=...&sort=...&limit=... -> 200 harbor.ListResult
 //   - POST /kbs/{kb}/search          -> JSON body harbor.SearchRequest -> 200 harbor.SearchResult
 //   - GET  /kbs/{kb}/get             -> query ?path=...&start_line=...&end_line=... -> 200 harbor.GetResult
 //
@@ -189,8 +189,8 @@ func (c *Client) Status(ctx context.Context, kbName string) (harbor.StatusResult
 }
 
 // List calls GET /kbs/{kbName}/list.
-func (c *Client) List(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
-	return c.list(ctx, kbName, filterPath)
+func (c *Client) List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
+	return c.list(ctx, kbName, req)
 }
 
 // Search calls POST /kbs/{kbName}/search.

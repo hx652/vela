@@ -79,8 +79,26 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 	kb := r.PathValue("kb")
-	filterPath := r.URL.Query().Get("path")
-	res, err := s.svc.List(r.Context(), kb, filterPath)
+	q := r.URL.Query()
+
+	// Validate optional integer query parameter (0 != omitted).
+	limit, err := parseOptionalIntQuery(q, "limit")
+	if err != nil {
+		writeAPIError(w, APIError{
+			StatusCode: http.StatusBadRequest,
+			Code:       "invalid_input",
+			Message:    err.Error(),
+		})
+		return
+	}
+
+	req := harbor.ListRequest{
+		Path:  q.Get("path"),
+		Sort:  q.Get("sort"),
+		Limit: limit,
+	}
+
+	res, err := s.svc.List(r.Context(), kb, req)
 	if err != nil {
 		writeServiceError(w, err)
 		return
