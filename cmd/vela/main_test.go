@@ -391,6 +391,69 @@ func TestReload(t *testing.T) {
 			t.Fatalf("expected stderr to mention kb-fail, got %q", errOut)
 		}
 	})
+
+	t.Run("with --sync syncs newly added KBs despite post-publication cleanup error", func(t *testing.T) {
+		svc := &fakeService{
+			reloadFn: func(context.Context) (harbor.ReloadReport, error) {
+				return harbor.ReloadReport{
+					Added:     []string{"kb-new"},
+					Updated:   []string{},
+					Removed:   []string{"kb-old"},
+					Unchanged: []string{"kb-keep"},
+				}, errors.New("remove kb-old.db: permission denied")
+			},
+			syncFn: func(_ context.Context, kbName string, _ harbor.SyncOptions) (harbor.SyncResult, error) {
+				return harbor.SyncResult{KB: kbName, Added: 4, DurationMS: 15}, nil
+			},
+		}
+		ts := newTestServer(t, svc)
+
+		code, out, errOut := execCLI(t, []string{"reload", "--sync", "--addr", ts.URL}, nil)
+		if code != exitError {
+			t.Fatalf("code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
+		}
+		if len(svc.syncCalls) != 1 || svc.syncCalls[0].kb != "kb-new" {
+			t.Fatalf("expected kb-new to be synced, got %+v", svc.syncCalls)
+		}
+		for _, want := range []string{"added: kb-new", "removed: kb-old", "kb-new: added=4"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("stdout missing %q:\n%s", want, out)
+			}
+		}
+		if !strings.Contains(errOut, "permission denied") {
+			t.Fatalf("expected stderr to include cleanup error, got %q", errOut)
+		}
+
+		// JSON mode with --sync
+		svc.syncCalls = nil
+		code, out, errOut = execCLI(t, []string{"reload", "--sync", "--json", "--addr", ts.URL}, nil)
+		if code != exitError {
+			t.Fatalf("json code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
+		}
+		var payload reloadSyncOutput
+		if err := json.Unmarshal([]byte(out), &payload); err != nil {
+			t.Fatalf("unmarshal: %v; stdout=%q", err, out)
+		}
+		if !reflect.DeepEqual(payload.Reload.Added, []string{"kb-new"}) || len(payload.Synced) != 1 || payload.Synced[0].KB != "kb-new" {
+			t.Fatalf("unexpected json payload: %+v", payload)
+		}
+		if !strings.Contains(errOut, "permission denied") {
+			t.Fatalf("expected stderr to include cleanup error in json mode, got %q", errOut)
+		}
+
+		// Without --sync: still prints applied report and exits non-zero.
+		svc.syncCalls = nil
+		code, out, errOut = execCLI(t, []string{"reload", "--addr", ts.URL}, nil)
+		if code != exitError {
+			t.Fatalf("without --sync code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
+		}
+		if len(svc.syncCalls) != 0 {
+			t.Fatalf("expected 0 sync calls without --sync, got %+v", svc.syncCalls)
+		}
+		if !strings.Contains(out, "added: kb-new") || !strings.Contains(errOut, "permission denied") {
+			t.Fatalf("unexpected output without --sync: stdout=%q stderr=%q", out, errOut)
+		}
+	})
 }
 
 func TestSync(t *testing.T) {

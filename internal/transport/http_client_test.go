@@ -598,3 +598,64 @@ func TestReadBodyTimeoutAndSyncDeadlineClearance(t *testing.T) {
 		}
 	})
 }
+
+func TestReloadPreservesPartialReportOnCleanupError(t *testing.T) {
+	t.Run("non_empty_report_with_error_preserved", func(t *testing.T) {
+		svc := &fakeService{
+			reloadFn: func(ctx context.Context) (harbor.ReloadReport, error) {
+				return harbor.ReloadReport{
+					Added:     []string{"kb-new"},
+					Updated:   []string{},
+					Removed:   []string{"kb-old"},
+					Unchanged: []string{"kb-keep"},
+				}, errors.New("remove kb-old.db: permission denied")
+			},
+		}
+		_, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+		rep, err := client.Reload(context.Background())
+		if err == nil {
+			t.Fatalf("expected error from Reload, got nil")
+		}
+		var apiErr *transport.APIError
+		if !errors.As(err, &apiErr) {
+			t.Fatalf("expected *APIError, got %T (%v)", err, err)
+		}
+		if apiErr.StatusCode != http.StatusInternalServerError || apiErr.Code != "internal_error" {
+			t.Fatalf("unexpected APIError status/code: %+v", apiErr)
+		}
+		if apiErr.Report == nil {
+			t.Fatalf("expected non-nil APIError.Report")
+		}
+		if len(rep.Added) != 1 || rep.Added[0] != "kb-new" || len(rep.Removed) != 1 || rep.Removed[0] != "kb-old" {
+			t.Fatalf("unexpected returned report: %+v", rep)
+		}
+		if len(apiErr.Report.Unchanged) != 1 || apiErr.Report.Unchanged[0] != "kb-keep" {
+			t.Fatalf("unexpected APIError.Report: %+v", apiErr.Report)
+		}
+	})
+
+	t.Run("empty_report_with_error_omits_report", func(t *testing.T) {
+		svc := &fakeService{
+			reloadFn: func(ctx context.Context) (harbor.ReloadReport, error) {
+				return harbor.ReloadReport{}, fmt.Errorf("%w: bad yaml", harbor.ErrInvalidConfig)
+			},
+		}
+		_, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+		rep, err := client.Reload(context.Background())
+		if err == nil {
+			t.Fatalf("expected error from Reload, got nil")
+		}
+		var apiErr *transport.APIError
+		if !errors.As(err, &apiErr) {
+			t.Fatalf("expected *APIError, got %T (%v)", err, err)
+		}
+		if apiErr.StatusCode != http.StatusBadRequest || apiErr.Report != nil {
+			t.Fatalf("expected 400 with nil Report, got %+v", apiErr)
+		}
+		if len(rep.Added) != 0 || len(rep.Removed) != 0 {
+			t.Fatalf("expected empty report, got %+v", rep)
+		}
+	})
+}

@@ -251,17 +251,22 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 	}
 
 	client := transport.NewClient(cf.addr, transport.ClientOptions{})
-	report, err := client.Reload(ctx)
-	if err != nil {
-		return err
+	report, reloadErr := client.Reload(ctx)
+	var apiErr *transport.APIError
+	hasPartialReport := reloadErr != nil && errors.As(reloadErr, &apiErr) && apiErr.Report != nil
+	if reloadErr != nil && !hasPartialReport {
+		return reloadErr
 	}
 
 	if !*syncAdded {
 		if cf.jsonOut {
-			return writeJSON(env.stdout, report)
+			if err := writeJSON(env.stdout, report); err != nil {
+				return errors.Join(reloadErr, err)
+			}
+			return reloadErr
 		}
 		printReloadReport(env.stdout, report)
-		return nil
+		return reloadErr
 	}
 
 	out := reloadSyncOutput{
@@ -281,7 +286,7 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 
 	if cf.jsonOut {
 		if err := writeJSON(env.stdout, out); err != nil {
-			return err
+			return errors.Join(append([]error{reloadErr, err}, syncErrs...)...)
 		}
 	} else {
 		printReloadReport(env.stdout, report)
@@ -297,8 +302,13 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 		}
 	}
 
-	if len(syncErrs) > 0 {
-		return errors.Join(syncErrs...)
+	var allErrs []error
+	if reloadErr != nil {
+		allErrs = append(allErrs, reloadErr)
+	}
+	allErrs = append(allErrs, syncErrs...)
+	if len(allErrs) > 0 {
+		return errors.Join(allErrs...)
 	}
 	return nil
 }

@@ -124,10 +124,15 @@ func (s *Server) Shutdown(ctx context.Context) error {
 // APIError represents a structured non-2xx error returned by the plain HTTP API.
 // All Client methods return *APIError (extractable via errors.As) on non-2xx
 // HTTP responses from the server.
+//
+// When POST /reload applies a roster diff and then encounters a post-publication
+// cleanup error, Report carries the applied harbor.ReloadReport alongside the
+// error details so callers can inspect (and optionally sync) applied changes.
 type APIError struct {
-	StatusCode int    `json:"status_code"`
-	Code       string `json:"code,omitempty"`
-	Message    string `json:"error"`
+	StatusCode int                  `json:"status_code"`
+	Code       string               `json:"code,omitempty"`
+	Message    string               `json:"error"`
+	Report     *harbor.ReloadReport `json:"report,omitempty"`
 }
 
 func (e *APIError) Error() string {
@@ -167,6 +172,8 @@ func (c *Client) ListKBs(ctx context.Context) ([]harbor.KBSummary, error) {
 }
 
 // Reload calls POST /reload.
+// If the server applied a roster diff before encountering a post-publication
+// cleanup error, Reload returns both the applied ReloadReport and *APIError.
 func (c *Client) Reload(ctx context.Context) (harbor.ReloadReport, error) {
 	return c.reload(ctx)
 }

@@ -36,10 +36,19 @@ func (s *Server) handleListKBs(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {
 	report, err := s.svc.Reload(r.Context())
 	if err != nil {
-		writeServiceError(w, err)
+		apiErr := mapServiceError(err)
+		if hasReloadReport(report) {
+			rep := report
+			apiErr.Report = &rep
+		}
+		writeAPIError(w, apiErr)
 		return
 	}
 	writeJSON(w, http.StatusOK, report)
+}
+
+func hasReloadReport(r harbor.ReloadReport) bool {
+	return len(r.Added) > 0 || len(r.Updated) > 0 || len(r.Removed) > 0 || len(r.Unchanged) > 0
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {

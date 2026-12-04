@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,6 +53,10 @@ func (c *Client) listKBs(ctx context.Context) ([]harbor.KBSummary, error) {
 func (c *Client) reload(ctx context.Context) (harbor.ReloadReport, error) {
 	var res harbor.ReloadReport
 	if err := c.doJSON(ctx, c.httpClient, http.MethodPost, "/reload", nil, &res); err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && apiErr.Report != nil {
+			return *apiErr.Report, err
+		}
 		return harbor.ReloadReport{}, err
 	}
 	return res, nil
