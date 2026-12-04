@@ -676,6 +676,98 @@ build/
 	})
 }
 
+func TestIgnoreFileBOMAndLineEndings(t *testing.T) {
+	watchDir := t.TempDir()
+	ignorePath := filepath.Join(watchDir, ".watchignore")
+	// UTF-8 BOM + CRLF + lone CR line endings.
+	raw := append([]byte{0xEF, 0xBB, 0xBF}, []byte("# comment\r\n*.bak\r*.swp\r\n")...)
+	if err := os.WriteFile(ignorePath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	outDir := t.TempDir()
+	logFile := filepath.Join(outDir, "runs.log")
+	cfg := watcher.Config{
+		Targets: []watcher.TargetConfig{
+			{
+				Name:     "bom-crlf",
+				Path:     watchDir,
+				Debounce: 60 * time.Millisecond,
+				Commands: []string{fmt.Sprintf("echo run >> %s", logFile)},
+			},
+		},
+	}
+
+	logger, _ := newTestLogger()
+	startRunner(t, cfg, logger)
+
+	if err := os.WriteFile(filepath.Join(watchDir, "a.bak"), []byte("1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(watchDir, "b.swp"), []byte("2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(220 * time.Millisecond)
+	if got := len(readLines(logFile)); got != 0 {
+		t.Fatalf("expected 0 runs for BOM/CRLF/CR ignored files, got %d", got)
+	}
+
+	if err := os.WriteFile(filepath.Join(watchDir, "keep.md"), []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	waitForCondition(t, 3*time.Second, "non-ignored file to trigger round", func() bool {
+		return len(readLines(logFile)) == 1
+	})
+}
+
+func TestIgnoreFileStartupFailFast(t *testing.T) {
+	cases := []struct {
+		name    string
+		content string
+	}{
+		{name: "leading negation", content: "!keep.tmp\n"},
+		{name: "globstar", content: "**/secret.txt\n"},
+		{name: "invalid glob", content: "[unclosed\n"},
+		{name: "invalid segment glob", content: "dir/[unclosed\n"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			watchDir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(watchDir, ".watchignore"), []byte(tc.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cfg := watcher.Config{
+				Targets: []watcher.TargetConfig{
+					{
+						Name:     "bad-ignore",
+						Path:     watchDir,
+						Debounce: 50 * time.Millisecond,
+						Commands: []string{"true"},
+					},
+				},
+			}
+			readyCalled := false
+			logger, _ := newTestLogger()
+			runner, err := watcher.NewRunner(cfg, watcher.RunnerOptions{
+				Logger:  logger,
+				OnReady: func() { readyCalled = true },
+			})
+			if err != nil {
+				t.Fatalf("NewRunner failed: %v", err)
+			}
+
+			err = runner.Run(context.Background())
+			if err == nil {
+				t.Fatalf("Runner.Run(%s) returned nil, want startup parse error", tc.name)
+			}
+			if readyCalled {
+				t.Fatalf("OnReady should not be called when startup .watchignore fails to parse")
+			}
+		})
+	}
+}
+
 func TestShutdownKillsProcessGroupNoOrphans(t *testing.T) {
 	watchDir := t.TempDir()
 	outDir := t.TempDir()

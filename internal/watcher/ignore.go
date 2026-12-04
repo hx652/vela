@@ -1,12 +1,15 @@
 package watcher
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 )
+
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 type ignoreRule struct {
 	pattern  string
@@ -35,43 +38,60 @@ func loadIgnoreFile(filePath string) (*ignoreMatcher, error) {
 		}
 		return nil, err
 	}
-	return parseIgnoreRules(string(data))
+	return parseIgnoreRules(data)
 }
 
-func parseIgnoreRules(content string) (*ignoreMatcher, error) {
-	lines := strings.Split(content, "\n")
+func parseIgnoreRules(raw []byte) (*ignoreMatcher, error) {
+	raw = bytes.TrimPrefix(raw, utf8BOM)
+
+	// Normalize CRLF and lone CR line endings to LF.
+	text := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+
+	lines := strings.Split(text, "\n")
 	var rules []ignoreRule
 
-	for i, raw := range lines {
-		line := strings.TrimSpace(strings.TrimSuffix(raw, "\r"))
+	for i, rawLine := range lines {
+		lineNum := i + 1
+		line := strings.Trim(rawLine, " \t")
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
 
+		// Input validation: reject unsupported syntax fail-fast.
+		if strings.HasPrefix(line, "!") {
+			return nil, fmt.Errorf("line %d: leading negation '!' is not supported", lineNum)
+		}
+		if strings.Contains(line, "**") {
+			return nil, fmt.Errorf("line %d: globstar '**' is not supported", lineNum)
+		}
+
 		dirOnly := strings.HasSuffix(line, "/")
-		if dirOnly {
-			line = strings.TrimSuffix(line, "/")
+		pattern := strings.TrimSuffix(line, "/")
+
+		anchored := strings.HasPrefix(pattern, "/")
+		pattern = strings.TrimPrefix(pattern, "/")
+		if pattern == "" {
+			continue
 		}
 
-		anchored := strings.HasPrefix(line, "/")
-		if anchored {
-			line = strings.TrimPrefix(line, "/")
-		}
-
-		if line == "" {
-			return nil, fmt.Errorf("line %d: empty ignore pattern", i+1)
-		}
-
-		if strings.Contains(line, "/") {
+		if strings.Contains(pattern, "/") {
 			anchored = true
 		}
 
-		if _, err := path.Match(line, ""); err != nil {
-			return nil, fmt.Errorf("line %d: invalid pattern %q: %w", i+1, raw, err)
+		// Validate glob syntax on the whole pattern and each path segment so
+		// path.Match cannot short-circuit before inspecting a later segment.
+		if _, err := path.Match(pattern, ""); err != nil {
+			return nil, fmt.Errorf("line %d: invalid glob %q: %w", lineNum, pattern, err)
+		}
+		for _, seg := range strings.Split(pattern, "/") {
+			if _, err := path.Match(seg, ""); err != nil {
+				return nil, fmt.Errorf("line %d: invalid glob %q: %w", lineNum, pattern, err)
+			}
 		}
 
 		rules = append(rules, ignoreRule{
-			pattern:  line,
+			pattern:  pattern,
 			anchored: anchored,
 			dirOnly:  dirOnly,
 		})

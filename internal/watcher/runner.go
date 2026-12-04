@@ -55,12 +55,7 @@ func (r *runnerImpl) run(ctx context.Context) error {
 		ignoreFilePath := filepath.Clean(filepath.Join(t.Path, t.IgnoreFile))
 		matcher, err := loadIgnoreFile(ignoreFilePath)
 		if err != nil {
-			r.logger.Error("failed to load ignore file; using default rules",
-				"target", t.Name,
-				"path", ignoreFilePath,
-				"err", err,
-			)
-			matcher = newDefaultIgnoreMatcher()
+			return fmt.Errorf("watcher: load ignore file %q for target %q: %w", ignoreFilePath, t.Name, err)
 		}
 		workers[i] = &targetWorker{
 			cfg:            t,

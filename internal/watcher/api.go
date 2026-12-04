@@ -102,14 +102,17 @@ func NewRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
 }
 
 // Run starts recursive directory watching across all configured targets and
-// blocks until ctx is cancelled or initial watch registration fails.
+// blocks until ctx is cancelled or startup initialization fails.
 //
 // Behavior:
 //   - Reads each target's IgnoreFile (if present) using the same rule subset as
-//     .velaignore (comments, root-anchored '/', trailing '/' dirs, path.Match
-//     globs; always ignoring .git and hidden directories; missing IgnoreFile is
-//     allowed; edits to IgnoreFile reload rules dynamically; invalid IgnoreFile
-//     syntax logs an error and keeps prior rules).
+//     .velaignore (UTF-8 BOM stripped, CRLF/CR normalized, comments,
+//     root-anchored '/', trailing '/' dirs, path.Match globs; leading '!',
+//     globstar '**', and invalid globs are rejected fail-fast; always ignoring
+//     .git and hidden directories; missing IgnoreFile is allowed). If an
+//     existing IgnoreFile fails to parse on startup, Run returns an error.
+//     Edits to IgnoreFile reload rules dynamically; invalid syntax on live
+//     reload logs an error and keeps prior valid rules.
 //   - Registers existing non-ignored subdirectories on startup, calls
 //     opts.OnReady (if set), and dynamically watches newly created non-ignored
 //     subdirectories.
