@@ -28,7 +28,7 @@ const (
 type Service interface {
 	ListKBs() []harbor.KBSummary
 	Health(ctx context.Context) harbor.HealthResult
-	Reload(ctx context.Context) (harbor.ReloadReport, error)
+	Reload(ctx context.Context) (*harbor.ReloadReport, error)
 	List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	Search(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	Get(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
@@ -172,9 +172,15 @@ func (c *Client) ListKBs(ctx context.Context) ([]harbor.KBSummary, error) {
 }
 
 // Reload calls POST /reload.
-// If the server applied a roster diff before encountering a post-publication
-// cleanup error, Reload returns both the applied ReloadReport and *APIError.
-func (c *Client) Reload(ctx context.Context) (harbor.ReloadReport, error) {
+//
+// Return semantics:
+//   - (non-nil, nil): reload succeeded and the new roster was published.
+//   - (non-nil, *APIError): the server published the new roster before
+//     encountering a post-publication cleanup error; the returned report
+//     contains the applied diff.
+//   - (nil, err): nothing was published (validation/staging failure or
+//     transport error).
+func (c *Client) Reload(ctx context.Context) (*harbor.ReloadReport, error) {
 	return c.reload(ctx)
 }
 

@@ -192,19 +192,19 @@ func (h *harborImpl) health(_ context.Context) HealthResult {
 	return HealthResult{Status: "ok", KBCount: len(r.entries)}
 }
 
-func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
+func (h *harborImpl) reload(ctx context.Context) (*ReloadReport, error) {
 	if err := h.acquireGate(ctx); err != nil {
-		return ReloadReport{}, err
+		return nil, err
 	}
 	defer h.releaseGate()
 
 	if h.closed.Load() {
-		return ReloadReport{}, ErrClosed
+		return nil, ErrClosed
 	}
 
 	kbsCfg, err := config.LoadKBs(h.serverCfg.KBsFile)
 	if err != nil {
-		return ReloadReport{}, err
+		return nil, err
 	}
 
 	cur := h.roster.Load()
@@ -212,7 +212,7 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 	// Upfront validation: reject same-name path changes before staging any KB.
 	for _, ne := range kbsCfg.KBs {
 		if old, exists := cur.entries[ne.Name]; exists && old.path != ne.Path {
-			return ReloadReport{}, fmt.Errorf(
+			return nil, fmt.Errorf(
 				"%w: kb %q path changed from %q to %q; remove the kb and reload first, then re-add with the new path",
 				ErrInvalidConfig, ne.Name, old.path, ne.Path,
 			)
@@ -228,13 +228,13 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 		dbPath := kbDBPath(h.serverCfg.IndexDir, ne.Name)
 		if pendingKB, reserved := h.pendingRemovals[dbPath]; reserved {
 			if err := pendingKB.CloseAndRemove(ctx); err != nil {
-				return ReloadReport{}, fmt.Errorf("harbor: pending removal for kb %q not finished: %w", ne.Name, err)
+				return nil, fmt.Errorf("harbor: pending removal for kb %q not finished: %w", ne.Name, err)
 			}
 			delete(h.pendingRemovals, dbPath)
 		}
 	}
 
-	report := ReloadReport{
+	report := &ReloadReport{
 		Added:     []string{},
 		Updated:   []string{},
 		Removed:   []string{},
@@ -277,7 +277,7 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 					_ = sk.kb.Close(context.Background())
 				}
 			}
-			return ReloadReport{}, fmt.Errorf("harbor: open kb %q: %w", ne.Name, err)
+			return nil, fmt.Errorf("harbor: open kb %q: %w", ne.Name, err)
 		}
 		staged = append(staged, stagedKB{
 			kb:            k,

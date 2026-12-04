@@ -50,16 +50,16 @@ func (c *Client) listKBs(ctx context.Context) ([]harbor.KBSummary, error) {
 	return res.KBs, nil
 }
 
-func (c *Client) reload(ctx context.Context) (harbor.ReloadReport, error) {
+func (c *Client) reload(ctx context.Context) (*harbor.ReloadReport, error) {
 	var res harbor.ReloadReport
 	if err := c.doJSON(ctx, c.httpClient, http.MethodPost, "/reload", nil, &res); err != nil {
 		var apiErr *APIError
 		if errors.As(err, &apiErr) && apiErr.Report != nil {
-			return *apiErr.Report, err
+			return apiErr.Report, err
 		}
-		return harbor.ReloadReport{}, err
+		return nil, err
 	}
-	return res, nil
+	return &res, nil
 }
 
 func (c *Client) sync(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {

@@ -13,7 +13,7 @@ type fakeService struct {
 
 	listKBsFn func() []harbor.KBSummary
 	healthFn  func(ctx context.Context) harbor.HealthResult
-	reloadFn  func(ctx context.Context) (harbor.ReloadReport, error)
+	reloadFn  func(ctx context.Context) (*harbor.ReloadReport, error)
 	listFn    func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	searchFn  func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	getFn     func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
@@ -43,14 +43,14 @@ func (f *fakeService) Health(ctx context.Context) harbor.HealthResult {
 	return harbor.HealthResult{Status: "ok", KBCount: 1}
 }
 
-func (f *fakeService) Reload(ctx context.Context) (harbor.ReloadReport, error) {
+func (f *fakeService) Reload(ctx context.Context) (*harbor.ReloadReport, error) {
 	f.mu.Lock()
 	fn := f.reloadFn
 	f.mu.Unlock()
 	if fn != nil {
 		return fn(ctx)
 	}
-	return harbor.ReloadReport{
+	return &harbor.ReloadReport{
 		Added:     []string{},
 		Updated:   []string{},
 		Removed:   []string{},

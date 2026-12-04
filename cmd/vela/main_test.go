@@ -21,7 +21,7 @@ type fakeService struct {
 
 	healthFn  func(ctx context.Context) harbor.HealthResult
 	listKBsFn func() []harbor.KBSummary
-	reloadFn  func(ctx context.Context) (harbor.ReloadReport, error)
+	reloadFn  func(ctx context.Context) (*harbor.ReloadReport, error)
 	listFn    func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	searchFn  func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	getFn     func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
@@ -68,11 +68,11 @@ func (f *fakeService) ListKBs() []harbor.KBSummary {
 	return []harbor.KBSummary{}
 }
 
-func (f *fakeService) Reload(ctx context.Context) (harbor.ReloadReport, error) {
+func (f *fakeService) Reload(ctx context.Context) (*harbor.ReloadReport, error) {
 	if f.reloadFn != nil {
 		return f.reloadFn(ctx)
 	}
-	return harbor.ReloadReport{
+	return &harbor.ReloadReport{
 		Added:     []string{},
 		Updated:   []string{},
 		Removed:   []string{},
@@ -268,8 +268,8 @@ func TestKBs(t *testing.T) {
 func TestReload(t *testing.T) {
 	t.Run("without sync", func(t *testing.T) {
 		svc := &fakeService{
-			reloadFn: func(context.Context) (harbor.ReloadReport, error) {
-				return harbor.ReloadReport{
+			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
+				return &harbor.ReloadReport{
 					Added:     []string{"kb-new"},
 					Updated:   []string{"kb-upd"},
 					Removed:   []string{"kb-old"},
@@ -307,8 +307,8 @@ func TestReload(t *testing.T) {
 
 	t.Run("with --sync succeeds for all added KBs", func(t *testing.T) {
 		svc := &fakeService{
-			reloadFn: func(context.Context) (harbor.ReloadReport, error) {
-				return harbor.ReloadReport{
+			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
+				return &harbor.ReloadReport{
 					Added:     []string{"kb-a", "kb-b"},
 					Updated:   []string{},
 					Removed:   []string{},
@@ -354,8 +354,8 @@ func TestReload(t *testing.T) {
 
 	t.Run("with --sync partial failure continues and exits non-zero", func(t *testing.T) {
 		svc := &fakeService{
-			reloadFn: func(context.Context) (harbor.ReloadReport, error) {
-				return harbor.ReloadReport{
+			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
+				return &harbor.ReloadReport{
 					Added:     []string{"kb-fail", "kb-ok"},
 					Updated:   []string{},
 					Removed:   []string{},
@@ -395,8 +395,8 @@ func TestReload(t *testing.T) {
 
 	t.Run("with --sync syncs newly added KBs despite post-publication cleanup error", func(t *testing.T) {
 		svc := &fakeService{
-			reloadFn: func(context.Context) (harbor.ReloadReport, error) {
-				return harbor.ReloadReport{
+			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
+				return &harbor.ReloadReport{
 					Added:     []string{"kb-new"},
 					Updated:   []string{},
 					Removed:   []string{"kb-old"},
@@ -845,7 +845,7 @@ func TestErrorExitCodes(t *testing.T) {
 				getFn:    func(context.Context, string, harbor.GetRequest) (harbor.GetResult, error) { return harbor.GetResult{}, tc.err },
 				searchFn: func(context.Context, string, harbor.SearchRequest) (harbor.SearchResult, error) { return harbor.SearchResult{}, tc.err },
 				syncFn:   func(context.Context, string, harbor.SyncOptions) (harbor.SyncResult, error) { return harbor.SyncResult{}, tc.err },
-				reloadFn: func(context.Context) (harbor.ReloadReport, error) { return harbor.ReloadReport{}, tc.err },
+				reloadFn: func(context.Context) (*harbor.ReloadReport, error) { return nil, tc.err },
 			}
 			ts := newTestServer(t, svc)
 

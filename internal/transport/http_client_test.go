@@ -49,8 +49,8 @@ func TestPlainHTTPAndClientRoundTrip(t *testing.T) {
 				{Name: "beta", Summary: "Beta KB", DocCount: 5},
 			}
 		},
-		reloadFn: func(ctx context.Context) (harbor.ReloadReport, error) {
-			return harbor.ReloadReport{
+		reloadFn: func(ctx context.Context) (*harbor.ReloadReport, error) {
+			return &harbor.ReloadReport{
 				Added:     []string{"gamma"},
 				Updated:   []string{},
 				Removed:   []string{},
@@ -112,7 +112,7 @@ func TestPlainHTTPAndClientRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reload: %v", err)
 	}
-	if len(reloadRep.Added) != 1 || reloadRep.Added[0] != "gamma" {
+	if reloadRep == nil || len(reloadRep.Added) != 1 || reloadRep.Added[0] != "gamma" {
 		t.Fatalf("Reload unexpected: %+v", reloadRep)
 	}
 
@@ -639,10 +639,10 @@ func TestReadBodyTimeoutAndSyncDeadlineClearance(t *testing.T) {
 }
 
 func TestReloadPreservesPartialReportOnCleanupError(t *testing.T) {
-	t.Run("non_empty_report_with_error_preserved", func(t *testing.T) {
+	t.Run("non_nil_report_with_error_preserved", func(t *testing.T) {
 		svc := &fakeService{
-			reloadFn: func(ctx context.Context) (harbor.ReloadReport, error) {
-				return harbor.ReloadReport{
+			reloadFn: func(ctx context.Context) (*harbor.ReloadReport, error) {
+				return &harbor.ReloadReport{
 					Added:     []string{"kb-new"},
 					Updated:   []string{},
 					Removed:   []string{"kb-old"},
@@ -663,8 +663,8 @@ func TestReloadPreservesPartialReportOnCleanupError(t *testing.T) {
 		if apiErr.StatusCode != http.StatusInternalServerError || apiErr.Code != "internal_error" {
 			t.Fatalf("unexpected APIError status/code: %+v", apiErr)
 		}
-		if apiErr.Report == nil {
-			t.Fatalf("expected non-nil APIError.Report")
+		if apiErr.Report == nil || rep == nil {
+			t.Fatalf("expected non-nil report and APIError.Report, got rep=%+v apiErr=%+v", rep, apiErr)
 		}
 		if len(rep.Added) != 1 || rep.Added[0] != "kb-new" || len(rep.Removed) != 1 || rep.Removed[0] != "kb-old" {
 			t.Fatalf("unexpected returned report: %+v", rep)
@@ -674,10 +674,10 @@ func TestReloadPreservesPartialReportOnCleanupError(t *testing.T) {
 		}
 	})
 
-	t.Run("empty_report_with_error_omits_report", func(t *testing.T) {
+	t.Run("nil_report_with_error_omits_report", func(t *testing.T) {
 		svc := &fakeService{
-			reloadFn: func(ctx context.Context) (harbor.ReloadReport, error) {
-				return harbor.ReloadReport{}, fmt.Errorf("%w: bad yaml", harbor.ErrInvalidConfig)
+			reloadFn: func(ctx context.Context) (*harbor.ReloadReport, error) {
+				return nil, fmt.Errorf("%w: bad yaml", harbor.ErrInvalidConfig)
 			},
 		}
 		_, client := newTestEnv(t, svc, transport.ClientOptions{})
@@ -693,8 +693,8 @@ func TestReloadPreservesPartialReportOnCleanupError(t *testing.T) {
 		if apiErr.StatusCode != http.StatusBadRequest || apiErr.Report != nil {
 			t.Fatalf("expected 400 with nil Report, got %+v", apiErr)
 		}
-		if len(rep.Added) != 0 || len(rep.Removed) != 0 {
-			t.Fatalf("expected empty report, got %+v", rep)
+		if rep != nil {
+			t.Fatalf("expected nil report on pre-publication failure, got %+v", rep)
 		}
 	})
 }

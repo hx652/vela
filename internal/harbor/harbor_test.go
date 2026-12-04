@@ -207,8 +207,8 @@ func TestNewListHealthRoutingAndClose(t *testing.T) {
 	if _, err := h.List(cctx, "missing", harbor.ListRequest{}); !errors.Is(err, harbor.ErrClosed) {
 		t.Fatalf("expected ErrClosed to take precedence over ctx/notfound, got %v", err)
 	}
-	if _, err := h.Reload(ctx); !errors.Is(err, harbor.ErrClosed) {
-		t.Fatalf("expected ErrClosed from Reload, got %v", err)
+	if rep, err := h.Reload(ctx); !errors.Is(err, harbor.ErrClosed) || rep != nil {
+		t.Fatalf("expected (nil, ErrClosed) from Reload, got rep=%+v err=%v", rep, err)
 	}
 }
 
@@ -249,8 +249,8 @@ func TestReloadDiffRollbackAndPathChangeRejection(t *testing.T) {
 		{Name: "alpha", Path: kbA2, Summary: "Alpha moved"},
 		{Name: "beta", Path: kbB, Summary: "Beta v1"},
 	})
-	if _, err := h.Reload(ctx); !errors.Is(err, harbor.ErrInvalidConfig) {
-		t.Fatalf("expected ErrInvalidConfig on path change, got %v", err)
+	if rep, err := h.Reload(ctx); !errors.Is(err, harbor.ErrInvalidConfig) || rep != nil {
+		t.Fatalf("expected (nil, ErrInvalidConfig) on path change, got rep=%+v err=%v", rep, err)
 	}
 	if st, err := h.Status(ctx, "alpha"); err != nil || st.Summary != "Alpha v1" {
 		t.Fatalf("live roster should be untouched after rejected reload: st=%+v err=%v", st, err)
@@ -273,8 +273,8 @@ func TestReloadDiffRollbackAndPathChangeRejection(t *testing.T) {
 		{Name: "alpha", Path: kbA, Summary: "Alpha v2"},
 		{Name: "gamma", Path: kbC, Summary: "Gamma mismatched"},
 	})
-	if _, err := h.Reload(ctx); err == nil {
-		t.Fatal("expected Reload to fail when staging gamma fails with root mismatch")
+	if rep, err := h.Reload(ctx); err == nil || rep != nil {
+		t.Fatalf("expected Reload to fail with nil report when staging gamma fails with root mismatch, got rep=%+v err=%v", rep, err)
 	}
 	// Live roster still has alpha (v1) and beta (v1).
 	if len(h.ListKBs()) != 2 {
@@ -289,8 +289,8 @@ func TestReloadDiffRollbackAndPathChangeRejection(t *testing.T) {
 		{Name: "gamma", Path: kbC, Summary: "Gamma v1"},
 	})
 	rep, err := h.Reload(ctx)
-	if err != nil {
-		t.Fatalf("valid reload: %v", err)
+	if err != nil || rep == nil {
+		t.Fatalf("valid reload: rep=%+v err=%v", rep, err)
 	}
 	if !reflect.DeepEqual(rep.Added, []string{"gamma"}) ||
 		!reflect.DeepEqual(rep.Updated, []string{"alpha"}) ||
@@ -348,7 +348,7 @@ func TestReloadConcurrentRemovalErrorTranslationAndGateTimeout(t *testing.T) {
 	defer cancelShort()
 
 	reloadDone := make(chan struct{})
-	var reloadRep harbor.ReloadReport
+	var reloadRep *harbor.ReloadReport
 	var reloadErr error
 	go func() {
 		defer close(reloadDone)
@@ -358,17 +358,17 @@ func TestReloadConcurrentRemovalErrorTranslationAndGateTimeout(t *testing.T) {
 	// Wait briefly so Reload acquires the gate and publishes the new roster.
 	time.Sleep(15 * time.Millisecond)
 
-	// A second Reload waiting on the gate with an expired ctx must return ctx.Err() promptly.
+	// A second Reload waiting on the gate with an expired ctx must return (nil, ctx.Err()) promptly.
 	gateCtx, cancelGate := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancelGate()
-	if _, err := h.Reload(gateCtx); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected DeadlineExceeded waiting on lifecycle gate, got %v", err)
+	if rep, err := h.Reload(gateCtx); !errors.Is(err, context.DeadlineExceeded) || rep != nil {
+		t.Fatalf("expected (nil, DeadlineExceeded) waiting on lifecycle gate, got rep=%+v err=%v", rep, err)
 	}
 
-	// First Reload should finish with both applied report AND cleanup error.
+	// First Reload should finish with both non-nil applied report AND cleanup error.
 	<-reloadDone
-	if !reflect.DeepEqual(reloadRep.Removed, []string{"alpha"}) {
-		t.Fatalf("expected applied report with alpha removed, got %+v", reloadRep)
+	if reloadRep == nil || !reflect.DeepEqual(reloadRep.Removed, []string{"alpha"}) {
+		t.Fatalf("expected non-nil applied report with alpha removed, got %+v", reloadRep)
 	}
 	if !errors.Is(reloadErr, context.DeadlineExceeded) {
 		t.Fatalf("expected DeadlineExceeded cleanup error, got %v", reloadErr)
@@ -473,19 +473,19 @@ func TestReloadDeferredCleanupReservationProtectsReplacementDB(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected DeadlineExceeded on deferred removal, got rep=%+v err=%v", rep, err)
 	}
-	if !reflect.DeepEqual(rep.Removed, []string{"alpha"}) {
-		t.Fatalf("expected alpha removed in report, got %+v", rep)
+	if rep == nil || !reflect.DeepEqual(rep.Removed, []string{"alpha"}) {
+		t.Fatalf("expected non-nil report with alpha removed, got %+v", rep)
 	}
 
 	// 2. Re-add alpha with a new root while old alpha is still blocked:
-	//    Reload must fail cleanly without opening a colliding handle.
+	//    Reload must fail cleanly with nil report without opening a colliding handle.
 	writeKBsYAML(t, kbsFile, []config.KBEntry{
 		{Name: "alpha", Path: kbA2, Summary: "Alpha v2"},
 	})
 	retryShortCtx, cancelRetryShort := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancelRetryShort()
-	if _, err := h.Reload(retryShortCtx); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected DeadlineExceeded while pending removal still blocked, got %v", err)
+	if rep, err := h.Reload(retryShortCtx); !errors.Is(err, context.DeadlineExceeded) || rep != nil {
+		t.Fatalf("expected (nil, DeadlineExceeded) while pending removal still blocked, got rep=%+v err=%v", rep, err)
 	}
 	if len(h.ListKBs()) != 0 {
 		t.Fatalf("expected roster still empty after failed reopen, got %+v", h.ListKBs())
@@ -585,8 +585,8 @@ func TestReloadStagingRollbackRemovesNewlyCreatedDBsAndPreservesExisting(t *test
 		{Name: "fresh", Path: kbFresh1, Summary: "Fresh v1"},
 		{Name: "broken", Path: kbBroken, Summary: "Broken"},
 	})
-	if _, err := h.Reload(ctx); err == nil {
-		t.Fatal("expected Reload to fail on broken root mismatch")
+	if rep, err := h.Reload(ctx); err == nil || rep != nil {
+		t.Fatalf("expected Reload to fail with nil report on broken root mismatch, got rep=%+v err=%v", rep, err)
 	}
 
 	// Newly created fresh.db must have been removed during rollback.

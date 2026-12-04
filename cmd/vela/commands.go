@@ -246,9 +246,9 @@ type reloadSyncError struct {
 }
 
 type reloadSyncOutput struct {
-	Reload harbor.ReloadReport `json:"reload"`
-	Synced []harbor.SyncResult `json:"synced"`
-	Errors []reloadSyncError   `json:"errors,omitempty"`
+	Reload *harbor.ReloadReport `json:"reload"`
+	Synced []harbor.SyncResult  `json:"synced"`
+	Errors []reloadSyncError    `json:"errors,omitempty"`
 }
 
 func cmdReload(ctx context.Context, args []string, globals globalOptions, env cliEnv) error {
@@ -272,9 +272,7 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 
 	client := transport.NewClient(cf.addr, transport.ClientOptions{})
 	report, reloadErr := client.Reload(ctx)
-	var apiErr *transport.APIError
-	hasPartialReport := reloadErr != nil && errors.As(reloadErr, &apiErr) && apiErr.Report != nil
-	if reloadErr != nil && !hasPartialReport {
+	if report == nil {
 		return reloadErr
 	}
 
@@ -333,7 +331,7 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 	return nil
 }
 
-func printReloadReport(w io.Writer, report harbor.ReloadReport) {
+func printReloadReport(w io.Writer, report *harbor.ReloadReport) {
 	fmt.Fprintf(w, "added: %s\n", formatStringList(report.Added))
 	fmt.Fprintf(w, "updated: %s\n", formatStringList(report.Updated))
 	fmt.Fprintf(w, "removed: %s\n", formatStringList(report.Removed))

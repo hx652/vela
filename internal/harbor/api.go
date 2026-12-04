@@ -133,17 +133,24 @@ func (h *Harbor) Health(ctx context.Context) HealthResult {
 // Reload re-reads kbs.yaml, validates it completely, and applies an incremental
 // diff to the live roster.
 //
+// Return semantics (publication is explicit via *ReloadReport):
+//   - (non-nil, nil): new roster was published and all teardown succeeded.
+//   - (non-nil, err): new roster WAS published and is active, then post-publication
+//     teardown/cleanup for one or more removed KBs returned an error.
+//   - (nil, err): nothing was published; live roster membership is untouched.
+//
 // Behavior:
 //   - Shares a single lifecycle gate mutex with Close; a caller whose ctx
-//     expires while waiting on the gate returns ctx.Err() before reload begins.
+//     expires while waiting on the gate returns (nil, ctx.Err()) before reload begins.
 //   - Same-name path change is REJECTED during upfront validation (returns
-//     ErrInvalidConfig instructing the operator to remove and reload first,
+//     (nil, ErrInvalidConfig) instructing the operator to remove and reload first,
 //     then re-add with the new path). This guarantees fixed <kb>.db paths and
-//     zero-impact rollback on any validation/open failure.
+//     zero-impact live-roster rollback on any validation/open failure.
 //   - Validation or initialization failure rejects the entire reload, closes
 //     any newly staged KBs (preserving pre-existing .db files while removing
-//     newly created .db files from the failed staging), and leaves the live
-//     roster untouched.
+//     newly created .db files from the failed staging), and returns (nil, err).
+//     Rollback guarantees live roster membership is untouched, while opening a
+//     pre-existing DB with a mismatched schema version may rebuild tables on disk.
 //   - Diff semantics:
 //     * Unchanged (same name, path, summary): kept in place untouched.
 //     * Summary-only change: new immutable roster entry pairs the new summary
@@ -151,18 +158,18 @@ func (h *Harbor) Health(ctx context.Context) HealthResult {
 //     * Added KB: opened from <index_dir>/<kb>.db without triggering Sync.
 //       If a previous Reload deferred cleanup for that KB's DB path, Reload
 //       must finish that pending CloseAndRemove under the lifecycle gate before
-//       reopening; if cleanup fails again, Reload fails without opening a
-//       colliding handle.
+//       reopening; if cleanup fails again, Reload returns (nil, err) without
+//       opening a colliding handle.
 //     * Removed KB: delisted first by atomically publishing the new roster,
 //       then synchronously drained and deleted via KB.CloseAndRemove before
 //       Reload returns. If teardown/cleanup returns an error after the new
 //       roster is published, Reload reserves that DB path for deferred cleanup
-//       and returns both the applied ReloadReport and the cleanup error.
+//       and returns both the non-nil applied *ReloadReport and the cleanup error.
 //
 // Failure:
-//   - Returns ErrClosed if Harbor is closed.
-//   - Returns ErrInvalidConfig if kbs.yaml fails validation or changes a KB's path.
-func (h *Harbor) Reload(ctx context.Context) (ReloadReport, error) {
+//   - Returns (nil, ErrClosed) if Harbor is closed.
+//   - Returns (nil, ErrInvalidConfig) if kbs.yaml fails validation or changes a KB's path.
+func (h *Harbor) Reload(ctx context.Context) (*ReloadReport, error) {
 	return h.impl.reload(ctx)
 }
 
