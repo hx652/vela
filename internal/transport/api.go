@@ -42,7 +42,9 @@ type ServerOptions struct {
 
 // Server is an opaque handle to vela's HTTP + Streamable HTTP MCP server.
 type Server struct {
-	_ struct{}
+	svc        Service
+	handler    http.Handler
+	httpServer *http.Server
 }
 
 // NewServer constructs a Server bound to svc.
@@ -83,24 +85,24 @@ type Server struct {
 // WriteTimeout is intentionally left unset so long-running /sync requests are
 // never cut short by the HTTP server.
 func NewServer(svc Service, opts ServerOptions) *Server {
-	panic("not implemented: transport.NewServer")
+	return newServer(svc, opts)
 }
 
 // Handler returns the underlying http.Handler for in-process testing.
 func (s *Server) Handler() http.Handler {
-	panic("not implemented: transport.Server.Handler")
+	return s.handler
 }
 
 // ListenAndServe starts accepting HTTP requests until Shutdown is called.
 // Returns nil on graceful Shutdown (http.ErrServerClosed is suppressed).
 func (s *Server) ListenAndServe() error {
-	panic("not implemented: transport.Server.ListenAndServe")
+	return s.listenAndServe()
 }
 
 // Shutdown gracefully stops accepting new requests and waits for in-flight
 // handlers to finish until ctx expires.
 func (s *Server) Shutdown(ctx context.Context) error {
-	panic("not implemented: transport.Server.Shutdown")
+	return s.shutdown(ctx)
 }
 
 // APIError represents a structured non-2xx error returned by the plain HTTP API.
@@ -113,7 +115,7 @@ type APIError struct {
 }
 
 func (e *APIError) Error() string {
-	panic("not implemented: transport.APIError.Error")
+	return e.formatError()
 }
 
 // ClientOptions configures the thin HTTP Client.
@@ -128,50 +130,52 @@ type ClientOptions struct {
 //   - Non-2xx server responses return *APIError (matchable via errors.As).
 //   - Transport / network / JSON decode failures return standard Go errors.
 type Client struct {
-	_ struct{}
+	baseURL    string
+	httpClient *http.Client
+	syncClient *http.Client
 }
 
 // NewClient constructs a Client targeting baseURL (e.g. "http://127.0.0.1:8180").
 func NewClient(baseURL string, opts ClientOptions) *Client {
-	panic("not implemented: transport.NewClient")
+	return newClient(baseURL, opts)
 }
 
 // Health calls GET /health.
 func (c *Client) Health(ctx context.Context) (harbor.HealthResult, error) {
-	panic("not implemented: transport.Client.Health")
+	return c.health(ctx)
 }
 
 // ListKBs calls GET /kbs and returns the KB summary slice.
 func (c *Client) ListKBs(ctx context.Context) ([]harbor.KBSummary, error) {
-	panic("not implemented: transport.Client.ListKBs")
+	return c.listKBs(ctx)
 }
 
 // Reload calls POST /reload.
 func (c *Client) Reload(ctx context.Context) (harbor.ReloadReport, error) {
-	panic("not implemented: transport.Client.Reload")
+	return c.reload(ctx)
 }
 
 // Sync calls POST /kbs/{kbName}/sync with opts.
 func (c *Client) Sync(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
-	panic("not implemented: transport.Client.Sync")
+	return c.sync(ctx, kbName, opts)
 }
 
 // Status calls GET /kbs/{kbName}/status.
 func (c *Client) Status(ctx context.Context, kbName string) (harbor.StatusResult, error) {
-	panic("not implemented: transport.Client.Status")
+	return c.status(ctx, kbName)
 }
 
 // List calls GET /kbs/{kbName}/list.
 func (c *Client) List(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
-	panic("not implemented: transport.Client.List")
+	return c.list(ctx, kbName, filterPath)
 }
 
 // Search calls POST /kbs/{kbName}/search.
 func (c *Client) Search(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error) {
-	panic("not implemented: transport.Client.Search")
+	return c.search(ctx, kbName, req)
 }
 
 // Get calls GET /kbs/{kbName}/get.
 func (c *Client) Get(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error) {
-	panic("not implemented: transport.Client.Get")
+	return c.get(ctx, kbName, req)
 }
