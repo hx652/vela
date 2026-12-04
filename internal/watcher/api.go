@@ -64,12 +64,14 @@ type TargetConfig struct {
 // LoadConfig loads and validates watcher.yaml from path.
 //
 // Behavior:
-//   - Resolves each target's relative Path relative to filepath.Dir(path) and
-//     verifies it exists as a directory.
+//   - Resolves each target's relative Path relative to filepath.Dir(path),
+//     evaluates symlinks via filepath.EvalSymlinks, and verifies it exists as a
+//     directory.
 //   - Applies DefaultsConfig (falling back to DefaultDebounce and
 //     DefaultIgnoreFile) when target fields are omitted.
-//   - Rejects unknown YAML fields, empty Targets, duplicate target names,
-//     empty Commands, or non-positive debounce durations fail-fast.
+//   - Rejects unknown YAML fields, trailing/multiple YAML documents, empty
+//     Targets, duplicate target names, empty Commands, or non-positive debounce
+//     durations fail-fast.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.

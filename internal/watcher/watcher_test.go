@@ -234,6 +234,14 @@ func TestLoadConfigValidationErrors(t *testing.T) {
 			name: "target path is file not dir",
 			yaml: fmt.Sprintf("targets:\n  - name: a\n    path: %s\n    commands: ['true']\n", regularFile),
 		},
+		{
+			name: "trailing YAML document",
+			yaml: fmt.Sprintf("targets:\n  - name: a\n    path: %s\n    commands: ['true']\n---\nextra: true\n", validDir),
+		},
+		{
+			name: "trailing empty YAML document",
+			yaml: fmt.Sprintf("targets:\n  - name: a\n    path: %s\n    commands: ['true']\n---\n", validDir),
+		},
 	}
 
 	for _, tc := range cases {
@@ -258,6 +266,63 @@ func TestLoadConfigValidationErrors(t *testing.T) {
 	if _, err := watcher.NewRunner(watcher.Config{}, watcher.RunnerOptions{}); !errors.Is(err, watcher.ErrInvalidConfig) {
 		t.Fatalf("NewRunner(empty) error = %v, want wrapping ErrInvalidConfig", err)
 	}
+}
+
+func TestSymlinkedTargetRootWatched(t *testing.T) {
+	tmp := t.TempDir()
+	realDir := filepath.Join(tmp, "real-kb")
+	nestedDir := filepath.Join(realDir, "sub")
+	if err := os.MkdirAll(nestedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkDir := filepath.Join(tmp, "link-kb")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Fatal(err)
+	}
+
+	resolvedRealDir, err := filepath.EvalSymlinks(realDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify LoadConfig resolves symlinked target roots.
+	cfgPath := filepath.Join(tmp, "watcher.yaml")
+	yamlContent := fmt.Sprintf("targets:\n  - name: linked\n    path: %s\n    debounce: 50ms\n    commands: ['true']\n", linkDir)
+	if err := os.WriteFile(cfgPath, []byte(yamlContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := watcher.LoadConfig(cfgPath)
+	if err != nil {
+		t.Fatalf("LoadConfig failed: %v", err)
+	}
+	if loaded.Targets[0].Path != resolvedRealDir {
+		t.Fatalf("LoadConfig target path = %q, want resolved %q", loaded.Targets[0].Path, resolvedRealDir)
+	}
+
+	// Verify NewRunner + Run resolves symlinked target roots and watches nested dirs.
+	outDir := t.TempDir()
+	logFile := filepath.Join(outDir, "runs.log")
+	cfg := watcher.Config{
+		Targets: []watcher.TargetConfig{
+			{
+				Name:     "linked",
+				Path:     linkDir,
+				Debounce: 60 * time.Millisecond,
+				Commands: []string{
+					fmt.Sprintf("echo fired >> %s", logFile),
+				},
+			},
+		},
+	}
+	logger, _ := newTestLogger()
+	startRunner(t, cfg, logger)
+
+	if err := os.WriteFile(filepath.Join(nestedDir, "note.md"), []byte("hi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	waitForCondition(t, 3*time.Second, "event inside symlinked target root to trigger round", func() bool {
+		return len(readLines(logFile)) >= 1
+	})
 }
 
 func TestDebounceAndSerialExecutionAndWorkDir(t *testing.T) {

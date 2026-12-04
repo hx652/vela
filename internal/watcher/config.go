@@ -27,6 +27,13 @@ func loadConfig(path string) (Config, error) {
 		}
 		return Config{}, fmt.Errorf("%w: %v", ErrInvalidConfig, err)
 	}
+	var trailing any
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return Config{}, fmt.Errorf("%w: multiple YAML documents are not supported", ErrInvalidConfig)
+		}
+		return Config{}, fmt.Errorf("%w: trailing YAML content: %v", ErrInvalidConfig, err)
+	}
 
 	baseDir := filepath.Dir(path)
 	return normalizeAndValidateConfig(cfg, baseDir)
@@ -76,7 +83,11 @@ func normalizeAndValidateConfig(cfg Config, baseDir string) (Config, error) {
 		if err != nil {
 			return Config{}, fmt.Errorf("%w: target %q resolve path %q: %v", ErrInvalidConfig, t.Name, t.Path, err)
 		}
-		t.Path = absPath
+		resolvedPath, err := filepath.EvalSymlinks(absPath)
+		if err != nil {
+			return Config{}, fmt.Errorf("%w: target %q path %q: %v", ErrInvalidConfig, t.Name, absPath, err)
+		}
+		t.Path = resolvedPath
 
 		info, err := os.Stat(t.Path)
 		if err != nil {
