@@ -131,11 +131,11 @@ func (e *engine) endOp() {
 	e.opMu.Unlock()
 }
 
-func (e *engine) meta() Summary {
+func (e *engine) meta() Meta {
 	snap := e.snap.Load()
 	docCount, _, _ := snap.Counts()
 	meta := snap.Meta()
-	return Summary{
+	return Meta{
 		Name:     e.name,
 		HostPath: e.hostRootPath,
 		DocCount: docCount,

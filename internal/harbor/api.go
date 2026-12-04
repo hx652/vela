@@ -46,7 +46,6 @@ var (
 // Re-exported pure-data DTOs (including nested types) so transport and
 // transport_test depend solely on internal/harbor.
 type (
-	KBSummary      = kb.Summary
 	ListRequest    = kb.ListRequest
 	ListItem       = kb.ListItem
 	ListResult     = kb.ListResult
@@ -59,13 +58,29 @@ type (
 	LinkRef        = kb.LinkRef
 	GetResult      = kb.GetResult
 	PendingChanges = kb.PendingChanges
-	StatusResult   = kb.StatusResult
 	Capabilities   = kb.Capabilities
 	EndpointHealth = kb.EndpointHealth
 	HealthReport   = kb.HealthReport
 	SyncOptions    = kb.SyncOptions
 	SyncResult     = kb.SyncResult
 )
+
+// KBSummary is the lightweight descriptor returned by Harbor.ListKBs,
+// composing KB-owned metadata with Harbor's roster-owned Summary.
+type KBSummary struct {
+	Name     string `json:"name"`
+	Summary  string `json:"summary"`
+	HostPath string `json:"host_path,omitempty"`
+	DocCount int    `json:"doc_count"`
+	LastSync string `json:"last_sync,omitempty"`
+}
+
+// StatusResult is returned by Harbor.Status, composing KB-owned status metrics
+// with Harbor's roster-owned Summary.
+type StatusResult struct {
+	kb.StatusResult
+	Summary string `json:"summary"`
+}
 
 // HealthResult is returned by Harbor.Health.
 type HealthResult struct {
@@ -165,7 +180,12 @@ func (h *Harbor) Search(ctx context.Context, kbName string, req SearchRequest) (
 	return h.impl.search(ctx, kbName, req)
 }
 
-// Get delegates to the named KB's Get.
+// Get reads a live Markdown document from disk for the named KB, slices the
+// requested line range, attaches inlinks and outlinks from the currently
+// published snapshot, sets Stale when the document is unindexed or its live
+// content hash differs from the snapshot, and extracts live local Attachments
+// (with host path mapping and disk existence checks).
+//
 // Translates kb.ErrClosed (from concurrent removal) to ErrKBNotFound; returns
 // ErrClosed if Harbor itself is closed.
 func (h *Harbor) Get(ctx context.Context, kbName string, req GetRequest) (GetResult, error) {

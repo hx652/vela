@@ -95,7 +95,9 @@ func (f *fakeService) Status(ctx context.Context, kbName string) (harbor.StatusR
 	if fn != nil {
 		return fn(ctx, kbName)
 	}
-	return harbor.StatusResult{KB: kbName}, nil
+	var res harbor.StatusResult
+	res.KB = kbName
+	return res, nil
 }
 
 func (f *fakeService) Sync(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {

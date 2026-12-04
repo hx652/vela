@@ -91,6 +91,8 @@ type Snapshot struct {
 }
 
 // RerankFunc scores candidate chunk IndexText strings against a query.
+// Implementations MUST return a score slice with len(scores) == len(docs)
+// where scores[i] corresponds to docs[i] in the original input order.
 type RerankFunc func(ctx context.Context, query string, docs []string) ([]float64, error)
 
 // SearchParams configures one Search execution against a Snapshot.

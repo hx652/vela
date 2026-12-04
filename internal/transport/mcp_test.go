@@ -335,7 +335,10 @@ func TestMCPToolsCallAllFiveToolsAndInvariants(t *testing.T) {
 			if kbName == "missing" {
 				return harbor.StatusResult{}, harbor.ErrKBNotFound
 			}
-			return harbor.StatusResult{KB: kbName, DocCount: 3}, nil
+			var res harbor.StatusResult
+			res.KB = kbName
+			res.DocCount = 3
+			return res, nil
 		},
 	}
 

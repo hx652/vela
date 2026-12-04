@@ -4,7 +4,7 @@
 //   - An atomic pointer to an immutable retrieval.Snapshot (lock-free reads);
 //   - A single-writer sync scheduler (coalescing, no piggybacking, cancellable);
 //   - Its own *store.Store SQLite connection;
-//   - Static KB metadata (name, summary, container root, optional host root).
+//   - Static KB metadata (name, container root, optional host root).
 //
 // Multiple *KB instances in a harbor are completely isolated from each other
 // and may run Sync concurrently.
@@ -43,10 +43,9 @@ var (
 	ErrEmbedFingerprintMismatch = errors.New("kb: embedding fingerprint mismatch; sync required")
 )
 
-// Summary is the lightweight descriptor returned by list_kbs and Meta.
-type Summary struct {
+// Meta is the KB-owned lightweight descriptor returned by KB.Meta.
+type Meta struct {
 	Name     string `json:"name"`
-	Summary  string `json:"summary"`
 	HostPath string `json:"host_path,omitempty"`
 	DocCount int    `json:"doc_count"`
 	LastSync string `json:"last_sync,omitempty"`
@@ -141,18 +140,17 @@ type PendingChanges struct {
 
 // StatusResult is returned by KB.Status.
 type StatusResult struct {
-	KB                        string             `json:"kb"`
-	Summary                   string             `json:"summary"`
-	HostPath                  string             `json:"host_path,omitempty"`
-	DocCount                  int                `json:"doc_count"`
-	ChunkCount                int                `json:"chunk_count"`
-	LinkCount                 int                `json:"link_count"`
-	LastSync                  string             `json:"last_sync,omitempty"`
-	EmbedFingerprint          string             `json:"embed_fingerprint,omitempty"`
-	EmbedFingerprintMatch     bool               `json:"embed_fingerprint_match"`
-	Pending                   PendingChanges     `json:"pending"`
-	Capabilities              infer.Capabilities `json:"capabilities"`
-	InferenceHealth           infer.HealthReport `json:"inference_health"`
+	KB                    string             `json:"kb"`
+	HostPath              string             `json:"host_path,omitempty"`
+	DocCount              int                `json:"doc_count"`
+	ChunkCount            int                `json:"chunk_count"`
+	LinkCount             int                `json:"link_count"`
+	LastSync              string             `json:"last_sync,omitempty"`
+	EmbedFingerprint      string             `json:"embed_fingerprint,omitempty"`
+	EmbedFingerprintMatch bool               `json:"embed_fingerprint_match"`
+	Pending               PendingChanges     `json:"pending"`
+	Capabilities          infer.Capabilities `json:"capabilities"`
+	InferenceHealth       infer.HealthReport `json:"inference_health"`
 }
 
 // SyncOptions configures a single KB.Sync invocation.
@@ -222,9 +220,8 @@ func Open(opts Options) (*KB, error) {
 
 // Meta returns the KB's current metadata (Name, HostPath, DocCount, LastSync).
 // LastSync is formatted as an RFC3339 UTC timestamp (empty when never synced).
-// Summary is left empty for Harbor to populate from its immutable roster entry.
 // Safe for concurrent use.
-func (k *KB) Meta() Summary {
+func (k *KB) Meta() Meta {
 	return k.eng.meta()
 }
 
@@ -320,7 +317,6 @@ func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
 // Behavior:
 //   - EmbedFingerprintMatch is true when embedding is disabled, or DocCount==0,
 //     or snap.Meta().EmbedFingerprint == infer.VectorFingerprint().
-//   - StatusResult.Summary is populated by Harbor from its immutable roster.
 //   - Safe for concurrent use.
 //
 // Failure:

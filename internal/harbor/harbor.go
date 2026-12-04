@@ -173,8 +173,13 @@ func (h *harborImpl) listKBs() []KBSummary {
 	for _, name := range r.ordered {
 		entry := r.entries[name]
 		meta := entry.kb.Meta()
-		meta.Summary = entry.summary
-		out = append(out, meta)
+		out = append(out, KBSummary{
+			Name:     meta.Name,
+			Summary:  entry.summary,
+			HostPath: meta.HostPath,
+			DocCount: meta.DocCount,
+			LastSync: meta.LastSync,
+		})
 	}
 	return out
 }
@@ -372,8 +377,10 @@ func (h *harborImpl) status(ctx context.Context, kbName string) (StatusResult, e
 	if err != nil {
 		return StatusResult{}, h.translateErr(err)
 	}
-	res.Summary = entry.summary
-	return res, nil
+	return StatusResult{
+		StatusResult: res,
+		Summary:      entry.summary,
+	}, nil
 }
 
 func (h *harborImpl) sync(ctx context.Context, kbName string, opts SyncOptions) (SyncResult, error) {

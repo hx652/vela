@@ -114,7 +114,9 @@ func (f *fakeService) Status(ctx context.Context, kbName string) (harbor.StatusR
 	if f.statusFn != nil {
 		return f.statusFn(ctx, kbName)
 	}
-	return harbor.StatusResult{KB: kbName}, nil
+	var res harbor.StatusResult
+	res.KB = kbName
+	return res, nil
 }
 
 func (f *fakeService) Sync(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
@@ -517,23 +519,22 @@ func TestSync(t *testing.T) {
 func TestStatus(t *testing.T) {
 	svc := &fakeService{
 		statusFn: func(_ context.Context, kbName string) (harbor.StatusResult, error) {
-			return harbor.StatusResult{
-				KB:                    kbName,
-				Summary:               "Engineering wiki",
-				HostPath:              "/data/eng",
-				DocCount:              40,
-				ChunkCount:            210,
-				LinkCount:             15,
-				LastSync:              "2026-05-01T12:00:00Z",
-				EmbedFingerprint:      "fp-v1",
-				EmbedFingerprintMatch: true,
-				Pending:               harbor.PendingChanges{Added: 1, Modified: 2, Deleted: 0},
-				Capabilities:          harbor.Capabilities{BM25: true, Embedding: true, Rerank: true},
-				InferenceHealth: harbor.HealthReport{
-					Embedding: harbor.EndpointHealth{Enabled: true, Healthy: true, LatencyMS: 12},
-					Rerank:    harbor.EndpointHealth{Enabled: true, Healthy: false, Error: "connection refused"},
-				},
-			}, nil
+			res := harbor.StatusResult{Summary: "Engineering wiki"}
+			res.KB = kbName
+			res.HostPath = "/data/eng"
+			res.DocCount = 40
+			res.ChunkCount = 210
+			res.LinkCount = 15
+			res.LastSync = "2026-05-01T12:00:00Z"
+			res.EmbedFingerprint = "fp-v1"
+			res.EmbedFingerprintMatch = true
+			res.Pending = harbor.PendingChanges{Added: 1, Modified: 2, Deleted: 0}
+			res.Capabilities = harbor.Capabilities{BM25: true, Embedding: true, Rerank: true}
+			res.InferenceHealth = harbor.HealthReport{
+				Embedding: harbor.EndpointHealth{Enabled: true, Healthy: true, LatencyMS: 12},
+				Rerank:    harbor.EndpointHealth{Enabled: true, Healthy: false, Error: "connection refused"},
+			}
+			return res, nil
 		},
 	}
 	ts := newTestServer(t, svc)

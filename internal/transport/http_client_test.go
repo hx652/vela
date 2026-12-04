@@ -63,7 +63,11 @@ func TestPlainHTTPAndClientRoundTrip(t *testing.T) {
 			return harbor.SyncResult{KB: kbName, Added: 3, FullReembed: opts.Full, DurationMS: 42}, nil
 		},
 		statusFn: func(ctx context.Context, kbName string) (harbor.StatusResult, error) {
-			return harbor.StatusResult{KB: kbName, Summary: "Alpha KB", DocCount: 10, ChunkCount: 30}, nil
+			res := harbor.StatusResult{Summary: "Alpha KB"}
+			res.KB = kbName
+			res.DocCount = 10
+			res.ChunkCount = 30
+			return res, nil
 		},
 		listFn: func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
 			gotListKB = kbName
@@ -385,7 +389,9 @@ func TestClientSyncUsesCallerContextNotClientTimeout(t *testing.T) {
 		statusFn: func(ctx context.Context, kbName string) (harbor.StatusResult, error) {
 			select {
 			case <-time.After(120 * time.Millisecond):
-				return harbor.StatusResult{KB: kbName}, nil
+				var res harbor.StatusResult
+				res.KB = kbName
+				return res, nil
 			case <-ctx.Done():
 				return harbor.StatusResult{}, ctx.Err()
 			}
