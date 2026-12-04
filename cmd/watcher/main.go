@@ -6,10 +6,12 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/hx652/vela/internal/watcher"
@@ -38,6 +40,11 @@ func runWithContext(ctx context.Context, args []string, stderr io.Writer, logger
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "watcher: unexpected positional arguments: %s\n", strings.Join(fs.Args(), " "))
+		fs.Usage()
 		return 2
 	}
 

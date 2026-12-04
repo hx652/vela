@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -23,7 +24,23 @@ func TestRunFlagsAndMissingConfig(t *testing.T) {
 	}
 
 	stderr.Reset()
+	if code := runWithContext(context.Background(), []string{"extra-arg"}, &stderr, nil, nil); code != 2 {
+		t.Errorf("positional arg exit code = %d, want 2", code)
+	}
+	if !strings.Contains(stderr.String(), "unexpected positional arguments") || !strings.Contains(stderr.String(), "Usage of watcher") {
+		t.Errorf("expected usage error on stderr for positional arg, got: %q", stderr.String())
+	}
+
+	stderr.Reset()
 	missing := filepath.Join(t.TempDir(), "missing.yaml")
+	if code := runWithContext(context.Background(), []string{"--config", missing, "extra"}, &stderr, nil, nil); code != 2 {
+		t.Errorf("--config with positional arg exit code = %d, want 2", code)
+	}
+	if !strings.Contains(stderr.String(), "unexpected positional arguments") {
+		t.Errorf("expected positional argument error on stderr, got: %q", stderr.String())
+	}
+
+	stderr.Reset()
 	if code := runWithContext(context.Background(), []string{"--config", missing}, &stderr, nil, nil); code != 1 {
 		t.Errorf("missing config exit code = %d, want 1", code)
 	}
