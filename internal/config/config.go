@@ -28,8 +28,18 @@ var validKBNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 func decodeStrictYAML(raw []byte, dst any) error {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
-	if err := dec.Decode(dst); err != nil && !errors.Is(err, io.EOF) {
+	if err := dec.Decode(dst); err != nil {
+		if errors.Is(err, io.EOF) {
+			return errors.New("empty YAML document")
+		}
 		return err
+	}
+	var extra yaml.Node
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err != nil {
+			return fmt.Errorf("trailing YAML content: %w", err)
+		}
+		return errors.New("unexpected trailing YAML document")
 	}
 	return nil
 }
@@ -149,10 +159,16 @@ func loadKBs(path string) (KBsConfig, error) {
 		return KBsConfig{}, fmt.Errorf("%w: read kbs config %q: %v", ErrInvalidConfig, path, err)
 	}
 
-	var cfg KBsConfig
-	if err := decodeStrictYAML(raw, &cfg); err != nil {
+	var rawCfg struct {
+		KBs *[]KBEntry `yaml:"kbs"`
+	}
+	if err := decodeStrictYAML(raw, &rawCfg); err != nil {
 		return KBsConfig{}, fmt.Errorf("%w: parse kbs config %q: %v", ErrInvalidConfig, path, err)
 	}
+	if rawCfg.KBs == nil {
+		return KBsConfig{}, fmt.Errorf("%w: kbs config %q must declare an explicit kbs list (use \"kbs: []\" for an empty roster)", ErrInvalidConfig, path)
+	}
+	cfg := KBsConfig{KBs: *rawCfg.KBs}
 
 	absCfgPath, err := filepath.Abs(path)
 	if err != nil {

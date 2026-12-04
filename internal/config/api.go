@@ -104,7 +104,7 @@ type KBEntry struct {
 //	    path: ./personal-kb
 //	    summary: Personal knowledge base
 //
-// An empty kbs list is valid (harbor starts with zero KBs until reloaded).
+// An explicit empty list (`kbs: []`) is valid (harbor starts with zero KBs until reloaded).
 type KBsConfig struct {
 	KBs []KBEntry `yaml:"kbs"`
 }
@@ -117,7 +117,7 @@ type KBsConfig struct {
 //     Rerank.LowConfidenceThreshold (0.25), and Rerank.Timeout (30s) when zero.
 //   - Resolves relative IndexDir, KBsFile, and PathMappings[].ContainerPrefix
 //     relative to filepath.Dir(path).
-//   - Rejects unknown YAML fields fail-fast.
+//   - Rejects unknown YAML fields, empty files, and trailing YAML documents fail-fast.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig if the file cannot be read,
@@ -133,10 +133,11 @@ func LoadServer(path string) (ServerConfig, error) {
 // Behavior:
 //   - Resolves each entry's relative Path relative to filepath.Dir(path), then
 //     verifies it exists as a directory and resolves symlinks via EvalSymlinks.
-//   - Rejects unknown YAML fields fail-fast.
+//   - Rejects unknown YAML fields, empty/comments-only files, missing `kbs` keys,
+//     and trailing YAML documents fail-fast.
 //   - Enforces unique KB names (matching ^[A-Za-z0-9_-]+$), unique resolved
 //     directory paths, and non-empty trimmed summaries.
-//   - An empty kbs list is allowed.
+//   - Only an explicit empty list (`kbs: []`) is allowed as an empty roster.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.

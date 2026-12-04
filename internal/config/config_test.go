@@ -216,6 +216,22 @@ func TestLoadServerValidationErrors(t *testing.T) {
 			name: "invalid yaml syntax",
 			yaml: "index_dir: [unclosed\n",
 		},
+		{
+			name: "empty file",
+			yaml: "",
+		},
+		{
+			name: "comments only",
+			yaml: "# just a comment\n",
+		},
+		{
+			name: "trailing second yaml document",
+			yaml: "index_dir: ./idx\nkbs_file: ./kbs.yaml\n---\nextra: true\n",
+		},
+		{
+			name: "trailing empty yaml document",
+			yaml: "index_dir: ./idx\nkbs_file: ./kbs.yaml\n---\n",
+		},
 	}
 
 	for _, tc := range cases {
@@ -341,6 +357,30 @@ func TestLoadKBsValidationErrors(t *testing.T) {
 		{
 			name: "path is a file not a directory",
 			yaml: "kbs:\n  - name: one\n    path: " + regularFile + "\n    summary: ok\n",
+		},
+		{
+			name: "zero byte file",
+			yaml: "",
+		},
+		{
+			name: "comments only",
+			yaml: "# truncated or commented out\n",
+		},
+		{
+			name: "missing kbs key",
+			yaml: "{}\n",
+		},
+		{
+			name: "null kbs value",
+			yaml: "kbs:\n",
+		},
+		{
+			name: "trailing second yaml document",
+			yaml: "kbs: []\n---\nkbs: []\n",
+		},
+		{
+			name: "trailing empty yaml document",
+			yaml: "kbs: []\n---\n",
 		},
 	}
 
