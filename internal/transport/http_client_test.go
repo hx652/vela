@@ -1,0 +1,455 @@
+package transport_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/hx652/vela/internal/harbor"
+	"github.com/hx652/vela/internal/transport"
+)
+
+func newTestEnv(t *testing.T, svc transport.Service, clientOpts transport.ClientOptions) (*httptest.Server, *transport.Client) {
+	t.Helper()
+	srv := transport.NewServer(svc, transport.ServerOptions{})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	client := transport.NewClient(ts.URL, clientOpts)
+	return ts, client
+}
+
+func TestPlainHTTPAndClientRoundTrip(t *testing.T) {
+	var (
+		gotSyncKB    string
+		gotSyncOpts  harbor.SyncOptions
+		gotListKB    string
+		gotListPath  string
+		gotSearchKB  string
+		gotSearchReq harbor.SearchRequest
+		gotGetKB     string
+		gotGetReq    harbor.GetRequest
+	)
+
+	svc := &fakeService{
+		healthFn: func(ctx context.Context) harbor.HealthResult {
+			return harbor.HealthResult{Status: "ok", KBCount: 2}
+		},
+		listKBsFn: func() []harbor.KBSummary {
+			return []harbor.KBSummary{
+				{Name: "alpha", Summary: "Alpha KB", DocCount: 10},
+				{Name: "beta", Summary: "Beta KB", DocCount: 5},
+			}
+		},
+		reloadFn: func(ctx context.Context) (harbor.ReloadReport, error) {
+			return harbor.ReloadReport{
+				Added:     []string{"gamma"},
+				Updated:   []string{},
+				Removed:   []string{},
+				Unchanged: []string{"alpha", "beta"},
+			}, nil
+		},
+		syncFn: func(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
+			gotSyncKB = kbName
+			gotSyncOpts = opts
+			return harbor.SyncResult{KB: kbName, Added: 3, FullReembed: opts.Full, DurationMS: 42}, nil
+		},
+		statusFn: func(ctx context.Context, kbName string) (harbor.StatusResult, error) {
+			return harbor.StatusResult{KB: kbName, Summary: "Alpha KB", DocCount: 10, ChunkCount: 30}, nil
+		},
+		listFn: func(ctx context.Context, kbName, filterPath string) (harbor.ListResult, error) {
+			gotListKB = kbName
+			gotListPath = filterPath
+			return harbor.ListResult{KB: kbName, Count: 1, Items: []harbor.ListItem{{Path: "guides/intro.md"}}}, nil
+		},
+		searchFn: func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error) {
+			gotSearchKB = kbName
+			gotSearchReq = req
+			return harbor.SearchResult{KB: kbName, Hits: []harbor.Hit{{Path: "guides/intro.md"}}}, nil
+		},
+		getFn: func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error) {
+			gotGetKB = kbName
+			gotGetReq = req
+			return harbor.GetResult{KB: kbName, Path: req.Path, Content: "hello", StartLine: 1, EndLine: 5, TotalLines: 10}, nil
+		},
+	}
+
+	_, client := newTestEnv(t, svc, transport.ClientOptions{})
+	ctx := context.Background()
+
+	// Health
+	health, err := client.Health(ctx)
+	if err != nil {
+		t.Fatalf("Health: %v", err)
+	}
+	if health.Status != "ok" || health.KBCount != 2 {
+		t.Fatalf("Health unexpected: %+v", health)
+	}
+
+	// ListKBs
+	kbs, err := client.ListKBs(ctx)
+	if err != nil {
+		t.Fatalf("ListKBs: %v", err)
+	}
+	if len(kbs) != 2 || kbs[0].Name != "alpha" || kbs[1].Name != "beta" {
+		t.Fatalf("ListKBs unexpected: %+v", kbs)
+	}
+
+	// Reload
+	reloadRep, err := client.Reload(ctx)
+	if err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	if len(reloadRep.Added) != 1 || reloadRep.Added[0] != "gamma" {
+		t.Fatalf("Reload unexpected: %+v", reloadRep)
+	}
+
+	// Sync
+	syncRes, err := client.Sync(ctx, "alpha", harbor.SyncOptions{Full: true})
+	if err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	if gotSyncKB != "alpha" || !gotSyncOpts.Full || !syncRes.FullReembed || syncRes.Added != 3 {
+		t.Fatalf("Sync mismatch: kb=%q opts=%+v res=%+v", gotSyncKB, gotSyncOpts, syncRes)
+	}
+
+	// Status
+	statusRes, err := client.Status(ctx, "alpha")
+	if err != nil {
+		t.Fatalf("Status: %v", err)
+	}
+	if statusRes.KB != "alpha" || statusRes.DocCount != 10 || statusRes.ChunkCount != 30 {
+		t.Fatalf("Status unexpected: %+v", statusRes)
+	}
+
+	// List with filterPath
+	listRes, err := client.List(ctx, "alpha", "guides/")
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if gotListKB != "alpha" || gotListPath != "guides/" || listRes.Count != 1 {
+		t.Fatalf("List mismatch: kb=%q path=%q res=%+v", gotListKB, gotListPath, listRes)
+	}
+
+	// Search with explicit 0 limit (0 != nil)
+	searchRes, err := client.Search(ctx, "alpha", harbor.SearchRequest{
+		Question: "how does it work",
+		Keywords: []string{"sync", "harbor"},
+		Limit:    intPtr(0),
+	})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if gotSearchKB != "alpha" || gotSearchReq.Question != "how does it work" || gotSearchReq.Limit == nil || *gotSearchReq.Limit != 0 {
+		t.Fatalf("Search mismatch: kb=%q req=%+v", gotSearchKB, gotSearchReq)
+	}
+	if len(searchRes.Hits) != 1 {
+		t.Fatalf("Search hits unexpected: %+v", searchRes)
+	}
+
+	// Search with nil limit
+	_, err = client.Search(ctx, "alpha", harbor.SearchRequest{Question: "q"})
+	if err != nil {
+		t.Fatalf("Search nil limit: %v", err)
+	}
+	if gotSearchReq.Limit != nil {
+		t.Fatalf("expected nil Limit when omitted, got %v", *gotSearchReq.Limit)
+	}
+
+	// Get with explicit 0 start_line and nil end_line (0 != omitted)
+	getRes, err := client.Get(ctx, "alpha", harbor.GetRequest{
+		Path:      "guides/intro.md",
+		StartLine: intPtr(0),
+	})
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if gotGetKB != "alpha" || gotGetReq.Path != "guides/intro.md" {
+		t.Fatalf("Get mismatch: kb=%q req=%+v", gotGetKB, gotGetReq)
+	}
+	if gotGetReq.StartLine == nil || *gotGetReq.StartLine != 0 || gotGetReq.EndLine != nil {
+		t.Fatalf("Get line bounds mismatch: start=%v end=%v", gotGetReq.StartLine, gotGetReq.EndLine)
+	}
+	if getRes.Content != "hello" {
+		t.Fatalf("Get result unexpected: %+v", getRes)
+	}
+}
+
+func TestPlainHTTPListKBsEmptyNonNil(t *testing.T) {
+	svc := &fakeService{
+		listKBsFn: func() []harbor.KBSummary { return nil },
+	}
+	ts, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+	resp, err := http.Get(ts.URL + "/kbs")
+	if err != nil {
+		t.Fatalf("GET /kbs: %v", err)
+	}
+	defer resp.Body.Close()
+
+	var raw map[string]json.RawMessage
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		t.Fatalf("decode /kbs: %v", err)
+	}
+	if string(raw["kbs"]) != "[]" {
+		t.Fatalf("expected [] for empty kbs, got %s", raw["kbs"])
+	}
+
+	kbs, err := client.ListKBs(context.Background())
+	if err != nil {
+		t.Fatalf("client.ListKBs: %v", err)
+	}
+	if kbs == nil || len(kbs) != 0 {
+		t.Fatalf("expected non-nil empty slice, got %#v", kbs)
+	}
+}
+
+func TestPlainHTTPErrorMapping(t *testing.T) {
+	cases := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{"kb_not_found", harbor.ErrKBNotFound, http.StatusNotFound, "kb_not_found"},
+		{"doc_not_found", harbor.ErrDocNotFound, http.StatusNotFound, "doc_not_found"},
+		{"path_ignored", harbor.ErrIgnored, http.StatusForbidden, "path_ignored"},
+		{"invalid_input", harbor.ErrInvalidInput, http.StatusBadRequest, "invalid_input"},
+		{"invalid_config", harbor.ErrInvalidConfig, http.StatusBadRequest, "invalid_config"},
+		{"invalid_ignore", harbor.ErrUnsupportedIgnoreSyntax, http.StatusBadRequest, "invalid_ignore"},
+		{"fingerprint_mismatch", harbor.ErrEmbedFingerprintMismatch, http.StatusConflict, "fingerprint_mismatch"},
+		{"infer_disabled", harbor.ErrInferDisabled, http.StatusBadRequest, "infer_disabled"},
+		{"infer_unavailable", harbor.ErrInferUnavailable, http.StatusServiceUnavailable, "infer_unavailable"},
+		{"infer_invalid_response", harbor.ErrInferInvalidResponse, http.StatusBadGateway, "infer_invalid_response"},
+		{"harbor_closed", harbor.ErrClosed, http.StatusServiceUnavailable, "harbor_closed"},
+		{"timeout", context.DeadlineExceeded, http.StatusGatewayTimeout, "timeout"},
+		{"wrapped_sentinel", fmt.Errorf("wrap: %w", harbor.ErrDocNotFound), http.StatusNotFound, "doc_not_found"},
+		{"internal_error", errors.New("unexpected disk failure"), http.StatusInternalServerError, "internal_error"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &fakeService{
+				statusFn: func(ctx context.Context, kbName string) (harbor.StatusResult, error) {
+					return harbor.StatusResult{}, tc.err
+				},
+			}
+			_, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+			_, err := client.Status(context.Background(), "kb1")
+			if err == nil {
+				t.Fatalf("expected error, got nil")
+			}
+
+			var apiErr *transport.APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("expected *APIError, got %T: %v", err, err)
+			}
+			if apiErr.StatusCode != tc.wantStatus {
+				t.Errorf("StatusCode = %d, want %d", apiErr.StatusCode, tc.wantStatus)
+			}
+			if apiErr.Code != tc.wantCode {
+				t.Errorf("Code = %q, want %q", apiErr.Code, tc.wantCode)
+			}
+			if apiErr.Message == "" {
+				t.Errorf("expected non-empty error message")
+			}
+			if !strings.Contains(apiErr.Error(), tc.wantCode) {
+				t.Errorf("Error() = %q, expected to contain code %q", apiErr.Error(), tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestPlainHTTPBodyValidationAndLimits(t *testing.T) {
+	var syncCalled bool
+	svc := &fakeService{
+		syncFn: func(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
+			syncCalled = true
+			return harbor.SyncResult{KB: kbName, FullReembed: opts.Full}, nil
+		},
+	}
+	ts, _ := newTestEnv(t, svc, transport.ClientOptions{})
+
+	// 1. Optional empty body on /sync succeeds.
+	resp, err := http.Post(ts.URL+"/kbs/docs/sync", "application/json", nil)
+	if err != nil {
+		t.Fatalf("POST /sync empty: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !syncCalled {
+		t.Fatalf("expected 200 on empty /sync body, got status=%d called=%v", resp.StatusCode, syncCalled)
+	}
+
+	// 2. Trailing JSON rejected with 400.
+	resp, err = http.Post(ts.URL+"/kbs/docs/search", "application/json", strings.NewReader(`{"question":"a"}{"extra":1}`))
+	if err != nil {
+		t.Fatalf("POST /search trailing: %v", err)
+	}
+	var apiErr transport.APIError
+	_ = json.NewDecoder(resp.Body).Decode(&apiErr)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest || apiErr.Code != "invalid_input" {
+		t.Fatalf("expected 400 invalid_input for trailing JSON, got %d %+v", resp.StatusCode, apiErr)
+	}
+
+	// 3. Unknown field rejected with 400.
+	resp, err = http.Post(ts.URL+"/kbs/docs/search", "application/json", strings.NewReader(`{"question":"a","bogus":true}`))
+	if err != nil {
+		t.Fatalf("POST /search unknown: %v", err)
+	}
+	apiErr = transport.APIError{}
+	_ = json.NewDecoder(resp.Body).Decode(&apiErr)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest || apiErr.Code != "invalid_input" {
+		t.Fatalf("expected 400 invalid_input for unknown field, got %d %+v", resp.StatusCode, apiErr)
+	}
+
+	// 4. Body exceeding MaxRequestBodyBytes rejected with 413 body_too_large.
+	huge := `{"question":"` + strings.Repeat("a", transport.MaxRequestBodyBytes+100) + `"}`
+	resp, err = http.Post(ts.URL+"/kbs/docs/search", "application/json", bytes.NewBufferString(huge))
+	if err != nil {
+		t.Fatalf("POST /search huge: %v", err)
+	}
+	apiErr = transport.APIError{}
+	_ = json.NewDecoder(resp.Body).Decode(&apiErr)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestEntityTooLarge || apiErr.Code != "body_too_large" {
+		t.Fatalf("expected 413 body_too_large, got %d %+v", resp.StatusCode, apiErr)
+	}
+
+	// 5. Invalid start_line query param on /get returns 400 invalid_input.
+	resp, err = http.Get(ts.URL + "/kbs/docs/get?path=a.md&start_line=notanint")
+	if err != nil {
+		t.Fatalf("GET /get invalid start_line: %v", err)
+	}
+	apiErr = transport.APIError{}
+	_ = json.NewDecoder(resp.Body).Decode(&apiErr)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest || apiErr.Code != "invalid_input" {
+		t.Fatalf("expected 400 invalid_input for bad start_line, got %d %+v", resp.StatusCode, apiErr)
+	}
+}
+
+func TestClientSyncUsesCallerContextNotClientTimeout(t *testing.T) {
+	svc := &fakeService{
+		syncFn: func(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
+			select {
+			case <-time.After(120 * time.Millisecond):
+				return harbor.SyncResult{KB: kbName, Added: 1}, nil
+			case <-ctx.Done():
+				return harbor.SyncResult{}, ctx.Err()
+			}
+		},
+		statusFn: func(ctx context.Context, kbName string) (harbor.StatusResult, error) {
+			select {
+			case <-time.After(120 * time.Millisecond):
+				return harbor.StatusResult{KB: kbName}, nil
+			case <-ctx.Done():
+				return harbor.StatusResult{}, ctx.Err()
+			}
+		},
+	}
+
+	_, client := newTestEnv(t, svc, transport.ClientOptions{
+		Timeout: 40 * time.Millisecond,
+	})
+
+	// Sync should succeed despite ClientOptions.Timeout being 40ms.
+	res, err := client.Sync(context.Background(), "docs", harbor.SyncOptions{})
+	if err != nil {
+		t.Fatalf("Sync should not be cut short by ClientOptions.Timeout: %v", err)
+	}
+	if res.Added != 1 {
+		t.Fatalf("unexpected Sync result: %+v", res)
+	}
+
+	// Status should time out under ClientOptions.Timeout (40ms < 120ms).
+	if _, err := client.Status(context.Background(), "docs"); err == nil {
+		t.Fatalf("expected Status to time out under 40ms client timeout")
+	}
+}
+
+func TestClientTransportAndDecodeErrors(t *testing.T) {
+	// Closed server -> transport error (not *APIError).
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	ts.Close()
+
+	client := transport.NewClient(ts.URL, transport.ClientOptions{})
+	_, err := client.Health(context.Background())
+	if err == nil {
+		t.Fatalf("expected transport error on closed server")
+	}
+	var apiErr *transport.APIError
+	if errors.As(err, &apiErr) {
+		t.Fatalf("expected standard Go error, not *APIError: %v", err)
+	}
+
+	// Invalid JSON on 200 -> decode error (not *APIError).
+	badServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("not-json"))
+	}))
+	defer badServer.Close()
+
+	badClient := transport.NewClient(badServer.URL, transport.ClientOptions{})
+	_, err = badClient.Health(context.Background())
+	if err == nil {
+		t.Fatalf("expected JSON decode error")
+	}
+	if errors.As(err, &apiErr) {
+		t.Fatalf("expected standard Go error on bad JSON, not *APIError: %v", err)
+	}
+}
+
+func TestClientConcurrency(t *testing.T) {
+	svc := &fakeService{}
+	_, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			ctx := context.Background()
+			if _, err := client.Health(ctx); err != nil {
+				t.Errorf("Health(%d): %v", n, err)
+			}
+			if _, err := client.ListKBs(ctx); err != nil {
+				t.Errorf("ListKBs(%d): %v", n, err)
+			}
+		}(i)
+	}
+	wg.Wait()
+}
+
+func TestServerListenAndShutdown(t *testing.T) {
+	srv := transport.NewServer(&fakeService{}, transport.ServerOptions{
+		ListenAddr: "127.0.0.1:0",
+	})
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- srv.ListenAndServe()
+	}()
+
+	// Give ListenAndServe a brief moment to bind, then gracefully shut down.
+	time.Sleep(30 * time.Millisecond)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+
+	if err := <-errCh; err != nil {
+		t.Fatalf("ListenAndServe returned error after graceful Shutdown: %v", err)
+	}
+}
