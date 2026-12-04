@@ -154,5 +154,5 @@ type Options struct {
 //   - Returns an error wrapping ErrInvalidOptions when enabled endpoint
 //     invariants are violated.
 func NewHTTPClient(opts Options) (Client, error) {
-	panic("not implemented: infer.NewHTTPClient")
+	return newHTTPClient(opts)
 }
