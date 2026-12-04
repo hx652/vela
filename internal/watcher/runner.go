@@ -17,10 +17,33 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
+type fsEventWatcher interface {
+	Add(name string) error
+	Close() error
+	EventsChan() <-chan fsnotify.Event
+	ErrorsChan() <-chan error
+}
+
+type fsnotifyAdapter struct {
+	*fsnotify.Watcher
+}
+
+func (a fsnotifyAdapter) EventsChan() <-chan fsnotify.Event { return a.Events }
+func (a fsnotifyAdapter) ErrorsChan() <-chan error          { return a.Errors }
+
+func defaultNewFSWatcher() (fsEventWatcher, error) {
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		return nil, err
+	}
+	return fsnotifyAdapter{Watcher: w}, nil
+}
+
 type runnerImpl struct {
-	cfg     Config
-	logger  *slog.Logger
-	onReady func()
+	cfg        Config
+	logger     *slog.Logger
+	onReady    func()
+	newWatcher func() (fsEventWatcher, error)
 }
 
 func newRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
@@ -36,15 +59,20 @@ func newRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
 
 	return &Runner{
 		impl: &runnerImpl{
-			cfg:     validated,
-			logger:  logger,
-			onReady: opts.OnReady,
+			cfg:        validated,
+			logger:     logger,
+			onReady:    opts.OnReady,
+			newWatcher: defaultNewFSWatcher,
 		},
 	}, nil
 }
 
 func (r *runnerImpl) run(ctx context.Context) error {
-	fsWatcher, err := fsnotify.NewWatcher()
+	newWatcher := r.newWatcher
+	if newWatcher == nil {
+		newWatcher = defaultNewFSWatcher
+	}
+	fsWatcher, err := newWatcher()
 	if err != nil {
 		return fmt.Errorf("watcher: create fsnotify watcher: %w", err)
 	}
@@ -95,25 +123,48 @@ func (r *runnerImpl) run(ctx context.Context) error {
 			cancelWorkers()
 			wg.Wait()
 			return nil
-		case event, ok := <-fsWatcher.Events:
+		case event, ok := <-fsWatcher.EventsChan():
 			if !ok {
 				cancelWorkers()
 				wg.Wait()
 				return nil
 			}
 			r.handleEvent(fsWatcher, workers, event)
-		case err, ok := <-fsWatcher.Errors:
+		case err, ok := <-fsWatcher.ErrorsChan():
 			if !ok {
 				cancelWorkers()
 				wg.Wait()
 				return nil
+			}
+			if errors.Is(err, fsnotify.ErrEventOverflow) {
+				r.handleOverflow(fsWatcher, workers)
+				continue
 			}
 			r.logger.Error("watcher fsnotify error", "err", err)
 		}
 	}
 }
 
-func (r *runnerImpl) registerInitialWatches(fsWatcher *fsnotify.Watcher, w *targetWorker) error {
+func (r *runnerImpl) handleOverflow(fsWatcher fsEventWatcher, workers []*targetWorker) {
+	r.logger.Warn("fsnotify event queue overflow; reconciling watches and marking targets dirty",
+		"targets", len(workers),
+	)
+	for _, w := range workers {
+		if newMatcher, err := loadIgnoreFile(w.ignoreFilePath); err != nil {
+			r.logger.Error("failed to reload ignore file during overflow recovery; keeping prior rules",
+				"target", w.cfg.Name,
+				"path", w.ignoreFilePath,
+				"err", err,
+			)
+		} else {
+			w.matcher = newMatcher
+		}
+		r.watchSubtreeBestEffort(fsWatcher, w, w.cfg.Path)
+		w.notify()
+	}
+}
+
+func (r *runnerImpl) registerInitialWatches(fsWatcher fsEventWatcher, w *targetWorker) error {
 	return filepath.WalkDir(w.cfg.Path, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -134,7 +185,7 @@ func (r *runnerImpl) registerInitialWatches(fsWatcher *fsnotify.Watcher, w *targ
 	})
 }
 
-func (r *runnerImpl) watchSubtreeBestEffort(fsWatcher *fsnotify.Watcher, w *targetWorker, root string) {
+func (r *runnerImpl) watchSubtreeBestEffort(fsWatcher fsEventWatcher, w *targetWorker, root string) {
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if !os.IsNotExist(err) {
@@ -161,7 +212,7 @@ func (r *runnerImpl) watchSubtreeBestEffort(fsWatcher *fsnotify.Watcher, w *targ
 	})
 }
 
-func (r *runnerImpl) handleEvent(fsWatcher *fsnotify.Watcher, workers []*targetWorker, event fsnotify.Event) {
+func (r *runnerImpl) handleEvent(fsWatcher fsEventWatcher, workers []*targetWorker, event fsnotify.Event) {
 	// Ignore pure Chmod events to avoid spurious command rounds.
 	if event.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Remove|fsnotify.Rename) == 0 {
 		return
@@ -199,7 +250,7 @@ func (r *runnerImpl) handleEvent(fsWatcher *fsnotify.Watcher, workers []*targetW
 	}
 }
 
-func (r *runnerImpl) reloadIgnoreFile(fsWatcher *fsnotify.Watcher, w *targetWorker) {
+func (r *runnerImpl) reloadIgnoreFile(fsWatcher fsEventWatcher, w *targetWorker) {
 	newMatcher, err := loadIgnoreFile(w.ignoreFilePath)
 	if err != nil {
 		r.logger.Error("failed to reload ignore file; keeping prior rules",

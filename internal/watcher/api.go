@@ -116,6 +116,9 @@ func NewRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
 //   - Registers existing non-ignored subdirectories on startup, calls
 //     opts.OnReady (if set), and dynamically watches newly created non-ignored
 //     subdirectories.
+//   - On fsnotify queue overflow (fsnotify.ErrEventOverflow), reconciles
+//     directory watches across all targets and marks every target dirty so a
+//     debounced round runs and no edits are silently lost.
 //   - Debounces events per target independently; when a target's debounce timer
 //     fires, runs its Commands serially via "sh -c" in its own process group
 //     with cmd.Dir = target.Path.
