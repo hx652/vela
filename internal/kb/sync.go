@@ -442,13 +442,18 @@ func (e *engine) runSyncRound(ctx context.Context, fullRequested bool) (SyncResu
 	if fpTransition {
 		batch.UpdateEmbedFP = true
 		batch.NewEmbedFingerprint = activeFP
+	} else if !caps.Embedding && len(batch.Upserts) > 0 {
+		// Clear any persisted fingerprint when committing vectorless upserts so
+		// re-enabling the prior embedding model triggers a clean full re-embed.
+		batch.UpdateEmbedFP = true
+		batch.NewEmbedFingerprint = ""
 	}
 
 	if err := e.store.ApplySyncBatch(ctx, batch); err != nil {
 		return SyncResult{}, err
 	}
 	if batch.UpdateEmbedFP {
-		e.persistedFP = activeFP
+		e.persistedFP = batch.NewEmbedFingerprint
 	}
 	e.needsPublish = true
 

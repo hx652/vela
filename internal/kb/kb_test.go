@@ -851,3 +851,154 @@ func TestReopenLoadsPersistedSnapshotAndConcurrentReads(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+func TestSyncVectorlessUpsertsClearEmbedFingerprint(t *testing.T) {
+	root := t.TempDir()
+	dbPath := filepath.Join(t.TempDir(), "kb.db")
+	ctx := context.Background()
+
+	writeFile(t, root, "a.md", "# Alpha\n\nInitial embedded document.\n")
+	writeFile(t, root, "b.md", "# Beta\n\nSecond embedded document.\n")
+
+	// 1. Sync with embedding enabled under fp-v1.
+	inf1 := newHybridInfer("fp-v1")
+	k1 := openTestKB(t, root, dbPath, inf1)
+	if _, err := k1.Sync(ctx, kb.SyncOptions{}); err != nil {
+		t.Fatalf("initial sync: %v", err)
+	}
+	st, err := k1.Status(ctx)
+	if err != nil {
+		t.Fatalf("status 1: %v", err)
+	}
+	if st.EmbedFingerprint != "fp-v1" || !st.EmbedFingerprintMatch {
+		t.Fatalf("expected fp-v1 match, got %+v", st)
+	}
+	if err := k1.Close(ctx); err != nil {
+		t.Fatalf("close k1: %v", err)
+	}
+
+	// 2. Reopen with embedding disabled. Delete-only sync must keep fp-v1.
+	k2 := openTestKB(t, root, dbPath, newBM25OnlyInfer())
+	if err := os.Remove(filepath.Join(root, "b.md")); err != nil {
+		t.Fatalf("remove b.md: %v", err)
+	}
+	res, err := k2.Sync(ctx, kb.SyncOptions{})
+	if err != nil {
+		t.Fatalf("delete-only sync: %v", err)
+	}
+	if res.Deleted != 1 || res.Added != 0 || res.Updated != 0 {
+		t.Fatalf("unexpected delete-only sync result: %+v", res)
+	}
+	st, err = k2.Status(ctx)
+	if err != nil {
+		t.Fatalf("status after delete: %v", err)
+	}
+	if st.EmbedFingerprint != "fp-v1" {
+		t.Fatalf("expected fp-v1 preserved after delete-only sync, got %q", st.EmbedFingerprint)
+	}
+
+	// 3. Commit a vectorless upsert while embedding is disabled: fingerprint must clear to "".
+	writeFile(t, root, "c.md", "# Gamma\n\nVectorless document.\n")
+	res, err = k2.Sync(ctx, kb.SyncOptions{})
+	if err != nil {
+		t.Fatalf("vectorless upsert sync: %v", err)
+	}
+	if res.Added != 1 {
+		t.Fatalf("expected 1 added, got %+v", res)
+	}
+	st, err = k2.Status(ctx)
+	if err != nil {
+		t.Fatalf("status after vectorless upsert: %v", err)
+	}
+	if st.EmbedFingerprint != "" {
+		t.Fatalf("expected cleared embed fingerprint after vectorless upsert, got %q", st.EmbedFingerprint)
+	}
+	if err := k2.Close(ctx); err != nil {
+		t.Fatalf("close k2: %v", err)
+	}
+
+	// 4. Re-enable the original fp-v1 embedding model: Search must fail with mismatch,
+	//    and Sync must trigger a full re-embed of all documents.
+	infRe := newHybridInfer("fp-v1")
+	k3 := openTestKB(t, root, dbPath, infRe)
+	st, err = k3.Status(ctx)
+	if err != nil {
+		t.Fatalf("status after reopen: %v", err)
+	}
+	if st.EmbedFingerprintMatch {
+		t.Fatalf("expected EmbedFingerprintMatch=false after vectorless upsert, got %+v", st)
+	}
+	if _, err := k3.Search(ctx, kb.SearchRequest{Question: "Gamma"}); !errors.Is(err, kb.ErrEmbedFingerprintMismatch) {
+		t.Fatalf("expected ErrEmbedFingerprintMismatch, got %v", err)
+	}
+	res, err = k3.Sync(ctx, kb.SyncOptions{})
+	if err != nil {
+		t.Fatalf("re-embed sync: %v", err)
+	}
+	if !res.FullReembed {
+		t.Fatalf("expected FullReembed=true, got %+v", res)
+	}
+	if infRe.embedCalls.Load() == 0 {
+		t.Fatal("expected embed calls during full re-embed")
+	}
+	st, err = k3.Status(ctx)
+	if err != nil {
+		t.Fatalf("status after re-embed: %v", err)
+	}
+	if st.EmbedFingerprint != "fp-v1" || !st.EmbedFingerprintMatch {
+		t.Fatalf("expected fp-v1 restored after re-embed, got %+v", st)
+	}
+	searchRes, err := k3.Search(ctx, kb.SearchRequest{Question: "Gamma"})
+	if err != nil {
+		t.Fatalf("search after re-embed: %v", err)
+	}
+	if len(searchRes.Hits) == 0 {
+		t.Fatal("expected hits after full re-embed")
+	}
+}
+
+func TestSearchEmptyKBConfidenceAlignment(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("calibrated rerank sets ConfidenceCalibrated and LowConfidence true", func(t *testing.T) {
+		inf := newHybridInfer("fp-v1")
+		k := openTestKB(t, t.TempDir(), filepath.Join(t.TempDir(), "kb.db"), inf)
+		res, err := k.Search(ctx, kb.SearchRequest{Question: "anything"})
+		if err != nil {
+			t.Fatalf("empty search: %v", err)
+		}
+		if len(res.Hits) != 0 {
+			t.Fatalf("expected 0 hits, got %d", len(res.Hits))
+		}
+		if !res.ConfidenceCalibrated || !res.LowConfidence {
+			t.Fatalf("expected ConfidenceCalibrated=true and LowConfidence=true, got (%v, %v)", res.ConfidenceCalibrated, res.LowConfidence)
+		}
+		if inf.embedCalls.Load() != 0 || inf.rerankCalls.Load() != 0 {
+			t.Fatal("empty KB search must not invoke embed or rerank")
+		}
+	})
+
+	t.Run("uncalibrated rerank leaves both false", func(t *testing.T) {
+		inf := newHybridInfer("fp-v1")
+		inf.caps.RerankCalibrated = false
+		k := openTestKB(t, t.TempDir(), filepath.Join(t.TempDir(), "kb.db"), inf)
+		res, err := k.Search(ctx, kb.SearchRequest{Question: "anything"})
+		if err != nil {
+			t.Fatalf("empty search: %v", err)
+		}
+		if res.ConfidenceCalibrated || res.LowConfidence {
+			t.Fatalf("expected ConfidenceCalibrated=false and LowConfidence=false, got (%v, %v)", res.ConfidenceCalibrated, res.LowConfidence)
+		}
+	})
+
+	t.Run("bm25-only leaves both false", func(t *testing.T) {
+		k := openTestKB(t, t.TempDir(), filepath.Join(t.TempDir(), "kb.db"), newBM25OnlyInfer())
+		res, err := k.Search(ctx, kb.SearchRequest{Question: "anything"})
+		if err != nil {
+			t.Fatalf("empty search: %v", err)
+		}
+		if res.ConfidenceCalibrated || res.LowConfidence {
+			t.Fatalf("expected ConfidenceCalibrated=false and LowConfidence=false, got (%v, %v)", res.ConfidenceCalibrated, res.LowConfidence)
+		}
+	})
+}

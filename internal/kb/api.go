@@ -235,7 +235,9 @@ func (k *KB) List(filterPath string) (ListResult, error) {
 //   - Lock-free against concurrent Sync; validates trimmed req.Question is
 //     non-empty and optional req.Limit >= 1 (values > MaxSearchLimit are clamped).
 //   - On an empty KB (DocCount == 0), returns an empty Hits slice immediately
-//     without calling infer.Embed or infer.Rerank.
+//     without calling infer.Embed or infer.Rerank; ConfidenceCalibrated and
+//     LowConfidence match retrieval.Search's zero-hit behavior (both true when
+//     caps.Rerank && caps.RerankCalibrated).
 //   - When embedding is enabled and DocCount > 0, checks
 //     snap.Meta().EmbedFingerprint == infer.VectorFingerprint() before querying.
 //   - Propagates infer.Capabilities().RerankCalibrated into retrieval.Search.
@@ -309,7 +311,10 @@ func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 //     when all waiters cancel (or Close is called).
 //   - Automatic full re-embed: if embedding is enabled and the active
 //     VectorFingerprint differs from the persisted meta fingerprint, the round
-//     performs a full re-embed (FullReembed=true).
+//     performs a full re-embed (FullReembed=true). When embedding is disabled
+//     and a sync round commits any vectorless upserts, the persisted embedding
+//     fingerprint is cleared to "" so re-enabling the previous embedding model
+//     later triggers a clean full re-embed.
 //   - All-or-nothing fingerprint transition: if a fingerprint transition
 //     (full re-embed due to fingerprint change) encounters ANY mid-flight file
 //     edit (optimistic hash mismatch), the entire transition is aborted without

@@ -209,10 +209,13 @@ func (e *engine) search(ctx context.Context, req SearchRequest) (SearchResult, e
 	caps := e.infer.Capabilities()
 	docCount, _, _ := snap.Counts()
 	if docCount == 0 {
+		calibrated := caps.Rerank && caps.RerankCalibrated
 		return SearchResult{
-			KB:           e.name,
-			Hits:         []retrieval.Hit{},
-			Capabilities: caps,
+			KB:                   e.name,
+			Hits:                 []retrieval.Hit{},
+			ConfidenceCalibrated: calibrated,
+			LowConfidence:        calibrated,
+			Capabilities:         caps,
 		}, nil
 	}
 
