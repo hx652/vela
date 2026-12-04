@@ -74,7 +74,7 @@ type TargetConfig struct {
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.
 func LoadConfig(path string) (Config, error) {
-	panic("not implemented: watcher.LoadConfig")
+	return loadConfig(path)
 }
 
 // RunnerOptions configures optional Runner hooks (such as startup readiness
@@ -88,7 +88,7 @@ type RunnerOptions struct {
 
 // Runner is an opaque, single-use handle to the multi-directory watcher loop.
 type Runner struct {
-	_ struct{}
+	impl *runnerImpl
 }
 
 // NewRunner validates cfg and constructs a Runner without starting OS watches.
@@ -96,7 +96,7 @@ type Runner struct {
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig if cfg is invalid.
 func NewRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
-	panic("not implemented: watcher.NewRunner")
+	return newRunner(cfg, opts)
 }
 
 // Run starts recursive directory watching across all configured targets and
@@ -123,5 +123,8 @@ func NewRunner(cfg Config, opts RunnerOptions) (*Runner, error) {
 //     command process groups (preventing orphaned child processes), waits for
 //     all workers to exit, and returns nil.
 func (r *Runner) Run(ctx context.Context) error {
-	panic("not implemented: watcher.Runner.Run")
+	if r == nil || r.impl == nil {
+		return errors.New("watcher: runner is not initialized")
+	}
+	return r.impl.run(ctx)
 }
