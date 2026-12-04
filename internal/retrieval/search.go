@@ -7,7 +7,17 @@ import (
 	"sort"
 )
 
-const minLegTopK = 120
+const (
+	minLegTopK  = 120
+	ctxPollMask = 0xFF
+)
+
+func ctxErr(ctx context.Context) error {
+	if ctx == nil {
+		return nil
+	}
+	return ctx.Err()
+}
 
 type scoredChunk struct {
 	chunkIdx int
@@ -38,10 +48,8 @@ type docAggregate struct {
 
 func (s *Snapshot) search(ctx context.Context, params SearchParams) (SearchOutput, error) {
 	// Validate context before starting work.
-	if ctx != nil {
-		if err := ctx.Err(); err != nil {
-			return SearchOutput{}, err
-		}
+	if err := ctxErr(ctx); err != nil {
+		return SearchOutput{}, err
 	}
 
 	limit := normalizeLimit(params.Limit)
@@ -65,14 +73,23 @@ func (s *Snapshot) search(ctx context.Context, params SearchParams) (SearchOutpu
 	impl := s.impl
 
 	// Stage 1: BM25 recall leg.
-	bm25Ranked := impl.bm25Recall(params.Question, params.Keywords, legTopK)
+	bm25Ranked, err := impl.bm25Recall(ctx, params.Question, params.Keywords, legTopK)
+	if err != nil {
+		return SearchOutput{}, err
+	}
 
 	// Stage 2: Optional vector recall leg.
-	vecRanked := impl.vectorRecall(params.QueryVector, legTopK)
+	vecRanked, err := impl.vectorRecall(ctx, params.QueryVector, legTopK)
+	if err != nil {
+		return SearchOutput{}, err
+	}
 
 	// Stage 3: Fuse recall legs (preserving full fused pool for OtherLocations).
 	fusedPool := impl.fuseRecall(bm25Ranked, vecRanked)
 	if len(fusedPool) == 0 {
+		if err := ctxErr(ctx); err != nil {
+			return SearchOutput{}, err
+		}
 		if out.ConfidenceCalibrated {
 			out.LowConfidence = true
 		}
@@ -83,10 +100,8 @@ func (s *Snapshot) search(ctx context.Context, params SearchParams) (SearchOutpu
 	rerankRan := false
 	rerankScores := make(map[int]float64)
 	if params.Rerank != nil {
-		if ctx != nil {
-			if err := ctx.Err(); err != nil {
-				return SearchOutput{}, err
-			}
+		if err := ctxErr(ctx); err != nil {
+			return SearchOutput{}, err
 		}
 
 		rerankCands := impl.selectRerankCandidates(fusedPool)
@@ -135,6 +150,10 @@ func (s *Snapshot) search(ctx context.Context, params SearchParams) (SearchOutpu
 		}
 	}
 
+	if err := ctxErr(ctx); err != nil {
+		return SearchOutput{}, err
+	}
+
 	out.Hits = hits
 	return out, nil
 }
@@ -149,23 +168,31 @@ func normalizeLimit(limit int) int {
 	return limit
 }
 
-func (impl *snapshotImpl) bm25Recall(question string, keywords []string, topK int) []scoredChunk {
+func (impl *snapshotImpl) bm25Recall(ctx context.Context, question string, keywords []string, topK int) ([]scoredChunk, error) {
 	queryTerms := collectQueryTerms(question, keywords)
 	if len(queryTerms) == 0 || impl.avgDL == 0 {
-		return nil
+		return nil, nil
 	}
 
 	n := float64(len(impl.chunks))
 	scoresByChunk := make(map[int]float64)
 
 	for _, term := range queryTerms {
+		if err := ctxErr(ctx); err != nil {
+			return nil, err
+		}
 		plist := impl.postings[term]
 		if len(plist) == 0 {
 			continue
 		}
 		df := float64(len(plist))
 		idf := math.Log(1.0 + (n-df+0.5)/(df+0.5))
-		for _, p := range plist {
+		for j, p := range plist {
+			if j&ctxPollMask == 0 {
+				if err := ctxErr(ctx); err != nil {
+					return nil, err
+				}
+			}
 			tf := float64(p.tf)
 			dl := float64(impl.docLens[p.chunkIdx])
 			denom := tf + BM25K1*(1.0-BM25B+BM25B*(dl/impl.avgDL))
@@ -174,7 +201,7 @@ func (impl *snapshotImpl) bm25Recall(question string, keywords []string, topK in
 	}
 
 	if len(scoresByChunk) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	ranked := make([]scoredChunk, 0, len(scoresByChunk))
@@ -187,7 +214,7 @@ func (impl *snapshotImpl) bm25Recall(question string, keywords []string, topK in
 	if len(ranked) > topK {
 		ranked = ranked[:topK]
 	}
-	return ranked
+	return ranked, nil
 }
 
 func collectQueryTerms(question string, keywords []string) []string {
@@ -211,10 +238,10 @@ func collectQueryTerms(question string, keywords []string) []string {
 	return terms
 }
 
-func (impl *snapshotImpl) vectorRecall(queryVec []float32, topK int) []scoredChunk {
+func (impl *snapshotImpl) vectorRecall(ctx context.Context, queryVec []float32, topK int) ([]scoredChunk, error) {
 	qDim := len(queryVec)
 	if qDim == 0 {
-		return nil
+		return nil, nil
 	}
 
 	var qNormSq float64
@@ -224,11 +251,16 @@ func (impl *snapshotImpl) vectorRecall(queryVec []float32, topK int) []scoredChu
 	}
 	qNorm := math.Sqrt(qNormSq)
 	if qNorm == 0 || math.IsNaN(qNorm) || math.IsInf(qNorm, 0) {
-		return nil
+		return nil, nil
 	}
 
 	var ranked []scoredChunk
 	for i := range impl.chunks {
+		if i&ctxPollMask == 0 {
+			if err := ctxErr(ctx); err != nil {
+				return nil, err
+			}
+		}
 		vec := impl.chunks[i].Vector
 		if len(vec) != qDim {
 			continue
@@ -254,7 +286,7 @@ func (impl *snapshotImpl) vectorRecall(queryVec []float32, topK int) []scoredChu
 	if len(ranked) > topK {
 		ranked = ranked[:topK]
 	}
-	return ranked
+	return ranked, nil
 }
 
 func (impl *snapshotImpl) fuseRecall(bm25Ranked, vecRanked []scoredChunk) []fusedCandidate {

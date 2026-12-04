@@ -589,6 +589,78 @@ func TestSearchErrorsAndDeterministicTieBreaking(t *testing.T) {
 	}
 }
 
+type cancelAfterNContext struct {
+	context.Context
+	failAfter int
+	calls     int
+}
+
+func (c *cancelAfterNContext) Err() error {
+	c.calls++
+	if c.calls > c.failAfter {
+		return context.Canceled
+	}
+	return nil
+}
+
+func TestSearchMidFlightCancellation(t *testing.T) {
+	const numChunks = 600
+	docs := make([]retrieval.Document, numChunks)
+	chunks := make([]retrieval.Chunk, numChunks)
+	for i := 0; i < numChunks; i++ {
+		p := "doc.md"
+		docs[i] = retrieval.Document{Path: p}
+		chunks[i] = retrieval.Chunk{
+			ID:        int64(i + 1),
+			DocPath:   p,
+			Ordinal:   i,
+			StartLine: i + 1,
+			EndLine:   i + 1,
+			Text:      "alpha beta",
+			IndexText: "alpha beta",
+			Vector:    []float32{1, 0},
+		}
+	}
+	snap := retrieval.BuildSnapshot(retrieval.SnapshotData{
+		Documents: docs[:1],
+		Chunks:    chunks,
+	})
+
+	t.Run("cancels during BM25 postings traversal", func(t *testing.T) {
+		ctx := &cancelAfterNContext{Context: context.Background(), failAfter: 2}
+		_, err := snap.Search(ctx, retrieval.SearchParams{Question: "alpha"})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled during BM25 traversal, got %v", err)
+		}
+	})
+
+	t.Run("cancels during vector scan loop", func(t *testing.T) {
+		ctx := &cancelAfterNContext{Context: context.Background(), failAfter: 2}
+		_, err := snap.Search(ctx, retrieval.SearchParams{QueryVector: []float32{1, 0}})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled during vector scan, got %v", err)
+		}
+	})
+
+	t.Run("cancels before returning success if canceled during rerank", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		_, err := snap.Search(ctx, retrieval.SearchParams{
+			Question: "alpha",
+			Rerank: func(ctx context.Context, query string, docs []string) ([]float64, error) {
+				cancel()
+				scores := make([]float64, len(docs))
+				for i := range scores {
+					scores[i] = 0.9
+				}
+				return scores, nil
+			},
+		})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled before returning success, got %v", err)
+		}
+	})
+}
+
 func TestSnapshotConcurrency(t *testing.T) {
 	snap := retrieval.BuildSnapshot(retrieval.SnapshotData{
 		Documents: []retrieval.Document{
