@@ -774,6 +774,28 @@ func TestGet(t *testing.T) {
 			t.Fatalf("code=%d, want %d", code, exitUsage)
 		}
 	})
+
+	t.Run("propagates stdout write error", func(t *testing.T) {
+		var stderr bytes.Buffer
+		code := runWithEnv(context.Background(), []string{"get", "eng", "notes/a.md", "--addr", ts.URL}, cliEnv{
+			stdout: failingWriter{err: errors.New("broken pipe")},
+			stderr: &stderr,
+		})
+		if code != exitError {
+			t.Fatalf("code=%d, want %d; stderr=%q", code, exitError, stderr.String())
+		}
+		if !strings.Contains(stderr.String(), "broken pipe") {
+			t.Fatalf("expected stderr to contain write error, got %q", stderr.String())
+		}
+	})
+}
+
+type failingWriter struct {
+	err error
+}
+
+func (w failingWriter) Write([]byte) (int, error) {
+	return 0, w.err
 }
 
 func TestErrorExitCodes(t *testing.T) {

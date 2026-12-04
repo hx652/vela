@@ -552,11 +552,17 @@ func cmdGet(ctx context.Context, args []string, globals globalOptions, env cliEn
 	if res.Stale {
 		header += " [stale]"
 	}
-	fmt.Fprintln(env.stdout, header)
+	if _, err := fmt.Fprintln(env.stdout, header); err != nil {
+		return err
+	}
 	if res.Content != "" {
-		fmt.Fprint(env.stdout, res.Content)
+		if _, err := fmt.Fprint(env.stdout, res.Content); err != nil {
+			return err
+		}
 		if !strings.HasSuffix(res.Content, "\n") {
-			fmt.Fprintln(env.stdout)
+			if _, err := fmt.Fprintln(env.stdout); err != nil {
+				return err
+			}
 		}
 	}
 	if len(res.Inlinks) > 0 {
@@ -564,21 +570,27 @@ func cmdGet(ctx context.Context, args []string, globals globalOptions, env cliEn
 		for i, l := range res.Inlinks {
 			paths[i] = l.Path
 		}
-		fmt.Fprintf(env.stdout, "\ninlinks: %s\n", strings.Join(paths, ", "))
+		if _, err := fmt.Fprintf(env.stdout, "\ninlinks: %s\n", strings.Join(paths, ", ")); err != nil {
+			return err
+		}
 	}
 	if len(res.Outlinks) > 0 {
 		paths := make([]string, len(res.Outlinks))
 		for i, l := range res.Outlinks {
 			paths[i] = l.Path
 		}
-		fmt.Fprintf(env.stdout, "outlinks: %s\n", strings.Join(paths, ", "))
+		if _, err := fmt.Fprintf(env.stdout, "outlinks: %s\n", strings.Join(paths, ", ")); err != nil {
+			return err
+		}
 	}
 	if len(res.Attachments) > 0 {
 		paths := make([]string, len(res.Attachments))
 		for i, a := range res.Attachments {
 			paths[i] = a.Path
 		}
-		fmt.Fprintf(env.stdout, "attachments: %s\n", strings.Join(paths, ", "))
+		if _, err := fmt.Fprintf(env.stdout, "attachments: %s\n", strings.Join(paths, ", ")); err != nil {
+			return err
+		}
 	}
 	return nil
 }
