@@ -29,6 +29,7 @@ var allowedDeps = map[string][]string{
 	"internal/watcher":   {}, // zero coupling to any vela package
 	"cmd/vela":           {"internal/config", "internal/infer", "internal/harbor", "internal/transport"},
 	"cmd/watcher":        {"internal/watcher"},
+	"e2e":                {}, // black-box binary E2E tests
 }
 
 type goListPackage struct {
