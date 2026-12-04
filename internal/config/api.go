@@ -125,7 +125,7 @@ type KBsConfig struct {
 //     negative BatchSize/Timeout, NaN/Inf/out-of-range LowConfidenceThreshold,
 //     non-absolute HostPrefix, or enabled inference endpoints lacking BaseURL/Model.
 func LoadServer(path string) (ServerConfig, error) {
-	panic("not implemented: config.LoadServer")
+	return loadServer(path)
 }
 
 // LoadKBs loads and validates kbs.yaml from path.
@@ -141,7 +141,7 @@ func LoadServer(path string) (ServerConfig, error) {
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.
 func LoadKBs(path string) (KBsConfig, error) {
-	panic("not implemented: config.LoadKBs")
+	return loadKBs(path)
 }
 
 // MapToHostPath translates containerPath to a host path using the longest
@@ -153,5 +153,5 @@ func LoadKBs(path string) (KBsConfig, error) {
 //   - Returns ("", false) if mappings is empty or no prefix matches.
 //   - Pure function; safe for concurrent use.
 func MapToHostPath(mappings []PathMapping, containerPath string) (string, bool) {
-	panic("not implemented: config.MapToHostPath")
+	return mapToHostPath(mappings, containerPath)
 }
