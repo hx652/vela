@@ -1002,3 +1002,91 @@ func TestSearchEmptyKBConfidenceAlignment(t *testing.T) {
 		}
 	})
 }
+
+func TestInRootSymlinkTargetValidation(t *testing.T) {
+	root := t.TempDir()
+	dbPath := filepath.Join(t.TempDir(), "kb.db")
+	ctx := context.Background()
+
+	writeFile(t, root, ".velaignore", "secret/\nprivate.md\n")
+	writeFile(t, root, "secret/note.md", "# Secret\n\nDo not expose.\n")
+	writeFile(t, root, "private.md", "# Private\n\nHidden file.\n")
+	writeFile(t, root, ".git/config", "[core]\n")
+	writeFile(t, root, "notes.txt", "plain text\n")
+	writeFile(t, root, "public/UPPER.MD", "# Upper\n\nAllowed markdown.\n")
+
+	links := [][2]string{
+		{"secret/note.md", "visible_ignored_dir.md"},
+		{"private.md", "visible_ignored_file.md"},
+		{"visible_ignored_file.md", "visible_chain.md"},
+		{".git/config", "visible_git.md"},
+		{"notes.txt", "visible_txt.md"},
+		{"public", "visible_dir.md"},
+		{"secret", "alias_dir"},
+		{"public/UPPER.MD", "visible_upper.md"},
+	}
+	for _, pair := range links {
+		if err := os.Symlink(pair[0], filepath.Join(root, pair[1])); err != nil {
+			t.Skipf("symlink not supported: %v", err)
+		}
+	}
+
+	k := openTestKB(t, root, dbPath, newBM25OnlyInfer())
+
+	// Status and Sync must only see public/UPPER.MD and visible_upper.md.
+	st, err := k.Status(ctx)
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	if st.Pending.Added != 2 {
+		t.Fatalf("expected 2 pending added (public/UPPER.MD + visible_upper.md), got %+v", st.Pending)
+	}
+
+	res, err := k.Sync(ctx, kb.SyncOptions{})
+	if err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+	if res.Added != 2 {
+		t.Fatalf("expected 2 added, got %+v", res)
+	}
+
+	listRes, err := k.List("")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if listRes.Count != 2 {
+		t.Fatalf("expected 2 indexed docs, got %+v", listRes.Items)
+	}
+
+	// Get must reject symlinks targeting ignored files/dirs with ErrIgnored.
+	for _, p := range []string{
+		"visible_ignored_dir.md",
+		"visible_ignored_file.md",
+		"visible_chain.md",
+		"visible_git.md",
+		"alias_dir/note.md",
+	} {
+		if _, err := k.Get(ctx, kb.GetRequest{Path: p}); !errors.Is(err, kb.ErrIgnored) {
+			t.Errorf("Get(%q): expected ErrIgnored, got %v", p, err)
+		}
+	}
+
+	// Get must reject symlink targeting non-Markdown file with ErrInvalidInput.
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "visible_txt.md"}); !errors.Is(err, kb.ErrInvalidInput) {
+		t.Errorf("Get(visible_txt.md): expected ErrInvalidInput, got %v", err)
+	}
+
+	// Get must reject symlink targeting a directory with ErrDocNotFound.
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "visible_dir.md"}); !errors.Is(err, kb.ErrDocNotFound) {
+		t.Errorf("Get(visible_dir.md): expected ErrDocNotFound, got %v", err)
+	}
+
+	// Get must allow symlink targeting a non-ignored case-insensitive .MD file.
+	got, err := k.Get(ctx, kb.GetRequest{Path: "visible_upper.md"})
+	if err != nil {
+		t.Fatalf("Get(visible_upper.md): %v", err)
+	}
+	if got.Path != "visible_upper.md" || got.Title != "Upper" || got.Stale {
+		t.Fatalf("unexpected Get(visible_upper.md): %+v", got)
+	}
+}

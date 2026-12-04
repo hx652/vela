@@ -295,7 +295,26 @@ func (e *engine) get(ctx context.Context, req GetRequest) (GetResult, error) {
 		return GetResult{}, fmt.Errorf("%w: %s", ErrIgnored, relPath)
 	}
 
-	raw, _, err := readFileSafe(e.rootFS, relPath)
+	targetRel, targetInfo, hadSymlink, err := resolveInRootPath(e.rootFS, relPath)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return GetResult{}, fmt.Errorf("%w: %s", ErrDocNotFound, relPath)
+		}
+		return GetResult{}, err
+	}
+	if hadSymlink {
+		if targetRel != "" && matcher.Match(targetRel, targetInfo.IsDir()) {
+			return GetResult{}, fmt.Errorf("%w: %s", ErrIgnored, relPath)
+		}
+		if !targetInfo.Mode().IsRegular() {
+			return GetResult{}, fmt.Errorf("%w: %s", ErrDocNotFound, relPath)
+		}
+		if !isMarkdownPath(targetRel) {
+			return GetResult{}, fmt.Errorf("%w: symlink %q resolves to non-markdown target %q", ErrInvalidInput, relPath, targetRel)
+		}
+	}
+
+	raw, _, err := readFileSafe(e.rootFS, targetRel)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errNotRegularFile) {
 			return GetResult{}, fmt.Errorf("%w: %s", ErrDocNotFound, relPath)

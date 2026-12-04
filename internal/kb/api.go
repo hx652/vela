@@ -272,10 +272,11 @@ func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error
 //
 // Failure:
 //   - Returns ErrClosed if KB is closed.
-//   - Returns ErrInvalidInput for invalid paths or invalid line ranges
-//     (StartLine <= 0, EndLine <= 0, StartLine > EndLine, or StartLine >
-//     TotalLines on non-empty files).
-//   - Returns ErrIgnored if path matches .velaignore or built-in exclusions.
+//   - Returns ErrInvalidInput for invalid paths, symlinks resolving to
+//     non-.md targets, or invalid line ranges (StartLine <= 0, EndLine <= 0,
+//     StartLine > EndLine, or StartLine > TotalLines on non-empty files).
+//   - Returns ErrIgnored if path (or its resolved in-root symlink target)
+//     matches .velaignore or built-in exclusions.
 //   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
 //   - Returns ErrDocNotFound if the file does not exist on disk.
 func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {

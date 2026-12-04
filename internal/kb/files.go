@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/hx652/vela/internal/ignore"
@@ -20,6 +21,9 @@ const (
 	maxFileSize = 16 << 20 // 16 MiB
 
 	ignoreFileName = ".velaignore"
+
+	// maxSymlinkHops bounds symlink chain expansion when resolving in-root paths.
+	maxSymlinkHops = 40
 )
 
 var errNotRegularFile = errors.New("kb: not a regular file")
@@ -164,9 +168,83 @@ func loadIgnoreMatcher(rootFS *os.Root) (*ignore.Matcher, error) {
 	return ignore.Compile(raw)
 }
 
+// resolveInRootPath resolves any symbolic link components in relPath within
+// rootFS, returning the clean KB-relative target path, the target's FileInfo,
+// and whether any symlink was traversed. Escaping symlinks (absolute targets
+// or ".." above root) and symlink loops return an error.
+func resolveInRootPath(rootFS *os.Root, relPath string) (string, fs.FileInfo, bool, error) {
+	parts := strings.Split(relPath, "/")
+	resolved := make([]string, 0, len(parts))
+	hops := 0
+	hadSymlink := false
+	var lastInfo fs.FileInfo
+
+	for len(parts) > 0 {
+		seg := parts[0]
+		parts = parts[1:]
+		if seg == "" || seg == "." {
+			continue
+		}
+		if seg == ".." {
+			if len(resolved) == 0 {
+				return "", nil, hadSymlink, fmt.Errorf("kb: symlink %q escapes root", relPath)
+			}
+			resolved = resolved[:len(resolved)-1]
+			lastInfo = nil
+			continue
+		}
+
+		candidate := seg
+		if len(resolved) > 0 {
+			candidate = strings.Join(resolved, "/") + "/" + seg
+		}
+		info, err := rootFS.Lstat(candidate)
+		if err != nil {
+			return "", nil, hadSymlink, err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			hadSymlink = true
+			hops++
+			if hops > maxSymlinkHops {
+				return "", nil, true, fmt.Errorf("kb: too many symlink levels resolving %q", relPath)
+			}
+			target, err := os.Readlink(filepath.Join(rootFS.Name(), filepath.FromSlash(candidate)))
+			if err != nil {
+				return "", nil, true, err
+			}
+			targetSlash := filepath.ToSlash(target)
+			if filepath.IsAbs(target) || strings.HasPrefix(targetSlash, "/") || hasWindowsDrivePrefix(targetSlash) {
+				return "", nil, true, fmt.Errorf("kb: symlink %q escapes root via absolute target %q", relPath, target)
+			}
+			targetParts := strings.Split(targetSlash, "/")
+			parts = append(targetParts, parts...)
+			lastInfo = nil
+			continue
+		}
+
+		resolved = append(resolved, seg)
+		lastInfo = info
+	}
+
+	targetRel := strings.Join(resolved, "/")
+	if lastInfo == nil {
+		statPath := "."
+		if targetRel != "" {
+			statPath = targetRel
+		}
+		info, err := rootFS.Lstat(statPath)
+		if err != nil {
+			return "", nil, hadSymlink, err
+		}
+		lastInfo = info
+	}
+	return targetRel, lastInfo, hadSymlink, nil
+}
+
 // scanDiskFiles walks rootFS to collect lightweight stat metadata for all
-// non-ignored Markdown files. Broken symlinks are skipped; root-escaping
-// symlinks and other walk errors abort the walk.
+// non-ignored Markdown files. Broken symlinks and in-root symlinks targeting
+// ignored or non-Markdown files are skipped; root-escaping symlinks and other
+// walk errors abort the walk.
 func scanDiskFiles(ctx context.Context, rootFS *os.Root, matcher *ignore.Matcher) (map[string]diskFileStat, error) {
 	files := make(map[string]diskFileStat)
 	err := fs.WalkDir(rootFS.FS(), ".", func(rel string, d fs.DirEntry, walkErr error) error {
@@ -200,16 +278,19 @@ func scanDiskFiles(ctx context.Context, rootFS *os.Root, matcher *ignore.Matcher
 
 		mode := d.Type()
 		if mode&fs.ModeSymlink != 0 {
-			info, err := rootFS.Stat(rel)
+			targetRel, info, _, err := resolveInRootPath(rootFS, rel)
 			if err != nil {
 				if errors.Is(err, fs.ErrNotExist) {
 					// Broken symlink: skip without aborting sync.
 					return nil
 				}
-				// Escaping symlink or other stat error aborts walk.
+				// Escaping symlink, symlink loop, or other stat error aborts walk.
 				return fmt.Errorf("kb: stat symlink %q: %w", rel, err)
 			}
-			if !info.Mode().IsRegular() {
+			if targetRel != "" && matcher.Match(targetRel, info.IsDir()) {
+				return nil
+			}
+			if !info.Mode().IsRegular() || !isMarkdownPath(targetRel) {
 				return nil
 			}
 			files[rel] = diskFileStat{
