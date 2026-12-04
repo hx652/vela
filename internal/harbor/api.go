@@ -47,6 +47,7 @@ var (
 // transport_test depend solely on internal/harbor.
 type (
 	KBSummary      = kb.Summary
+	ListRequest    = kb.ListRequest
 	ListItem       = kb.ListItem
 	ListResult     = kb.ListResult
 	SearchRequest  = kb.SearchRequest
@@ -153,8 +154,8 @@ func (h *Harbor) Reload(ctx context.Context) (ReloadReport, error) {
 // List delegates to the named KB's List.
 // Returns ErrClosed if Harbor is closed (takes precedence), ctx.Err() if
 // cancelled, or ErrKBNotFound if the KB is absent or concurrently removed.
-func (h *Harbor) List(ctx context.Context, kbName, filterPath string) (ListResult, error) {
-	return h.impl.list(ctx, kbName, filterPath)
+func (h *Harbor) List(ctx context.Context, kbName string, req ListRequest) (ListResult, error) {
+	return h.impl.list(ctx, kbName, req)
 }
 
 // Search delegates to the named KB's Search.

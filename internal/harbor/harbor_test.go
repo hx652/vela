@@ -151,9 +151,17 @@ func TestNewListHealthRoutingAndClose(t *testing.T) {
 	if _, err := h.Sync(ctx, "alpha", harbor.SyncOptions{}); err != nil {
 		t.Fatalf("sync alpha: %v", err)
 	}
-	lr, err := h.List(ctx, "alpha", "")
-	if err != nil || lr.Count != 1 {
+	lr, err := h.List(ctx, "alpha", harbor.ListRequest{})
+	if err != nil || lr.Total != 1 || lr.Count != 1 {
 		t.Fatalf("list alpha: res=%+v err=%v", lr, err)
+	}
+	limitOne := 1
+	lrSorted, err := h.List(ctx, "alpha", harbor.ListRequest{Sort: "updated", Limit: &limitOne})
+	if err != nil || lrSorted.Total != 1 || lrSorted.Count != 1 {
+		t.Fatalf("list alpha sorted/limited: res=%+v err=%v", lrSorted, err)
+	}
+	if _, err := h.List(ctx, "alpha", harbor.ListRequest{Sort: "bogus"}); !errors.Is(err, harbor.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for invalid sort, got %v", err)
 	}
 	sr, err := h.Search(ctx, "alpha", harbor.SearchRequest{Question: "Alpha"})
 	if err != nil || len(sr.Hits) != 1 {
@@ -169,14 +177,14 @@ func TestNewListHealthRoutingAndClose(t *testing.T) {
 	}
 
 	// Unknown KB returns ErrKBNotFound.
-	if _, err := h.List(ctx, "missing", ""); !errors.Is(err, harbor.ErrKBNotFound) {
+	if _, err := h.List(ctx, "missing", harbor.ListRequest{}); !errors.Is(err, harbor.ErrKBNotFound) {
 		t.Fatalf("expected ErrKBNotFound, got %v", err)
 	}
 
 	// Cancelled ctx on List returns ctx.Err().
 	cctx, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := h.List(cctx, "alpha", ""); !errors.Is(err, context.Canceled) {
+	if _, err := h.List(cctx, "alpha", harbor.ListRequest{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 
@@ -196,7 +204,7 @@ func TestNewListHealthRoutingAndClose(t *testing.T) {
 	if kbs := h.ListKBs(); kbs == nil || len(kbs) != 0 {
 		t.Fatalf("expected non-nil empty ListKBs after close, got %#v", kbs)
 	}
-	if _, err := h.List(cctx, "missing", ""); !errors.Is(err, harbor.ErrClosed) {
+	if _, err := h.List(cctx, "missing", harbor.ListRequest{}); !errors.Is(err, harbor.ErrClosed) {
 		t.Fatalf("expected ErrClosed to take precedence over ctx/notfound, got %v", err)
 	}
 	if _, err := h.Reload(ctx); !errors.Is(err, harbor.ErrClosed) {

@@ -321,7 +321,7 @@ func (h *harborImpl) reload(ctx context.Context) (ReloadReport, error) {
 	return report, errors.Join(cleanupErrs...)
 }
 
-func (h *harborImpl) list(ctx context.Context, kbName, filterPath string) (ListResult, error) {
+func (h *harborImpl) list(ctx context.Context, kbName string, req ListRequest) (ListResult, error) {
 	if h.closed.Load() {
 		return ListResult{}, ErrClosed
 	}
@@ -332,7 +332,7 @@ func (h *harborImpl) list(ctx context.Context, kbName, filterPath string) (ListR
 	if err != nil {
 		return ListResult{}, err
 	}
-	res, err := entry.kb.List(filterPath)
+	res, err := entry.kb.List(req)
 	if err != nil {
 		return ListResult{}, h.translateErr(err)
 	}
