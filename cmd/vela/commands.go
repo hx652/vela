@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -229,13 +230,17 @@ func cmdKBs(ctx context.Context, args []string, globals globalOptions, env cliEn
 	}
 
 	tw := tabwriter.NewWriter(env.stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tDOCS\tHOST_PATH\tSUMMARY")
+	fmt.Fprintln(tw, "NAME\tDOCS\tHOST_PATH\tMETA_FILES\tSUMMARY")
 	for _, kb := range kbs {
 		hostPath := kb.HostPath
 		if hostPath == "" {
 			hostPath = "-"
 		}
-		fmt.Fprintf(tw, "%s\t%d\t%s\t%s\n", kb.Name, kb.DocCount, hostPath, kb.Summary)
+		metaFiles := "-"
+		if len(kb.MetaFiles) > 0 {
+			metaFiles = strings.Join(kb.MetaFiles, ", ")
+		}
+		fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%s\n", kb.Name, kb.DocCount, hostPath, metaFiles, kb.Summary)
 	}
 	return tw.Flush()
 }
@@ -243,6 +248,7 @@ func cmdKBs(ctx context.Context, args []string, globals globalOptions, env cliEn
 type reloadSyncError struct {
 	KB    string `json:"kb"`
 	Error string `json:"error"`
+	Retry string `json:"retry,omitempty"`
 }
 
 type reloadSyncOutput struct {
@@ -251,12 +257,35 @@ type reloadSyncOutput struct {
 	Errors []reloadSyncError    `json:"errors,omitempty"`
 }
 
+// reloadSyncTargets returns the deduplicated, ascending-sorted union of Added
+// and ContentScopeChanged KBs from report.
+func reloadSyncTargets(report *harbor.ReloadReport) []string {
+	seen := make(map[string]struct{}, len(report.Added)+len(report.ContentScopeChanged))
+	targets := make([]string, 0, len(report.Added)+len(report.ContentScopeChanged))
+	for _, name := range report.Added {
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		targets = append(targets, name)
+	}
+	for _, name := range report.ContentScopeChanged {
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		targets = append(targets, name)
+	}
+	slices.Sort(targets)
+	return targets
+}
+
 func cmdReload(ctx context.Context, args []string, globals globalOptions, env cliEnv) error {
 	const usage = "Usage: vela reload [--sync] [--addr URL] [--json]\n"
 	fs := flag.NewFlagSet("reload", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cf := bindClientFlags(fs, globals)
-	syncAdded := fs.Bool("sync", false, "sync newly added knowledge bases after reload")
+	syncTargetsFlag := fs.Bool("sync", false, "sync added and content-scope-changed knowledge bases after reload")
 
 	pos, err := parseFlagsInterleaved(fs, args)
 	if err != nil {
@@ -276,7 +305,7 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 		return reloadErr
 	}
 
-	if !*syncAdded {
+	if !*syncTargetsFlag {
 		if cf.jsonOut {
 			if err := writeJSON(env.stdout, report); err != nil {
 				return errors.Join(reloadErr, err)
@@ -287,16 +316,18 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 		return reloadErr
 	}
 
+	targets := reloadSyncTargets(report)
 	out := reloadSyncOutput{
 		Reload: report,
-		Synced: make([]harbor.SyncResult, 0, len(report.Added)),
+		Synced: make([]harbor.SyncResult, 0, len(targets)),
 	}
 	var syncErrs []error
-	for _, kbName := range report.Added {
+	for _, kbName := range targets {
 		sr, serr := client.Sync(ctx, kbName, harbor.SyncOptions{})
 		if serr != nil {
-			out.Errors = append(out.Errors, reloadSyncError{KB: kbName, Error: serr.Error()})
-			syncErrs = append(syncErrs, fmt.Errorf("sync %s: %w", kbName, serr))
+			retryCmd := fmt.Sprintf("vela sync %s", kbName)
+			out.Errors = append(out.Errors, reloadSyncError{KB: kbName, Error: serr.Error(), Retry: retryCmd})
+			syncErrs = append(syncErrs, fmt.Errorf("sync %s failed (retry with: %s): %w", kbName, retryCmd, serr))
 			continue
 		}
 		out.Synced = append(out.Synced, sr)
@@ -308,14 +339,14 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 		}
 	} else {
 		printReloadReport(env.stdout, report)
-		if len(report.Added) > 0 {
+		if len(targets) > 0 {
 			fmt.Fprintln(env.stdout, "synced:")
 			for _, sr := range out.Synced {
 				fmt.Fprintf(env.stdout, "  %s: added=%d updated=%d touched=%d deleted=%d skipped=%d (%dms)\n",
 					sr.KB, sr.Added, sr.Updated, sr.Touched, sr.Deleted, sr.Skipped, sr.DurationMS)
 			}
 			for _, se := range out.Errors {
-				fmt.Fprintf(env.stdout, "  %s: FAILED (%s)\n", se.KB, se.Error)
+				fmt.Fprintf(env.stdout, "  %s: FAILED (%s); retry with: %s\n", se.KB, se.Error, se.Retry)
 			}
 		}
 	}
@@ -334,6 +365,7 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 func printReloadReport(w io.Writer, report *harbor.ReloadReport) {
 	fmt.Fprintf(w, "added: %s\n", formatStringList(report.Added))
 	fmt.Fprintf(w, "updated: %s\n", formatStringList(report.Updated))
+	fmt.Fprintf(w, "content_scope_changed: %s\n", formatStringList(report.ContentScopeChanged))
 	fmt.Fprintf(w, "removed: %s\n", formatStringList(report.Removed))
 	fmt.Fprintf(w, "unchanged: %s\n", formatStringList(report.Unchanged))
 }
@@ -402,6 +434,7 @@ func cmdStatus(ctx context.Context, args []string, globals globalOptions, env cl
 	if res.HostPath != "" {
 		fmt.Fprintf(env.stdout, "host_path: %s\n", res.HostPath)
 	}
+	fmt.Fprintf(env.stdout, "meta_files: %s\n", formatStringList(res.MetaFiles))
 	fmt.Fprintf(env.stdout, "docs: %d  chunks: %d  links: %d\n", res.DocCount, res.ChunkCount, res.LinkCount)
 	lastSync := res.LastSync
 	if lastSync == "" {
@@ -430,6 +463,67 @@ func cmdStatus(ctx context.Context, args []string, globals globalOptions, env cl
 			fmt.Fprintf(env.stdout, " error=%q", res.InferenceHealth.Rerank.Error)
 		}
 		fmt.Fprintln(env.stdout)
+	}
+	return nil
+}
+
+func cmdMeta(ctx context.Context, args []string, globals globalOptions, env cliEnv) error {
+	const usage = "Usage: vela meta <kb> [--addr URL] [--json]\n"
+	fs := flag.NewFlagSet("meta", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	cf := bindClientFlags(fs, globals)
+
+	pos, err := parseFlagsInterleaved(fs, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			fmt.Fprint(env.stdout, usage)
+			return flag.ErrHelp
+		}
+		return &usageError{err: err, usage: usage}
+	}
+	if len(pos) != 1 {
+		return &usageError{err: fmt.Errorf("expected 1 argument (<kb>), got %d", len(pos)), usage: usage}
+	}
+
+	client := transport.NewClient(cf.addr, transport.ClientOptions{})
+	res, err := client.GetMeta(ctx, pos[0])
+	if err != nil {
+		return err
+	}
+	if res.Files == nil {
+		res.Files = []harbor.MetaFile{}
+	}
+	if cf.jsonOut {
+		return writeJSON(env.stdout, res)
+	}
+	if len(res.Files) == 0 {
+		fmt.Fprintf(env.stdout, "No metadata files configured for %s.\n", res.KB)
+		return nil
+	}
+
+	for i, f := range res.Files {
+		if i > 0 {
+			if _, err := fmt.Fprintln(env.stdout); err != nil {
+				return err
+			}
+		}
+		header := fmt.Sprintf("# %s", f.Path)
+		if f.HostPath != "" {
+			header += fmt.Sprintf(" (%s)", f.HostPath)
+		}
+		if _, err := fmt.Fprintln(env.stdout, header); err != nil {
+			return err
+		}
+		if f.Content != "" {
+			if _, err := fmt.Fprint(env.stdout, f.Content); err != nil {
+				return err
+			}
+			if !strings.HasSuffix(f.Content, "\n") {
+				if _, err := fmt.Fprintln(env.stdout); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	return nil
 }

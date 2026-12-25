@@ -1,6 +1,6 @@
 // Command vela provides the single-port multi-KB server ("vela serve") and the
 // thin HTTP CLI client ("vela health", "vela kbs", "vela reload", "vela sync",
-// "vela status", "vela list", "vela search", "vela get").
+// "vela status", "vela meta", "vela list", "vela search", "vela get").
 package main
 
 import (
@@ -151,6 +151,8 @@ func runWithEnv(ctx context.Context, args []string, env cliEnv) int {
 		err = cmdSync(ctx, subargs, globals, env)
 	case "status":
 		err = cmdStatus(ctx, subargs, globals, env)
+	case "meta":
+		err = cmdMeta(ctx, subargs, globals, env)
 	case "list":
 		err = cmdList(ctx, subargs, globals, env)
 	case "search":
@@ -192,6 +194,7 @@ Commands:
   reload  Hot-reload kbs.yaml on the running server
   sync    Synchronize a knowledge base index
   status  Show index and inference status for a knowledge base
+  meta    Read metadata/convention files for a knowledge base
   list    List indexed documents in a knowledge base
   search  Search a knowledge base
   get     Retrieve a document from a knowledge base
