@@ -393,6 +393,10 @@ func (h *harborImpl) reload(ctx context.Context) (*ReloadReport, error) {
 			return nil, fmt.Errorf("%w: kb %q: %w", ErrInvalidConfig, ne.Name, err)
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		rollbackStaged()
+		return nil, err
+	}
 
 	type removedKB struct {
 		kb     *kb.KB

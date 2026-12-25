@@ -257,6 +257,21 @@ type reloadSyncOutput struct {
 	Errors []reloadSyncError    `json:"errors,omitempty"`
 }
 
+// formatSyncRetryCmd builds the direct retry command for a failed sync,
+// preserving an explicit non-empty --addr flag and inserting "--" before a
+// KB name that starts with "-".
+func formatSyncRetryCmd(kbName string, addr string, addrExplicit bool) string {
+	parts := []string{"vela", "sync"}
+	if addrExplicit && addr != "" {
+		parts = append(parts, "--addr", addr)
+	}
+	if strings.HasPrefix(kbName, "-") {
+		parts = append(parts, "--")
+	}
+	parts = append(parts, kbName)
+	return strings.Join(parts, " ")
+}
+
 // reloadSyncTargets returns the deduplicated, ascending-sorted union of Added
 // and ContentScopeChanged KBs from report.
 func reloadSyncTargets(report *harbor.ReloadReport) []string {
@@ -299,6 +314,13 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 		return &usageError{err: fmt.Errorf("unexpected arguments: %s", strings.Join(pos, " ")), usage: usage}
 	}
 
+	addrSet := globals.addrSet
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "addr" {
+			addrSet = true
+		}
+	})
+
 	client := transport.NewClient(cf.addr, transport.ClientOptions{})
 	report, reloadErr := client.Reload(ctx)
 	if report == nil {
@@ -325,7 +347,7 @@ func cmdReload(ctx context.Context, args []string, globals globalOptions, env cl
 	for _, kbName := range targets {
 		sr, serr := client.Sync(ctx, kbName, harbor.SyncOptions{})
 		if serr != nil {
-			retryCmd := fmt.Sprintf("vela sync %s", kbName)
+			retryCmd := formatSyncRetryCmd(kbName, cf.addr, addrSet)
 			out.Errors = append(out.Errors, reloadSyncError{KB: kbName, Error: serr.Error(), Retry: retryCmd})
 			syncErrs = append(syncErrs, fmt.Errorf("sync %s failed (retry with: %s): %w", kbName, retryCmd, serr))
 			continue

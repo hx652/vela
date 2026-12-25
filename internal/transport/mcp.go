@@ -83,7 +83,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "list",
-		Description: "List content documents in a knowledge base (excluding declared metadata files), optionally filtered by a path prefix, sorted, and limited. Call get_meta before working with a KB to read its conventions and rules.",
+		Description: "List content documents from the last synced snapshot of a knowledge base (changes to declared meta_files take effect after the next sync), optionally filtered by a path prefix, sorted, and limited. Call get_meta before working with a KB to read its conventions and rules.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -112,7 +112,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "search",
-		Description: "Search content documents in a knowledge base (excluding declared metadata files) by natural-language question (with optional keywords). Returns document-level probe clues (ranked candidate documents and anchor pointers), not exhaustive excerpts; call get to read full document content. Call get_meta before working with a KB to read its conventions and rules.",
+		Description: "Search content documents from the last synced snapshot of a knowledge base (changes to declared meta_files take effect after the next sync) by natural-language question (with optional keywords). Returns document-level probe clues (ranked candidate documents and anchor pointers), not exhaustive excerpts; call get to read full document content. Call get_meta before working with a KB to read its conventions and rules.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

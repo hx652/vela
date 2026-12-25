@@ -509,14 +509,14 @@ func TestReload(t *testing.T) {
 			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
 				return &harbor.ReloadReport{
 					Added:               []string{"kb-new"},
-					Updated:             []string{"kb-scope"},
+					Updated:             []string{"kb-scope", "-leading-dash"},
 					Removed:             []string{},
 					Unchanged:           []string{},
-					ContentScopeChanged: []string{"kb-scope"},
+					ContentScopeChanged: []string{"kb-scope", "-leading-dash"},
 				}, nil
 			},
 			syncFn: func(_ context.Context, kbName string, _ harbor.SyncOptions) (harbor.SyncResult, error) {
-				if kbName == "kb-scope" {
+				if kbName == "kb-scope" || kbName == "-leading-dash" {
 					return harbor.SyncResult{}, harbor.ErrInferUnavailable
 				}
 				return harbor.SyncResult{KB: kbName, Added: 2}, nil
@@ -524,29 +524,50 @@ func TestReload(t *testing.T) {
 		}
 		ts := newTestServer(t, svc)
 
-		// Text mode.
+		// Explicit --addr is preserved in the retry hint (text mode).
+		wantExplicit := "vela sync --addr " + ts.URL + " kb-scope"
+		wantDashExplicit := "vela sync --addr " + ts.URL + " -- -leading-dash"
 		code, out, errOut := execCLI(t, []string{"reload", "--sync", "--addr", ts.URL}, nil)
 		if code != exitError {
 			t.Fatalf("text code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
 		}
-		if !strings.Contains(out, "vela sync kb-scope") {
-			t.Errorf("expected text stdout to contain retry hint 'vela sync kb-scope':\n%s", out)
-		}
-		if !strings.Contains(errOut, "vela sync kb-scope") {
-			t.Errorf("expected stderr to contain retry hint 'vela sync kb-scope':\n%s", errOut)
+		for _, want := range []string{wantExplicit, wantDashExplicit} {
+			if !strings.Contains(out, want) {
+				t.Errorf("expected text stdout to contain retry hint %q:\n%s", want, out)
+			}
+			if !strings.Contains(errOut, want) {
+				t.Errorf("expected stderr to contain retry hint %q:\n%s", want, errOut)
+			}
 		}
 
-		// JSON mode.
+		// Explicit --addr is preserved in the retry hint (JSON mode).
 		svc.syncCalls = nil
 		code, out, errOut = execCLI(t, []string{"reload", "--sync", "--json", "--addr", ts.URL}, nil)
 		if code != exitError {
 			t.Fatalf("json code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
 		}
-		if !strings.Contains(out, "vela sync kb-scope") {
-			t.Errorf("expected json stdout to contain retry hint 'vela sync kb-scope':\n%s", out)
+		for _, want := range []string{wantExplicit, wantDashExplicit} {
+			if !strings.Contains(out, want) {
+				t.Errorf("expected json stdout to contain retry hint %q:\n%s", want, out)
+			}
+			if !strings.Contains(errOut, want) {
+				t.Errorf("expected json stderr to contain retry hint %q:\n%s", want, errOut)
+			}
 		}
-		if !strings.Contains(errOut, "vela sync kb-scope") {
-			t.Errorf("expected json stderr to contain retry hint 'vela sync kb-scope':\n%s", errOut)
+
+		// Without explicit --addr (using VELA_ADDR), retry hint omits --addr.
+		svc.syncCalls = nil
+		code, out, errOut = execCLI(t, []string{"reload", "--sync"}, map[string]string{"VELA_ADDR": ts.URL})
+		if code != exitError {
+			t.Fatalf("env code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
+		}
+		for _, want := range []string{"vela sync kb-scope", "vela sync -- -leading-dash"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("expected env text stdout to contain retry hint %q:\n%s", want, out)
+			}
+			if !strings.Contains(errOut, want) {
+				t.Errorf("expected env stderr to contain retry hint %q:\n%s", want, errOut)
+			}
 		}
 	})
 }

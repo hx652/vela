@@ -205,6 +205,9 @@ func (e *engine) readMetaFiles(ctx context.Context, scope ContentScope) ([]MetaF
 			Content:  string(raw),
 		})
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return files, nil
 }
 
