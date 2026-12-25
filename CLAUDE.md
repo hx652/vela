@@ -1,2 +1,2 @@
-@/home/fainic/data/human-agent-collaboration-rules/GENERAL.md
+@/home/fainic/data/my-agent-kit/human-agent-collaboration-rules/GENERAL.md
 @AGENTS.md

@@ -1,8 +1,8 @@
 开始工作前，若以下通用约定未被自动展开，先读取：
-- @[GENERAL](/home/fainic/data/human-agent-collaboration-rules/GENERAL.md)
+- @[GENERAL](/home/fainic/data/my-agent-kit/human-agent-collaboration-rules/GENERAL.md)
 
 涉及代码设计、编写、评审或测试时，先读取：
-- `/home/fainic/data/human-agent-collaboration-rules/CODE.md`
+- `/home/fainic/data/my-agent-kit/human-agent-collaboration-rules/CODE.md`
 
 ## 知识库
 
