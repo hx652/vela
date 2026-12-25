@@ -14,15 +14,15 @@
 Inside `vela serve`:
 
 1. **Transport (`internal/transport`)**: Single HTTP server with two doors behind a shared localhost/empty-`Origin` middleware, `ReadHeaderTimeout` (10s), `IdleTimeout` (60s), and per-body `ReadBodyTimeout` (15s, cleared before handler execution so `/sync` never times out; `WriteTimeout` intentionally unset).
-   - `POST /mcp`: Stateless, strictly read-only **Streamable HTTP MCP** exposing 5 fixed tools: `list_kbs` (harbor layer) and `list`, `search`, `get`, `status` (single-KB layer, requiring `kb`).
+   - `POST /mcp`: Stateless, strictly read-only **Streamable HTTP MCP** exposing 6 fixed tools: `list_kbs` (harbor layer) and `get_meta`, `list`, `search`, `get`, `status` (single-KB layer, requiring `kb`).
    - Plain HTTP JSON API:
      - Harbor: `GET /health`, `GET /kbs`, `POST /reload`
-     - Per-KB: `POST /kbs/{kb}/sync`, `GET /kbs/{kb}/status`, `GET /kbs/{kb}/list`, `POST /kbs/{kb}/search`, `GET /kbs/{kb}/get`
+     - Per-KB: `GET /kbs/{kb}/meta`, `POST /kbs/{kb}/sync`, `GET /kbs/{kb}/status`, `GET /kbs/{kb}/list`, `POST /kbs/{kb}/search`, `GET /kbs/{kb}/get`
    - Thin HTTP `Client`: Shares exact DTOs with the server; powers `cmd/vela` subcommands (`docker exec vela vela ...`).
 
-2. **Harbor Facade (`internal/harbor`)**: Owns the immutable, atomically swapped KB roster (`map[name] -> {kb, path, summary}`) and a single lifecycle gate mutex shared by `Reload` and `Close`.
+2. **Harbor Facade (`internal/harbor`)**: Owns the immutable, atomically swapped KB roster (`map[name] -> {kb, path, summary, scope}`) and a single lifecycle gate mutex shared by `Reload` and `Close`.
    - Upper transport layers talk exclusively to `*Harbor` (never hold `*kb.KB` handles directly).
-   - **Manifest ownership**: `Harbor` owns roster-level `Summary` descriptions in immutable roster entries and composes `harbor.KBSummary` / `harbor.StatusResult`; `internal/kb` only returns KB-owned metadata (`kb.Meta`, `kb.StatusResult`).
+   - **Manifest ownership**: `Harbor` owns roster-level `Summary` descriptions and `kb.ContentScope` (`Generation`, ordered `MetaFiles`) in immutable roster entries and composes `harbor.KBSummary` / `harbor.StatusResult`; `internal/kb` only returns KB-owned metadata (`kb.Meta`, `kb.StatusResult`). Declared `meta_files` are validated fail-fast via `KB.ValidateMeta` on startup and `Reload`, served live via `GetMeta`, rejected by `Get` (`ErrMetaFile`), and excluded from content indexing on `Sync` (with `ReloadReport.ContentScopeChanged` enabling `vela reload --sync`).
    - **Explicit `Reload` publication (`(*ReloadReport, error)`)**:
      - Re-reads and strictly validates `kbs.yaml` (requiring an explicit `kbs` key; rejecting same-name path changes).
      - Staging failure returns `(nil, err)` and rolls back newly opened KBs (deleting any newly created empty `.db` files while preserving pre-existing `.db` files), leaving live roster membership untouched.

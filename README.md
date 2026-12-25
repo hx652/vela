@@ -27,7 +27,7 @@
 4. **存算分离 + 显式开关 + 全链路 Fail-fast**
    `vela` 本身纯 CPU、零本地模型/CGo 依赖。内置纯内存平滑 BM25 作为零依赖基线；全港共用一套可选的 `/v1/embeddings` 与 `/v1/rerank` 配置，开关打开但服务不可用或响应异常时一律直接报错，绝不静默降级。
 5. **单端口“两扇门”，MCP 100% 纯只读**
-   `vela serve` 只占一个端口，分成 `/mcp`（严格只读，固定 5 个工具：港口层 `list_kbs` + 单库层 `list`/`search`/`get`/`status`）与普通 HTTP 接口（运维控制 `reload`/`sync`/`health`/`kbs` + 只读查询，供薄 CLI 与 `watcher` 调用）。服务端启动与 `reload` 均为纯本地动作、不做自动 `sync`；需要加库并立即建索引时，由薄 CLI 提供 `vela reload --sync` 组合命令。
+   `vela serve` 只占一个端口，分成 `/mcp`（严格只读，固定 6 个工具：港口层 `list_kbs` + 单库层 `get_meta`/`list`/`search`/`get`/`status`）与普通 HTTP 接口（运维控制 `reload`/`sync`/`health`/`kbs` + 只读查询，供薄 CLI 与 `watcher` 调用）。服务端启动与 `reload` 均为纯本地动作、不做自动 `sync`；需要加库或变更 `meta_files` 并立即更新索引时，由薄 CLI 提供 `vela reload --sync` 组合命令。
 6. **附件不进表，`get` 实时带出宿主机路径**
    `get` 直读磁盘最新原文并核对快照哈希（标出 `stale`），附带快照中的文档级入链与出链（含来源行原文），并顺手提取正文引用的本地附件、拼好宿主机映射路径并 `os.Stat` 标明 `exists`。
 7. **独立、零耦合的极简多库 `watcher`**
@@ -57,7 +57,7 @@ cp docker/deploy/examples/watcher.yaml.example /home/fainic/data/kbs/.vela/watch
 
 两份 `vela` 配置职责分明（配置中所有相对路径均**相对于各自配置文件所在目录**解析，仅 `path_mappings[].host_prefix` 必须为绝对路径）：
 - **`server.yaml`（静态服务配置，改动需重启容器）**：监听地址、索引目录、`kbs_file`、宿主机路径映射前缀，以及全港共用的 Embedding / Rerank 开关与模型配置。
-- **`kbs.yaml`（知识库清单，所有条目支持热 `reload`）**：声明每个库的 `name`、`path`、`summary`（库级简介）。
+- **`kbs.yaml`（知识库清单，所有条目支持热 `reload`）**：声明每个库的 `name`、`path`、`summary`（库级简介）以及可选的 `meta_files`（库级元数据/协作约定文件列表，如 `AGENTS.md`；自动排除出正文索引，通过 `get_meta` 实时读取，不可同时写入 `.velaignore`）。
 - **`watcher.yaml`（独立 `watcher` 配置，改动直接重启 `watcher` 容器）**：声明各目标目录、防抖时间、忽略文件名与串行执行的 shell 命令列表。
 
 > **前置条件**：示例 `server.yaml` 默认连接共享的本地推理 Docker 网络（`llama-inference-docker_default`）及 `http://llama-router:8080`。如需纯 BM25 模式，在 `server.yaml` 中将 `embedding.enabled` 和 `rerank.enabled` 设为 `false` 即可。
@@ -85,10 +85,11 @@ docker exec vela vela kbs
 # 首次或手动触发单库同步（加 --full 强制全量重算）
 docker exec vela vela sync personal-kb
 
-# 修改 kbs.yaml 后热重载（--sync 会顺手同步本次新增的库）
+# 修改 kbs.yaml 后热重载（--sync 会顺手同步本次新增及 meta_files 范围变动的库）
 docker exec vela vela reload --sync
 
-# 查看单库状态、最近更新文档、调试检索与读原文
+# 查看单库元数据/协作约定、状态、最近更新文档、调试检索与读原文
+docker exec vela vela meta personal-kb
 docker exec vela vela status personal-kb
 docker exec vela vela list personal-kb --sort updated --limit 10
 docker exec vela vela search personal-kb "多知识库港口"
@@ -116,17 +117,18 @@ docker exec vela vela get personal-kb topics/示例.md
 
 ## 五、接入 Agent（单入口 Streamable HTTP MCP）
 
-`vela` 提供无状态、严格只读的单入口 Streamable HTTP MCP：`http://127.0.0.1:8180/mcp`（仅放行本机或无 `Origin` 请求）。无论港口托管多少个知识库，每家 Agent 宿主只需配置这一条地址，工具数永远固定为 5 个：
+`vela` 提供无状态、严格只读的单入口 Streamable HTTP MCP：`http://127.0.0.1:8180/mcp`（仅放行本机或无 `Origin` 请求）。无论港口托管多少个知识库，每家 Agent 宿主只需配置这一条地址，工具数永远固定为 6 个：
 
 以 Claude Code 为例：
 ```bash
 claude mcp add --transport http vela http://127.0.0.1:8180/mcp
 ```
 
-暴露的 5 个只读工具：
+暴露的 6 个只读工具：
 - **港口层（1 个）**：
-  - `list_kbs`：列出港口所有在线知识库（`name`、`summary`、`host_path`、`doc_count`、`last_sync`）。
-- **单库层（4 个，均必填 `kb`）**：
+  - `list_kbs`：列出港口所有在线知识库（`name`、`summary`、`host_path`、`doc_count`、`last_sync`、`meta_files`）。
+- **单库层（5 个，均必填 `kb`）**：
+  - `get_meta`：实时读取该库在 `kbs.yaml` 中显式声明的全部元数据/协作约定文件（按声明顺序返回 `path`、`host_path`、`content`，合计硬上限 256 KiB）；建议首次操作某库前先调用；
   - `list`：按可选 `path` 过滤、`sort`（`path` / `updated` / `created`）排序与 `limit` 截断，返回精简文档清单（顶层提升 `created`/`updated`/`mtime`、`frontmatter` 去重仅留扩展字段，附带 `total` 与 `count`）；
   - `search`：接收自然语言 `question` 与可选纯词组 `keywords`、`limit`，返回带 `summary`、`total_lines`、代表正文片段与 `other_locations` 的篇级探针线索；
   - `get`：按路径与可选行号范围读实时原文，附带 `stale` 标记、文档级 `inlinks`/`outlinks`（含来源行原文）以及实时提取的本地 `attachments`（含宿主机路径与 `exists`）；

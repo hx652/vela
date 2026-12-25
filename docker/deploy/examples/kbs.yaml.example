@@ -4,7 +4,13 @@ kbs:
   - name: personal-kb
     path: /kbs/personal-kb
     summary: Personal general knowledge base
+    # Optional ordered KB-relative Markdown metadata/convention files
+    # (excluded from content search/list/get; served live via get_meta).
+    meta_files:
+      - AGENTS.md
 
   - name: vela-kb
     path: /kbs/vela-kb
     summary: Vela project knowledge base
+    meta_files:
+      - AGENTS.md
