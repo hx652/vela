@@ -242,10 +242,10 @@ func resolveInRootPath(rootFS *os.Root, relPath string) (string, fs.FileInfo, bo
 }
 
 // scanDiskFiles walks rootFS to collect lightweight stat metadata for all
-// non-ignored Markdown files. Broken symlinks and in-root symlinks targeting
-// ignored or non-Markdown files are skipped; root-escaping symlinks and other
-// walk errors abort the walk.
-func scanDiskFiles(ctx context.Context, rootFS *os.Root, matcher *ignore.Matcher) (map[string]diskFileStat, error) {
+// non-ignored, non-metadata Markdown files. Broken symlinks and in-root
+// symlinks targeting ignored, metadata, or non-Markdown files are skipped;
+// root-escaping symlinks and other walk errors abort the walk.
+func scanDiskFiles(ctx context.Context, rootFS *os.Root, matcher *ignore.Matcher, metaSet map[string]struct{}) (map[string]diskFileStat, error) {
 	files := make(map[string]diskFileStat)
 	err := fs.WalkDir(rootFS.FS(), ".", func(rel string, d fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
@@ -275,6 +275,9 @@ func scanDiskFiles(ctx context.Context, rootFS *os.Root, matcher *ignore.Matcher
 		if !isMarkdownPath(rel) {
 			return nil
 		}
+		if isMetaPath(metaSet, rel) {
+			return nil
+		}
 
 		mode := d.Type()
 		if mode&fs.ModeSymlink != 0 {
@@ -286,6 +289,9 @@ func scanDiskFiles(ctx context.Context, rootFS *os.Root, matcher *ignore.Matcher
 				}
 				// Escaping symlink, symlink loop, or other stat error aborts walk.
 				return fmt.Errorf("kb: stat symlink %q: %w", rel, err)
+			}
+			if isMetaPath(metaSet, targetRel) {
+				return nil
 			}
 			if targetRel != "" && matcher.Match(targetRel, info.IsDir()) {
 				return nil

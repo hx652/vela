@@ -364,7 +364,7 @@ func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error
 //   - Returns ErrClosed if KB is closed; ctx.Err() if ctx is cancelled.
 //   - File-scoped errors include the KB-relative path and support errors.Is.
 func (k *KB) ValidateMeta(ctx context.Context, scope ContentScope) error {
-	panic("not implemented: KB.ValidateMeta")
+	return k.eng.validateMeta(ctx, scope)
 }
 
 // GetMeta reads all metadata/convention files declared in scope.MetaFiles
@@ -382,7 +382,7 @@ func (k *KB) ValidateMeta(ctx context.Context, scope ContentScope) error {
 //     semantics as ValidateMeta.
 //   - Safe for concurrent use.
 func (k *KB) GetMeta(ctx context.Context, scope ContentScope) (GetMetaResult, error) {
-	panic("not implemented: KB.GetMeta")
+	return k.eng.getMeta(ctx, scope)
 }
 
 // Get reads a Markdown document from disk (respecting scope.MetaFiles,

@@ -37,12 +37,14 @@ type engine struct {
 	opsDrained chan struct{}
 
 	// syncMu coordinates the single-writer sync scheduler.
-	syncMu        sync.Mutex
-	syncClosed    bool
-	running       *syncRound
-	pending       *syncRound
-	workerRunning bool
-	workerDone    chan struct{}
+	syncMu         sync.Mutex
+	syncClosed     bool
+	running        *syncRound
+	pending        *syncRound
+	workerRunning  bool
+	workerDone     chan struct{}
+	hasLatestScope bool
+	latestScope    ContentScope
 
 	// persistedFP and needsPublish are accessed exclusively by the single sync worker.
 	persistedFP  string
@@ -225,7 +227,7 @@ func (e *engine) search(ctx context.Context, req SearchRequest) (SearchResult, e
 	}, nil
 }
 
-func (e *engine) get(ctx context.Context, req GetRequest, _ ContentScope) (GetResult, error) {
+func (e *engine) get(ctx context.Context, req GetRequest, scope ContentScope) (GetResult, error) {
 	if !e.beginOp() {
 		return GetResult{}, ErrClosed
 	}
@@ -250,6 +252,11 @@ func (e *engine) get(ctx context.Context, req GetRequest, _ ContentScope) (GetRe
 		return GetResult{}, fmt.Errorf("%w: start_line (%d) > end_line (%d)", ErrInvalidInput, *req.StartLine, *req.EndLine)
 	}
 
+	metaSet := buildMetaSet(scope)
+	if isMetaPath(metaSet, relPath) {
+		return GetResult{}, fmt.Errorf("%w: %s", ErrMetaFile, relPath)
+	}
+
 	matcher, err := loadIgnoreMatcher(e.rootFS)
 	if err != nil {
 		return GetResult{}, err
@@ -266,6 +273,9 @@ func (e *engine) get(ctx context.Context, req GetRequest, _ ContentScope) (GetRe
 		return GetResult{}, err
 	}
 	if hadSymlink {
+		if isMetaPath(metaSet, targetRel) {
+			return GetResult{}, fmt.Errorf("%w: %s", ErrMetaFile, relPath)
+		}
 		if targetRel != "" && matcher.Match(targetRel, targetInfo.IsDir()) {
 			return GetResult{}, fmt.Errorf("%w: %s", ErrIgnored, relPath)
 		}
@@ -356,7 +366,7 @@ func (e *engine) get(ctx context.Context, req GetRequest, _ ContentScope) (GetRe
 	}, nil
 }
 
-func (e *engine) status(ctx context.Context, _ ContentScope) (StatusResult, error) {
+func (e *engine) status(ctx context.Context, scope ContentScope) (StatusResult, error) {
 	if !e.beginOp() {
 		return StatusResult{}, ErrClosed
 	}
@@ -370,7 +380,7 @@ func (e *engine) status(ctx context.Context, _ ContentScope) (StatusResult, erro
 	if err != nil {
 		return StatusResult{}, err
 	}
-	diskFiles, err := scanDiskFiles(ctx, e.rootFS, matcher)
+	diskFiles, err := scanDiskFiles(ctx, e.rootFS, matcher, buildMetaSet(scope))
 	if err != nil {
 		return StatusResult{}, err
 	}

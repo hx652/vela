@@ -40,7 +40,13 @@ type stagedUpsert struct {
 	parsed      markdown.ParsedDoc
 }
 
-func (e *engine) sync(ctx context.Context, opts SyncOptions, _ ContentScope) (SyncResult, error) {
+func (e *engine) sync(ctx context.Context, opts SyncOptions, scope ContentScope) (SyncResult, error) {
+	// Pre-cancelled callers return before entering the scheduler so they
+	// never advance latestScope.
+	if err := ctx.Err(); err != nil {
+		return SyncResult{}, err
+	}
+
 	e.syncMu.Lock()
 	if e.syncClosed {
 		e.syncMu.Unlock()
@@ -49,6 +55,10 @@ func (e *engine) sync(ctx context.Context, opts SyncOptions, _ ContentScope) (Sy
 	if err := ctx.Err(); err != nil {
 		e.syncMu.Unlock()
 		return SyncResult{}, err
+	}
+	if !e.hasLatestScope || scope.Generation > e.latestScope.Generation {
+		e.latestScope = cloneContentScope(scope)
+		e.hasLatestScope = true
 	}
 
 	w := &syncWaiter{done: make(chan syncOutcome, 1)}
@@ -187,9 +197,10 @@ func (e *engine) syncWorkerLoop() {
 		roundCtx, cancel := context.WithCancel(context.Background())
 		r.cancel = cancel
 		full := r.full
+		roundScope := e.latestScope
 		e.syncMu.Unlock()
 
-		res, err := e.runSyncRound(roundCtx, full)
+		res, err := e.runSyncRound(roundCtx, full, roundScope)
 		cancel()
 
 		e.syncMu.Lock()
@@ -232,14 +243,14 @@ func (e *engine) syncWorkerLoop() {
 	}
 }
 
-func (e *engine) runSyncRound(ctx context.Context, fullRequested bool) (SyncResult, error) {
+func (e *engine) runSyncRound(ctx context.Context, fullRequested bool, roundScope ContentScope) (SyncResult, error) {
 	start := time.Now()
 
 	matcher, err := loadIgnoreMatcher(e.rootFS)
 	if err != nil {
 		return SyncResult{}, err
 	}
-	diskFiles, err := scanDiskFiles(ctx, e.rootFS, matcher)
+	diskFiles, err := scanDiskFiles(ctx, e.rootFS, matcher, buildMetaSet(roundScope))
 	if err != nil {
 		return SyncResult{}, err
 	}
