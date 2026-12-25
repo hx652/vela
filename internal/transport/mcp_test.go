@@ -226,7 +226,7 @@ func TestMCPUnknownMethodReturns200WithRPCError(t *testing.T) {
 	}
 }
 
-func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
+func TestMCPToolsListExactSixReadOnlyTools(t *testing.T) {
 	ts, _ := newTestEnv(t, &fakeService{}, transport.ClientOptions{})
 
 	resp, raw := postMCP(t, ts.URL, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
@@ -243,8 +243,9 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 			Name        string `json:"name"`
 			Description string `json:"description"`
 			InputSchema struct {
-				Properties map[string]map[string]any `json:"properties"`
-				Required   []string                  `json:"required"`
+				Properties           map[string]map[string]any `json:"properties"`
+				Required             []string                  `json:"required"`
+				AdditionalProperties *bool                     `json:"additionalProperties"`
 			} `json:"inputSchema"`
 		} `json:"tools"`
 	}
@@ -252,7 +253,7 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 		t.Fatalf("unmarshal tools/list result: %v", err)
 	}
 
-	wantNames := []string{"list_kbs", "list", "search", "get", "status"}
+	wantNames := []string{"list_kbs", "get_meta", "list", "search", "get", "status"}
 	if len(listRes.Tools) != len(wantNames) {
 		t.Fatalf("got %d tools, want %d: %+v", len(listRes.Tools), len(wantNames), listRes.Tools)
 	}
@@ -261,18 +262,43 @@ func TestMCPToolsListExactFiveReadOnlyTools(t *testing.T) {
 		listProps      map[string]map[string]any
 		searchDesc     string
 		searchRequired []string
+		descs          = make(map[string]string, len(listRes.Tools))
 	)
 	for i, want := range wantNames {
-		if listRes.Tools[i].Name != want {
-			t.Errorf("tool[%d].Name = %q, want %q", i, listRes.Tools[i].Name, want)
+		tool := listRes.Tools[i]
+		if tool.Name != want {
+			t.Errorf("tool[%d].Name = %q, want %q", i, tool.Name, want)
 		}
-		if listRes.Tools[i].Name == "list" {
-			listProps = listRes.Tools[i].InputSchema.Properties
+		descs[tool.Name] = tool.Description
+		if tool.Name == "get_meta" {
+			kbProp, ok := tool.InputSchema.Properties["kb"]
+			if !ok || kbProp["type"] != "string" {
+				t.Fatalf("get_meta missing string 'kb' property: %+v", tool.InputSchema.Properties)
+			}
+			if len(tool.InputSchema.Required) != 1 || tool.InputSchema.Required[0] != "kb" {
+				t.Fatalf("get_meta required = %v, want [kb]", tool.InputSchema.Required)
+			}
+			if tool.InputSchema.AdditionalProperties == nil || *tool.InputSchema.AdditionalProperties {
+				t.Fatalf("get_meta additionalProperties = %v, want false", tool.InputSchema.AdditionalProperties)
+			}
 		}
-		if listRes.Tools[i].Name == "search" {
-			searchDesc = listRes.Tools[i].Description
-			searchRequired = listRes.Tools[i].InputSchema.Required
+		if tool.Name == "list" {
+			listProps = tool.InputSchema.Properties
 		}
+		if tool.Name == "search" {
+			searchDesc = tool.Description
+			searchRequired = tool.InputSchema.Required
+		}
+	}
+
+	for _, guided := range []string{"list_kbs", "list", "search", "get"} {
+		if !strings.Contains(strings.ToLower(descs[guided]), "get_meta") {
+			t.Errorf("tool %q description should guide agents to get_meta; got %q", guided, descs[guided])
+		}
+	}
+	getMetaDesc := strings.ToLower(descs["get_meta"])
+	if !strings.Contains(getMetaDesc, "before working with a kb") || !strings.Contains(getMetaDesc, "convention") {
+		t.Errorf("get_meta description should guide agents to call it before working with a KB; got %q", descs["get_meta"])
 	}
 
 	sortProp, ok := listProps["sort"]
@@ -499,5 +525,129 @@ func TestMCPToolsCallAllFiveToolsAndInvariants(t *testing.T) {
 	// Verify response JSON is valid and uses jsonrpc 2.0.
 	if !bytes.Equal(r.ID, []byte("12")) || r.JSONRPC != "2.0" {
 		t.Fatalf("unexpected envelope: jsonrpc=%q id=%s", r.JSONRPC, r.ID)
+	}
+}
+
+func TestMCPGetMetaAndMetaFileRejection(t *testing.T) {
+	svc := &fakeService{
+		getMetaFn: func(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+			switch kbName {
+			case "notes":
+				return harbor.GetMetaResult{
+					KB: kbName,
+					Files: []harbor.MetaFile{
+						{Path: "AGENTS.md", HostPath: "/host/notes/AGENTS.md", Content: "Follow rules."},
+					},
+				}, nil
+			case "empty":
+				return harbor.GetMetaResult{KB: kbName, Files: nil}, nil
+			case "missing":
+				return harbor.GetMetaResult{}, harbor.ErrKBNotFound
+			case "oversize":
+				return harbor.GetMetaResult{}, harbor.ErrMetaTooLarge
+			default:
+				return harbor.GetMetaResult{}, harbor.ErrInvalidMetaFile
+			}
+		},
+		getFn: func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error) {
+			if req.Path == "AGENTS.md" {
+				return harbor.GetResult{}, harbor.ErrMetaFile
+			}
+			return harbor.GetResult{KB: kbName, Path: req.Path, Content: "ok"}, nil
+		},
+	}
+
+	ts, _ := newTestEnv(t, svc, transport.ClientOptions{})
+
+	callTool := func(body string) (int, rpcResp) {
+		t.Helper()
+		resp, raw := postMCP(t, ts.URL, "", body)
+		var r rpcResp
+		if err := json.Unmarshal(raw, &r); err != nil {
+			t.Fatalf("unmarshal: %v; raw=%s", err, raw)
+		}
+		return resp.StatusCode, r
+	}
+	decodeToolResult := func(r rpcResp) (string, bool) {
+		t.Helper()
+		if r.Error != nil {
+			t.Fatalf("unexpected RPC error: %+v", r.Error)
+		}
+		var tr struct {
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+			IsError bool `json:"isError"`
+		}
+		if err := json.Unmarshal(r.Result, &tr); err != nil {
+			t.Fatalf("unmarshal result: %v", err)
+		}
+		if len(tr.Content) != 1 || tr.Content[0].Type != "text" {
+			t.Fatalf("unexpected content: %+v", tr.Content)
+		}
+		return tr.Content[0].Text, tr.IsError
+	}
+
+	// Non-empty get_meta.
+	status, r := callTool(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_meta","arguments":{"kb":"notes"}}}`)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d", status)
+	}
+	text, isErr := decodeToolResult(r)
+	if isErr {
+		t.Fatalf("unexpected isError: %s", text)
+	}
+	var got harbor.GetMetaResult
+	if err := json.Unmarshal([]byte(text), &got); err != nil {
+		t.Fatalf("decode get_meta text: %v (%s)", err, text)
+	}
+	if got.KB != "notes" || len(got.Files) != 1 || got.Files[0].Path != "AGENTS.md" || got.Files[0].HostPath != "/host/notes/AGENTS.md" || got.Files[0].Content != "Follow rules." {
+		t.Fatalf("unexpected get_meta result: %+v", got)
+	}
+
+	// Empty get_meta encodes files: [].
+	status, r = callTool(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_meta","arguments":{"kb":"empty"}}}`)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d", status)
+	}
+	text, isErr = decodeToolResult(r)
+	if isErr || !strings.Contains(text, `"files":[]`) && !strings.Contains(text, `"files": []`) {
+		t.Fatalf("expected files: [] in empty get_meta, got isErr=%v text=%s", isErr, text)
+	}
+
+	// Unknown arg, missing kb, and empty kb -> -32602.
+	for _, body := range []string{
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_meta","arguments":{"kb":"notes","extra":true}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_meta","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_meta","arguments":{"kb":""}}}`,
+	} {
+		status, r = callTool(body)
+		if status != http.StatusOK || r.Error == nil || r.Error.Code != -32602 {
+			t.Fatalf("body=%s: expected HTTP 200 + -32602, got status=%d err=%+v", body, status, r.Error)
+		}
+	}
+
+	// Domain errors -> isError: true.
+	for _, kbName := range []string{"missing", "oversize", "invalid"} {
+		body := `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_meta","arguments":{"kb":"` + kbName + `"}}}`
+		status, r = callTool(body)
+		if status != http.StatusOK {
+			t.Fatalf("kb=%s status = %d", kbName, status)
+		}
+		text, isErr = decodeToolResult(r)
+		if !isErr || text == "" {
+			t.Fatalf("kb=%s expected isError=true with message, got isErr=%v text=%q", kbName, isErr, text)
+		}
+	}
+
+	// get on metadata file -> isError: true guiding to get_meta.
+	status, r = callTool(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get","arguments":{"kb":"notes","path":"AGENTS.md"}}}`)
+	if status != http.StatusOK {
+		t.Fatalf("get status = %d", status)
+	}
+	text, isErr = decodeToolResult(r)
+	if !isErr || !strings.Contains(strings.ToLower(text), "get_meta") {
+		t.Fatalf("expected isError=true guiding to get_meta, got isErr=%v text=%q", isErr, text)
 	}
 }

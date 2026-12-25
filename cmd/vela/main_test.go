@@ -22,13 +22,15 @@ type fakeService struct {
 	healthFn  func(ctx context.Context) harbor.HealthResult
 	listKBsFn func() []harbor.KBSummary
 	reloadFn  func(ctx context.Context) (*harbor.ReloadReport, error)
+	getMetaFn func(ctx context.Context, kbName string) (harbor.GetMetaResult, error)
 	listFn    func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	searchFn  func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	getFn     func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
 	statusFn  func(ctx context.Context, kbName string) (harbor.StatusResult, error)
 	syncFn    func(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error)
 
-	syncCalls   []syncCall
+	getMetaCalls []string
+	syncCalls    []syncCall
 	listCalls   []listCall
 	searchCalls []searchCall
 	getCalls    []getCall
@@ -73,11 +75,22 @@ func (f *fakeService) Reload(ctx context.Context) (*harbor.ReloadReport, error) 
 		return f.reloadFn(ctx)
 	}
 	return &harbor.ReloadReport{
-		Added:     []string{},
-		Updated:   []string{},
-		Removed:   []string{},
-		Unchanged: []string{},
+		Added:               []string{},
+		Updated:             []string{},
+		Removed:             []string{},
+		Unchanged:           []string{},
+		ContentScopeChanged: []string{},
 	}, nil
+}
+
+func (f *fakeService) GetMeta(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+	f.mu.Lock()
+	f.getMetaCalls = append(f.getMetaCalls, kbName)
+	f.mu.Unlock()
+	if f.getMetaFn != nil {
+		return f.getMetaFn(ctx, kbName)
+	}
+	return harbor.GetMetaResult{KB: kbName, Files: []harbor.MetaFile{}}, nil
 }
 
 func (f *fakeService) List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {
@@ -270,10 +283,11 @@ func TestReload(t *testing.T) {
 		svc := &fakeService{
 			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
 				return &harbor.ReloadReport{
-					Added:     []string{"kb-new"},
-					Updated:   []string{"kb-upd"},
-					Removed:   []string{"kb-old"},
-					Unchanged: []string{"kb-same"},
+					Added:               []string{"kb-new"},
+					Updated:             []string{"kb-upd"},
+					Removed:             []string{"kb-old"},
+					Unchanged:           []string{"kb-same"},
+					ContentScopeChanged: []string{"kb-upd"},
 				}, nil
 			},
 		}
@@ -283,7 +297,7 @@ func TestReload(t *testing.T) {
 		if code != exitOK {
 			t.Fatalf("code=%d, stderr=%q", code, errOut)
 		}
-		for _, want := range []string{"added: kb-new", "updated: kb-upd", "removed: kb-old", "unchanged: kb-same"} {
+		for _, want := range []string{"added: kb-new", "updated: kb-upd", "removed: kb-old", "unchanged: kb-same", "content_scope_changed: kb-upd"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("stdout missing %q:\n%s", want, out)
 			}
@@ -453,6 +467,176 @@ func TestReload(t *testing.T) {
 		}
 		if !strings.Contains(out, "added: kb-new") || !strings.Contains(errOut, "permission denied") {
 			t.Fatalf("unexpected output without --sync: stdout=%q stderr=%q", out, errOut)
+		}
+	})
+
+	t.Run("with --sync syncs Added union ContentScopeChanged in sorted order and skips Updated-only", func(t *testing.T) {
+		svc := &fakeService{
+			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
+				return &harbor.ReloadReport{
+					Added:               []string{"kb-z", "kb-b"},
+					Updated:             []string{"kb-b", "kb-m", "kb-summary-only"},
+					Removed:             []string{"kb-del"},
+					Unchanged:           []string{"kb-same"},
+					ContentScopeChanged: []string{"kb-m", "kb-b", "kb-a"},
+				}, nil
+			},
+			syncFn: func(_ context.Context, kbName string, _ harbor.SyncOptions) (harbor.SyncResult, error) {
+				return harbor.SyncResult{KB: kbName, Added: 1, DurationMS: 5}, nil
+			},
+		}
+		ts := newTestServer(t, svc)
+
+		code, out, errOut := execCLI(t, []string{"reload", "--sync", "--addr", ts.URL}, nil)
+		if code != exitOK {
+			t.Fatalf("code=%d, stderr=%q", code, errOut)
+		}
+		gotOrder := make([]string, len(svc.syncCalls))
+		for i, c := range svc.syncCalls {
+			gotOrder[i] = c.kb
+		}
+		wantOrder := []string{"kb-a", "kb-b", "kb-m", "kb-z"}
+		if !reflect.DeepEqual(gotOrder, wantOrder) {
+			t.Fatalf("sync order = %v, want %v", gotOrder, wantOrder)
+		}
+		if !strings.Contains(out, "content_scope_changed:") {
+			t.Errorf("expected content_scope_changed in stdout:\n%s", out)
+		}
+	})
+
+	t.Run("with --sync failure prints retry hint vela sync <kb>", func(t *testing.T) {
+		svc := &fakeService{
+			reloadFn: func(context.Context) (*harbor.ReloadReport, error) {
+				return &harbor.ReloadReport{
+					Added:               []string{"kb-new"},
+					Updated:             []string{"kb-scope"},
+					Removed:             []string{},
+					Unchanged:           []string{},
+					ContentScopeChanged: []string{"kb-scope"},
+				}, nil
+			},
+			syncFn: func(_ context.Context, kbName string, _ harbor.SyncOptions) (harbor.SyncResult, error) {
+				if kbName == "kb-scope" {
+					return harbor.SyncResult{}, harbor.ErrInferUnavailable
+				}
+				return harbor.SyncResult{KB: kbName, Added: 2}, nil
+			},
+		}
+		ts := newTestServer(t, svc)
+
+		// Text mode.
+		code, out, errOut := execCLI(t, []string{"reload", "--sync", "--addr", ts.URL}, nil)
+		if code != exitError {
+			t.Fatalf("text code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
+		}
+		if !strings.Contains(out, "vela sync kb-scope") {
+			t.Errorf("expected text stdout to contain retry hint 'vela sync kb-scope':\n%s", out)
+		}
+		if !strings.Contains(errOut, "vela sync kb-scope") {
+			t.Errorf("expected stderr to contain retry hint 'vela sync kb-scope':\n%s", errOut)
+		}
+
+		// JSON mode.
+		svc.syncCalls = nil
+		code, out, errOut = execCLI(t, []string{"reload", "--sync", "--json", "--addr", ts.URL}, nil)
+		if code != exitError {
+			t.Fatalf("json code=%d, want %d; stdout=%q stderr=%q", code, exitError, out, errOut)
+		}
+		if !strings.Contains(out, "vela sync kb-scope") {
+			t.Errorf("expected json stdout to contain retry hint 'vela sync kb-scope':\n%s", out)
+		}
+		if !strings.Contains(errOut, "vela sync kb-scope") {
+			t.Errorf("expected json stderr to contain retry hint 'vela sync kb-scope':\n%s", errOut)
+		}
+	})
+}
+
+func TestMeta(t *testing.T) {
+	t.Run("non_empty_text_and_json", func(t *testing.T) {
+		svc := &fakeService{
+			getMetaFn: func(_ context.Context, kbName string) (harbor.GetMetaResult, error) {
+				return harbor.GetMetaResult{
+					KB: kbName,
+					Files: []harbor.MetaFile{
+						{Path: "AGENTS.md", HostPath: "/host/eng/AGENTS.md", Content: "Always read conventions.\n"},
+						{Path: "rules/style.md", Content: "Keep it concise.\n"},
+					},
+				}, nil
+			},
+		}
+		ts := newTestServer(t, svc)
+
+		code, out, errOut := execCLI(t, []string{"meta", "eng", "--addr", ts.URL}, nil)
+		if code != exitOK {
+			t.Fatalf("code=%d, stderr=%q", code, errOut)
+		}
+		for _, want := range []string{"AGENTS.md", "/host/eng/AGENTS.md", "Always read conventions.", "rules/style.md", "Keep it concise."} {
+			if !strings.Contains(out, want) {
+				t.Errorf("stdout missing %q:\n%s", want, out)
+			}
+		}
+
+		code, out, errOut = execCLI(t, []string{"meta", "eng", "--json", "--addr", ts.URL}, nil)
+		if code != exitOK {
+			t.Fatalf("json code=%d, stderr=%q", code, errOut)
+		}
+		var got harbor.GetMetaResult
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatalf("unmarshal: %v (out=%q)", err, out)
+		}
+		if got.KB != "eng" || len(got.Files) != 2 || got.Files[0].Path != "AGENTS.md" || got.Files[1].Path != "rules/style.md" {
+			t.Fatalf("unexpected json: %+v", got)
+		}
+	})
+
+	t.Run("empty_text_and_json", func(t *testing.T) {
+		svc := &fakeService{
+			getMetaFn: func(_ context.Context, kbName string) (harbor.GetMetaResult, error) {
+				return harbor.GetMetaResult{KB: kbName, Files: nil}, nil
+			},
+		}
+		ts := newTestServer(t, svc)
+
+		code, out, errOut := execCLI(t, []string{"meta", "empty", "--addr", ts.URL}, nil)
+		if code != exitOK {
+			t.Fatalf("code=%d, stderr=%q", code, errOut)
+		}
+		if !strings.Contains(strings.ToLower(out), "no metadata") {
+			t.Fatalf("expected message about no metadata files, got %q", out)
+		}
+
+		code, out, errOut = execCLI(t, []string{"meta", "empty", "--json", "--addr", ts.URL}, nil)
+		if code != exitOK {
+			t.Fatalf("json code=%d, stderr=%q", code, errOut)
+		}
+		var got harbor.GetMetaResult
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatalf("unmarshal: %v (out=%q)", err, out)
+		}
+		if got.Files == nil || len(got.Files) != 0 {
+			t.Fatalf("expected non-nil empty files slice, got %#v", got.Files)
+		}
+	})
+
+	t.Run("errors_and_usage", func(t *testing.T) {
+		svc := &fakeService{
+			getMetaFn: func(_ context.Context, kbName string) (harbor.GetMetaResult, error) {
+				return harbor.GetMetaResult{}, harbor.ErrKBNotFound
+			},
+		}
+		ts := newTestServer(t, svc)
+
+		code, _, errOut := execCLI(t, []string{"meta", "missing", "--addr", ts.URL}, nil)
+		if code != exitError || !strings.Contains(errOut, "error:") {
+			t.Fatalf("code=%d stderr=%q", code, errOut)
+		}
+		code, _, _ = execCLI(t, []string{"meta", "--addr", ts.URL}, nil)
+		if code != exitUsage {
+			t.Fatalf("missing kb: code=%d, want %d", code, exitUsage)
+		}
+		code, _, _ = execCLI(t, []string{"meta", "a", "b", "--addr", ts.URL}, nil)
+		if code != exitUsage {
+			t.Fatalf("extra arg: code=%d, want %d", code, exitUsage)
 		}
 	})
 }
@@ -898,7 +1082,7 @@ func TestUsageAndHelp(t *testing.T) {
 	})
 
 	t.Run("subcommand help", func(t *testing.T) {
-		for _, sub := range []string{"serve", "health", "kbs", "reload", "sync", "status", "list", "search", "get"} {
+		for _, sub := range []string{"serve", "health", "kbs", "reload", "meta", "sync", "status", "list", "search", "get"} {
 			code, out, errOut := execCLI(t, []string{sub, "--help"}, nil)
 			if code != exitOK {
 				t.Fatalf("sub=%q: code=%d, stderr=%q", sub, code, errOut)

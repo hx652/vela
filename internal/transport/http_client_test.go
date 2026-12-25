@@ -246,9 +246,16 @@ func TestPlainHTTPErrorMapping(t *testing.T) {
 	}{
 		{"kb_not_found", harbor.ErrKBNotFound, http.StatusNotFound, "kb_not_found"},
 		{"doc_not_found", harbor.ErrDocNotFound, http.StatusNotFound, "doc_not_found"},
+		{"meta_file", harbor.ErrMetaFile, http.StatusForbidden, "meta_file"},
+		{"meta_too_large", harbor.ErrMetaTooLarge, http.StatusUnprocessableEntity, "meta_too_large"},
+		{"invalid_meta_file", harbor.ErrInvalidMetaFile, http.StatusUnprocessableEntity, "invalid_meta_file"},
 		{"path_ignored", harbor.ErrIgnored, http.StatusForbidden, "path_ignored"},
 		{"invalid_input", harbor.ErrInvalidInput, http.StatusBadRequest, "invalid_input"},
 		{"invalid_config", harbor.ErrInvalidConfig, http.StatusBadRequest, "invalid_config"},
+		{"invalid_config_wrapping_doc_not_found", fmt.Errorf("%w: kb %q: %w", harbor.ErrInvalidConfig, "alpha", harbor.ErrDocNotFound), http.StatusBadRequest, "invalid_config"},
+		{"invalid_config_wrapping_ignored", fmt.Errorf("%w: kb %q: %w", harbor.ErrInvalidConfig, "alpha", harbor.ErrIgnored), http.StatusBadRequest, "invalid_config"},
+		{"invalid_config_wrapping_meta_too_large", fmt.Errorf("%w: kb %q: %w", harbor.ErrInvalidConfig, "alpha", harbor.ErrMetaTooLarge), http.StatusBadRequest, "invalid_config"},
+		{"invalid_config_wrapping_invalid_meta_file", fmt.Errorf("%w: kb %q: %w", harbor.ErrInvalidConfig, "alpha", harbor.ErrInvalidMetaFile), http.StatusBadRequest, "invalid_config"},
 		{"invalid_ignore", harbor.ErrUnsupportedIgnoreSyntax, http.StatusBadRequest, "invalid_ignore"},
 		{"fingerprint_mismatch", harbor.ErrEmbedFingerprintMismatch, http.StatusConflict, "fingerprint_mismatch"},
 		{"infer_disabled", harbor.ErrInferDisabled, http.StatusBadRequest, "infer_disabled"},
@@ -505,6 +512,7 @@ func TestPlainHTTPOriginEnforcement(t *testing.T) {
 		{http.MethodGet, "/health", ""},
 		{http.MethodGet, "/kbs", ""},
 		{http.MethodPost, "/reload", ""},
+		{http.MethodGet, "/kbs/docs/meta", ""},
 		{http.MethodPost, "/kbs/docs/sync", `{}`},
 		{http.MethodGet, "/kbs/docs/status", ""},
 		{http.MethodGet, "/kbs/docs/list", ""},
@@ -695,6 +703,143 @@ func TestReloadPreservesPartialReportOnCleanupError(t *testing.T) {
 		}
 		if rep != nil {
 			t.Fatalf("expected nil report on pre-publication failure, got %+v", rep)
+		}
+	})
+}
+
+func TestPlainHTTPGetMetaAndClient(t *testing.T) {
+	t.Run("non_empty_round_trip_preserves_order_and_host_path", func(t *testing.T) {
+		var gotKB string
+		svc := &fakeService{
+			getMetaFn: func(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+				gotKB = kbName
+				return harbor.GetMetaResult{
+					KB: kbName,
+					Files: []harbor.MetaFile{
+						{Path: "AGENTS.md", HostPath: "/host/alpha/AGENTS.md", Content: "# Agents\n"},
+						{Path: "rules/style.md", Content: "# Style\n"},
+					},
+				}, nil
+			},
+		}
+		ts, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+		resp, err := http.Get(ts.URL + "/kbs/alpha/meta")
+		if err != nil {
+			t.Fatalf("GET /kbs/alpha/meta: %v", err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatalf("read body: %v", err)
+		}
+		var wire harbor.GetMetaResult
+		if err := json.Unmarshal(raw, &wire); err != nil {
+			t.Fatalf("decode wire json: %v (raw=%s)", err, raw)
+		}
+		if wire.KB != "alpha" || len(wire.Files) != 2 ||
+			wire.Files[0].Path != "AGENTS.md" || wire.Files[0].HostPath != "/host/alpha/AGENTS.md" || wire.Files[0].Content != "# Agents\n" ||
+			wire.Files[1].Path != "rules/style.md" || wire.Files[1].HostPath != "" || wire.Files[1].Content != "# Style\n" {
+			t.Fatalf("unexpected wire result: %+v", wire)
+		}
+
+		res, err := client.GetMeta(context.Background(), "alpha")
+		if err != nil {
+			t.Fatalf("client.GetMeta: %v", err)
+		}
+		if gotKB != "alpha" || res.KB != "alpha" || len(res.Files) != 2 || res.Files[1].Path != "rules/style.md" {
+			t.Fatalf("unexpected client.GetMeta result: kb=%q res=%+v", gotKB, res)
+		}
+	})
+
+	t.Run("empty_files_encoded_as_empty_array", func(t *testing.T) {
+		svc := &fakeService{
+			getMetaFn: func(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+				return harbor.GetMetaResult{KB: kbName, Files: nil}, nil
+			},
+		}
+		ts, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+		resp, err := http.Get(ts.URL + "/kbs/empty/meta")
+		if err != nil {
+			t.Fatalf("GET /kbs/empty/meta: %v", err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		var raw map[string]json.RawMessage
+		if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if string(raw["files"]) != "[]" {
+			t.Fatalf("expected files: [], got %s", raw["files"])
+		}
+
+		res, err := client.GetMeta(context.Background(), "empty")
+		if err != nil {
+			t.Fatalf("client.GetMeta: %v", err)
+		}
+		if res.Files == nil || len(res.Files) != 0 {
+			t.Fatalf("expected non-nil empty Files slice, got %#v", res.Files)
+		}
+	})
+
+	t.Run("error_mappings_and_api_error", func(t *testing.T) {
+		cases := []struct {
+			name       string
+			err        error
+			wantStatus int
+			wantCode   string
+		}{
+			{"kb_not_found", harbor.ErrKBNotFound, http.StatusNotFound, "kb_not_found"},
+			{"meta_file", harbor.ErrMetaFile, http.StatusForbidden, "meta_file"},
+			{"meta_too_large", harbor.ErrMetaTooLarge, http.StatusUnprocessableEntity, "meta_too_large"},
+			{"invalid_meta_file", harbor.ErrInvalidMetaFile, http.StatusUnprocessableEntity, "invalid_meta_file"},
+			{"invalid_config_wrapping_doc_not_found", fmt.Errorf("%w: kb %q: %w", harbor.ErrInvalidConfig, "alpha", harbor.ErrDocNotFound), http.StatusBadRequest, "invalid_config"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				svc := &fakeService{
+					getMetaFn: func(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+						return harbor.GetMetaResult{}, tc.err
+					},
+				}
+				_, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+				_, err := client.GetMeta(context.Background(), "alpha")
+				if err == nil {
+					t.Fatalf("expected error, got nil")
+				}
+				var apiErr *transport.APIError
+				if !errors.As(err, &apiErr) {
+					t.Fatalf("expected *APIError, got %T: %v", err, err)
+				}
+				if apiErr.StatusCode != tc.wantStatus || apiErr.Code != tc.wantCode {
+					t.Fatalf("got status=%d code=%q, want status=%d code=%q", apiErr.StatusCode, apiErr.Code, tc.wantStatus, tc.wantCode)
+				}
+			})
+		}
+	})
+
+	t.Run("get_meta_file_returns_403_meta_file", func(t *testing.T) {
+		svc := &fakeService{
+			getFn: func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error) {
+				return harbor.GetResult{}, harbor.ErrMetaFile
+			},
+		}
+		_, client := newTestEnv(t, svc, transport.ClientOptions{})
+
+		_, err := client.Get(context.Background(), "alpha", harbor.GetRequest{Path: "AGENTS.md"})
+		var apiErr *transport.APIError
+		if !errors.As(err, &apiErr) {
+			t.Fatalf("expected *APIError, got %T: %v", err, err)
+		}
+		if apiErr.StatusCode != http.StatusForbidden || apiErr.Code != "meta_file" {
+			t.Fatalf("got status=%d code=%q, want 403 meta_file", apiErr.StatusCode, apiErr.Code)
 		}
 	})
 }

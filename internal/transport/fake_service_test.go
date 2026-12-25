@@ -14,6 +14,7 @@ type fakeService struct {
 	listKBsFn func() []harbor.KBSummary
 	healthFn  func(ctx context.Context) harbor.HealthResult
 	reloadFn  func(ctx context.Context) (*harbor.ReloadReport, error)
+	getMetaFn func(ctx context.Context, kbName string) (harbor.GetMetaResult, error)
 	listFn    func(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	searchFn  func(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	getFn     func(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
@@ -51,11 +52,22 @@ func (f *fakeService) Reload(ctx context.Context) (*harbor.ReloadReport, error) 
 		return fn(ctx)
 	}
 	return &harbor.ReloadReport{
-		Added:     []string{},
-		Updated:   []string{},
-		Removed:   []string{},
-		Unchanged: []string{"docs"},
+		Added:               []string{},
+		Updated:             []string{},
+		Removed:             []string{},
+		Unchanged:           []string{"docs"},
+		ContentScopeChanged: []string{},
 	}, nil
+}
+
+func (f *fakeService) GetMeta(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+	f.mu.Lock()
+	fn := f.getMetaFn
+	f.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, kbName)
+	}
+	return harbor.GetMetaResult{KB: kbName, Files: []harbor.MetaFile{}}, nil
 }
 
 func (f *fakeService) List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error) {

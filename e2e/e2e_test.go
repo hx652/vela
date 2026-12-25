@@ -308,8 +308,8 @@ rerank:
 		t.Fatalf("mcp tools/list status=%d", status)
 	}
 	tools := toolsResp["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 5 {
-		t.Fatalf("expected 5 MCP tools, got %d", len(tools))
+	if len(tools) != 6 {
+		t.Fatalf("expected 6 MCP tools, got %d", len(tools))
 	}
 
 	// MCP list on alpha with sort=updated & limit=1 verifies slim ListItem, promoted dates, and total/count.
@@ -488,5 +488,193 @@ targets:
 	}
 	if _, err := os.Stat(betaDB); !os.IsNotExist(err) {
 		t.Fatalf("expected beta.db to be removed after reload, stat err=%v", err)
+	}
+}
+
+func TestEndToEndMetaFilesLifecycle(t *testing.T) {
+	velaBin := buildBinary(t, "./cmd/vela", "vela")
+
+	root := t.TempDir()
+	kbsDir := filepath.Join(root, "kbs")
+	kbA := filepath.Join(kbsDir, "alpha")
+	cfgDir := filepath.Join(root, "config")
+
+	writeFile(t, filepath.Join(kbA, "AGENTS.md"), "# Alpha Conventions\n\nRule tokenagentsonly.\n")
+	writeFile(t, filepath.Join(kbA, "rules", "guide.md"), "# Guide Rules\n\nGuide rule.\n")
+	writeFile(t, filepath.Join(kbA, "intro.md"), "# Intro\n\nLinks to [Extra](extra.md).\n")
+	writeFile(t, filepath.Join(kbA, "extra.md"), "# Extra Doc\n\nUnique tokenextra.\n")
+
+	kbsYAML := filepath.Join(cfgDir, "kbs.yaml")
+	writeFile(t, kbsYAML, `kbs:
+  - name: alpha
+    path: ../kbs/alpha
+    summary: Alpha KB with metadata
+    meta_files:
+      - AGENTS.md
+      - rules/guide.md
+`)
+
+	port := freePort(t)
+	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
+	serverYAML := filepath.Join(cfgDir, "server.yaml")
+	writeFile(t, serverYAML, fmt.Sprintf(`listen: "127.0.0.1:%d"
+index_dir: ../indexes
+kbs_file: ./kbs.yaml
+path_mappings:
+  - container_prefix: ../kbs
+    host_prefix: /host/kbs
+`, port))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srvCmd := exec.CommandContext(ctx, velaBin, "serve", "--config", serverYAML)
+	var srvLogs bytes.Buffer
+	srvCmd.Stdout = &srvLogs
+	srvCmd.Stderr = &srvLogs
+	if err := srvCmd.Start(); err != nil {
+		t.Fatalf("start vela serve: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = srvCmd.Process.Signal(syscall.SIGTERM)
+		_ = srvCmd.Wait()
+	})
+	waitHealthy(t, baseURL)
+
+	// 1. list_kbs (MCP & CLI) exposes meta_files in declaration order.
+	status, listKBsResp := mcpCall(t, baseURL, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "list_kbs"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("mcp list_kbs status=%d", status)
+	}
+	listKBsText := listKBsResp["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	if !strings.Contains(listKBsText, `"meta_files":["AGENTS.md","rules/guide.md"]`) {
+		t.Fatalf("expected meta_files in list_kbs, got: %s", listKBsText)
+	}
+
+	// 2. get_meta works before first sync, preserves declaration order, and maps host_path.
+	status, metaResp := mcpCall(t, baseURL, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      2,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "get_meta", "arguments": map[string]any{"kb": "alpha"}},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("mcp get_meta status=%d", status)
+	}
+	metaText := metaResp["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	var metaRes struct {
+		KB    string `json:"kb"`
+		Files []struct {
+			Path     string `json:"path"`
+			HostPath string `json:"host_path"`
+			Content  string `json:"content"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal([]byte(metaText), &metaRes); err != nil {
+		t.Fatalf("decode get_meta: %v (raw=%s)", err, metaText)
+	}
+	if len(metaRes.Files) != 2 ||
+		metaRes.Files[0].Path != "AGENTS.md" || metaRes.Files[0].HostPath != "/host/kbs/alpha/AGENTS.md" ||
+		metaRes.Files[1].Path != "rules/guide.md" {
+		t.Fatalf("unexpected get_meta result: %+v", metaRes)
+	}
+
+	// CLI vela meta works too.
+	metaCLIOut, stderr, err := runCLI(t, velaBin, "--addr", baseURL, "meta", "alpha")
+	if err != nil {
+		t.Fatalf("vela meta alpha failed: %v\nstderr=%s", err, stderr)
+	}
+	if !strings.Contains(metaCLIOut, "AGENTS.md") || !strings.Contains(metaCLIOut, "Rule tokenagentsonly.") {
+		t.Fatalf("unexpected vela meta output:\n%s", metaCLIOut)
+	}
+
+	// 3. get rejects declared metadata file guiding callers to get_meta.
+	status, getResp := mcpCall(t, baseURL, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      3,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "get", "arguments": map[string]any{"kb": "alpha", "path": "AGENTS.md"}},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("mcp get status=%d", status)
+	}
+	getResult := getResp["result"].(map[string]any)
+	getErrText := getResult["content"].([]any)[0].(map[string]any)["text"].(string)
+	if isErr, _ := getResult["isError"].(bool); !isErr || !strings.Contains(strings.ToLower(getErrText), "get_meta") {
+		t.Fatalf("expected isError=true guiding to get_meta, got: %v", getResult)
+	}
+
+	// 4. Initial sync indexes content docs (intro.md, extra.md) but excludes meta_files.
+	if _, stderr, err := runCLI(t, velaBin, "--addr", baseURL, "sync", "alpha"); err != nil {
+		t.Fatalf("vela sync alpha failed: %v\nstderr=%s", err, stderr)
+	}
+	listOut, stderr, err := runCLI(t, velaBin, "--addr", baseURL, "--json", "list", "alpha")
+	if err != nil {
+		t.Fatalf("vela list alpha failed: %v\nstderr=%s", err, stderr)
+	}
+	if strings.Contains(listOut, "AGENTS.md") || strings.Contains(listOut, "rules/guide.md") || !strings.Contains(listOut, "extra.md") {
+		t.Fatalf("unexpected initial list output: %s", listOut)
+	}
+	searchMetaOut, stderr, err := runCLI(t, velaBin, "--addr", baseURL, "--json", "search", "alpha", "tokenagentsonly")
+	if err != nil {
+		t.Fatalf("vela search tokenagentsonly failed: %v\nstderr=%s", err, stderr)
+	}
+	if strings.Contains(searchMetaOut, "AGENTS.md") {
+		t.Fatalf("metadata file should be excluded from search: %s", searchMetaOut)
+	}
+	searchExtraOut, stderr, err := runCLI(t, velaBin, "--addr", baseURL, "--json", "search", "alpha", "tokenextra")
+	if err != nil {
+		t.Fatalf("vela search tokenextra failed: %v\nstderr=%s", err, stderr)
+	}
+	if !strings.Contains(searchExtraOut, "extra.md") {
+		t.Fatalf("expected extra.md in search before promotion to meta_files: %s", searchExtraOut)
+	}
+
+	// 5. Promote extra.md into meta_files and run `vela reload --sync`.
+	writeFile(t, kbsYAML, `kbs:
+  - name: alpha
+    path: ../kbs/alpha
+    summary: Alpha KB with metadata
+    meta_files:
+      - AGENTS.md
+      - rules/guide.md
+      - extra.md
+`)
+	reloadOut, stderr, err := runCLI(t, velaBin, "--addr", baseURL, "--json", "reload", "--sync")
+	if err != nil {
+		t.Fatalf("vela reload --sync failed: %v\nstderr=%s\nlogs=%s", err, stderr, srvLogs.String())
+	}
+	if !strings.Contains(reloadOut, `"content_scope_changed"`) || !strings.Contains(reloadOut, `"alpha"`) {
+		t.Fatalf("expected alpha in content_scope_changed, got: %s", reloadOut)
+	}
+
+	// extra.md is now excluded from list, search, and intro.md outlinks, rejected by get, and returned by get_meta.
+	listOut, stderr, err = runCLI(t, velaBin, "--addr", baseURL, "--json", "list", "alpha")
+	if err != nil {
+		t.Fatalf("vela list after reload --sync failed: %v\nstderr=%s", err, stderr)
+	}
+	if strings.Contains(listOut, "extra.md") {
+		t.Fatalf("expected extra.md excluded from list after reload --sync: %s", listOut)
+	}
+	searchExtraOut, stderr, err = runCLI(t, velaBin, "--addr", baseURL, "--json", "search", "alpha", "tokenextra")
+	if err != nil {
+		t.Fatalf("vela search after reload --sync failed: %v\nstderr=%s", err, stderr)
+	}
+	if strings.Contains(searchExtraOut, "extra.md") {
+		t.Fatalf("expected extra.md excluded from search after reload --sync: %s", searchExtraOut)
+	}
+	if _, _, err := runCLI(t, velaBin, "--addr", baseURL, "get", "alpha", "extra.md"); err == nil {
+		t.Fatalf("expected vela get alpha extra.md to fail after promoting to meta_files")
+	}
+	metaCLIOut, stderr, err = runCLI(t, velaBin, "--addr", baseURL, "meta", "alpha")
+	if err != nil {
+		t.Fatalf("vela meta alpha after reload failed: %v\nstderr=%s", err, stderr)
+	}
+	if !strings.Contains(metaCLIOut, "extra.md") || !strings.Contains(metaCLIOut, "Unique tokenextra.") {
+		t.Fatalf("expected extra.md in vela meta after reload, got:\n%s", metaCLIOut)
 	}
 }
