@@ -234,7 +234,7 @@ func (h *Harbor) Search(ctx context.Context, kbName string, req SearchRequest) (
 // semantics for all other errors (ErrDocNotFound, ErrIgnored, ErrMetaTooLarge,
 // ErrInvalidMetaFile, ignore.ErrUnsupportedSyntax).
 func (h *Harbor) GetMeta(ctx context.Context, kbName string) (GetMetaResult, error) {
-	panic("not implemented: Harbor.GetMeta")
+	return h.impl.getMeta(ctx, kbName)
 }
 
 // Get reads a live Markdown document from disk for the named KB using the

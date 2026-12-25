@@ -19,6 +19,48 @@ type rosterEntry struct {
 	kb      *kb.KB
 	path    string
 	summary string
+	scope   kb.ContentScope
+}
+
+func cloneStrings(src []string) []string {
+	out := make([]string, len(src))
+	copy(out, src)
+	return out
+}
+
+func sameStringSlice(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func sameStringSet(a, b []string) bool {
+	if len(a) == 0 && len(b) == 0 {
+		return true
+	}
+	setA := make(map[string]struct{}, len(a))
+	for _, s := range a {
+		setA[s] = struct{}{}
+	}
+	setB := make(map[string]struct{}, len(b))
+	for _, s := range b {
+		setB[s] = struct{}{}
+	}
+	if len(setA) != len(setB) {
+		return false
+	}
+	for s := range setA {
+		if _, ok := setB[s]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 type roster struct {
@@ -50,6 +92,10 @@ type harborImpl struct {
 	// gate serializes Reload and Close while honoring caller ctx cancellation.
 	gate chan struct{}
 
+	// Protected by gate: monotonic publication generation (starts at 1 for New,
+	// increments on each successful Reload publication).
+	pubGen uint64
+
 	// Protected by gate: KBs whose Close or CloseAndRemove timed out and need retry.
 	// pendingRemovals is keyed by clean DB path to reserve the path until cleanup finishes.
 	pendingCloses   []*kb.KB
@@ -78,12 +124,15 @@ func newHarborImpl(serverCfg config.ServerConfig, inferClient infer.Client) (*ha
 
 	entries := make(map[string]rosterEntry, len(kbsCfg.KBs))
 	opened := make([]*kb.KB, 0, len(kbsCfg.KBs))
+	closeOpened := func() {
+		for _, okb := range opened {
+			_ = okb.Close(context.Background())
+		}
+	}
 	for _, e := range kbsCfg.KBs {
 		k, err := openKB(serverCfg, inferClient, e)
 		if err != nil {
-			for _, okb := range opened {
-				_ = okb.Close(context.Background())
-			}
+			closeOpened()
 			return nil, fmt.Errorf("harbor: open kb %q: %w", e.Name, err)
 		}
 		opened = append(opened, k)
@@ -91,6 +140,18 @@ func newHarborImpl(serverCfg config.ServerConfig, inferClient infer.Client) (*ha
 			kb:      k,
 			path:    e.Path,
 			summary: e.Summary,
+			scope: kb.ContentScope{
+				Generation: 1,
+				MetaFiles:  cloneStrings(e.MetaFiles),
+			},
+		}
+	}
+
+	for _, e := range kbsCfg.KBs {
+		entry := entries[e.Name]
+		if err := entry.kb.ValidateMeta(context.Background(), entry.scope); err != nil {
+			closeOpened()
+			return nil, fmt.Errorf("%w: kb %q: %w", ErrInvalidConfig, e.Name, err)
 		}
 	}
 
@@ -98,6 +159,7 @@ func newHarborImpl(serverCfg config.ServerConfig, inferClient infer.Client) (*ha
 		serverCfg:       serverCfg,
 		inferClient:     inferClient,
 		gate:            make(chan struct{}, 1),
+		pubGen:          1,
 		pendingRemovals: make(map[string]*kb.KB),
 	}
 	h.roster.Store(buildRoster(entries))
@@ -174,11 +236,12 @@ func (h *harborImpl) listKBs() []KBSummary {
 		entry := r.entries[name]
 		meta := entry.kb.Meta()
 		out = append(out, KBSummary{
-			Name:     meta.Name,
-			Summary:  entry.summary,
-			HostPath: meta.HostPath,
-			DocCount: meta.DocCount,
-			LastSync: meta.LastSync,
+			Name:      meta.Name,
+			Summary:   entry.summary,
+			HostPath:  meta.HostPath,
+			DocCount:  meta.DocCount,
+			LastSync:  meta.LastSync,
+			MetaFiles: cloneStrings(entry.scope.MetaFiles),
 		})
 	}
 	return out
@@ -234,11 +297,13 @@ func (h *harborImpl) reload(ctx context.Context) (*ReloadReport, error) {
 		}
 	}
 
+	nextGen := h.pubGen + 1
 	report := &ReloadReport{
-		Added:     []string{},
-		Updated:   []string{},
-		Removed:   []string{},
-		Unchanged: []string{},
+		Added:               []string{},
+		Updated:             []string{},
+		Removed:             []string{},
+		Unchanged:           []string{},
+		ContentScopeChanged: []string{},
 	}
 	newEntries := make(map[string]rosterEntry, len(kbsCfg.KBs))
 	type stagedKB struct {
@@ -247,17 +312,39 @@ func (h *harborImpl) reload(ctx context.Context) (*ReloadReport, error) {
 		existedBefore bool
 	}
 	staged := make([]stagedKB, 0)
+	rollbackStaged := func() {
+		for _, sk := range staged {
+			if !sk.existedBefore {
+				_ = sk.kb.CloseAndRemove(context.Background())
+			} else {
+				_ = sk.kb.Close(context.Background())
+			}
+		}
+	}
 
 	for _, ne := range kbsCfg.KBs {
 		if old, exists := cur.entries[ne.Name]; exists {
-			if old.summary == ne.Summary {
+			orderChanged := !sameStringSlice(old.scope.MetaFiles, ne.MetaFiles)
+			summaryChanged := old.summary != ne.Summary
+			if !summaryChanged && !orderChanged {
 				newEntries[ne.Name] = old
 				report.Unchanged = append(report.Unchanged, ne.Name)
 			} else {
+				scope := old.scope
+				if orderChanged {
+					scope = kb.ContentScope{
+						Generation: nextGen,
+						MetaFiles:  cloneStrings(ne.MetaFiles),
+					}
+					if !sameStringSet(old.scope.MetaFiles, ne.MetaFiles) {
+						report.ContentScopeChanged = append(report.ContentScopeChanged, ne.Name)
+					}
+				}
 				newEntries[ne.Name] = rosterEntry{
 					kb:      old.kb,
 					path:    old.path,
 					summary: ne.Summary,
+					scope:   scope,
 				}
 				report.Updated = append(report.Updated, ne.Name)
 			}
@@ -270,13 +357,7 @@ func (h *harborImpl) reload(ctx context.Context) (*ReloadReport, error) {
 
 		k, err := openKB(h.serverCfg, h.inferClient, ne)
 		if err != nil {
-			for _, sk := range staged {
-				if !sk.existedBefore {
-					_ = sk.kb.CloseAndRemove(context.Background())
-				} else {
-					_ = sk.kb.Close(context.Background())
-				}
-			}
+			rollbackStaged()
 			return nil, fmt.Errorf("harbor: open kb %q: %w", ne.Name, err)
 		}
 		staged = append(staged, stagedKB{
@@ -288,8 +369,29 @@ func (h *harborImpl) reload(ctx context.Context) (*ReloadReport, error) {
 			kb:      k,
 			path:    ne.Path,
 			summary: ne.Summary,
+			scope: kb.ContentScope{
+				Generation: nextGen,
+				MetaFiles:  cloneStrings(ne.MetaFiles),
+			},
 		}
 		report.Added = append(report.Added, ne.Name)
+	}
+
+	// Validate metadata files for every KB in the target roster (including
+	// unchanged KBs) before publishing.
+	if err := ctx.Err(); err != nil {
+		rollbackStaged()
+		return nil, err
+	}
+	for _, ne := range kbsCfg.KBs {
+		entry := newEntries[ne.Name]
+		if err := entry.kb.ValidateMeta(ctx, entry.scope); err != nil {
+			rollbackStaged()
+			if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
+				return nil, ctxErr
+			}
+			return nil, fmt.Errorf("%w: kb %q: %w", ErrInvalidConfig, ne.Name, err)
+		}
 	}
 
 	type removedKB struct {
@@ -311,8 +413,10 @@ func (h *harborImpl) reload(ctx context.Context) (*ReloadReport, error) {
 	sort.Strings(report.Updated)
 	sort.Strings(report.Removed)
 	sort.Strings(report.Unchanged)
+	sort.Strings(report.ContentScopeChanged)
 
 	// Publish new roster atomically before draining and removing delisted KBs.
+	h.pubGen = nextGen
 	h.roster.Store(buildRoster(newEntries))
 
 	var cleanupErrs []error
@@ -356,12 +460,24 @@ func (h *harborImpl) search(ctx context.Context, kbName string, req SearchReques
 	return res, nil
 }
 
+func (h *harborImpl) getMeta(ctx context.Context, kbName string) (GetMetaResult, error) {
+	entry, err := h.lookup(kbName)
+	if err != nil {
+		return GetMetaResult{}, err
+	}
+	res, err := entry.kb.GetMeta(ctx, entry.scope)
+	if err != nil {
+		return GetMetaResult{}, h.translateErr(err)
+	}
+	return res, nil
+}
+
 func (h *harborImpl) get(ctx context.Context, kbName string, req GetRequest) (GetResult, error) {
 	entry, err := h.lookup(kbName)
 	if err != nil {
 		return GetResult{}, err
 	}
-	res, err := entry.kb.Get(ctx, req, kb.ContentScope{})
+	res, err := entry.kb.Get(ctx, req, entry.scope)
 	if err != nil {
 		return GetResult{}, h.translateErr(err)
 	}
@@ -373,13 +489,14 @@ func (h *harborImpl) status(ctx context.Context, kbName string) (StatusResult, e
 	if err != nil {
 		return StatusResult{}, err
 	}
-	res, err := entry.kb.Status(ctx, kb.ContentScope{})
+	res, err := entry.kb.Status(ctx, entry.scope)
 	if err != nil {
 		return StatusResult{}, h.translateErr(err)
 	}
 	return StatusResult{
 		StatusResult: res,
 		Summary:      entry.summary,
+		MetaFiles:    cloneStrings(entry.scope.MetaFiles),
 	}, nil
 }
 
@@ -388,7 +505,7 @@ func (h *harborImpl) sync(ctx context.Context, kbName string, opts SyncOptions) 
 	if err != nil {
 		return SyncResult{}, err
 	}
-	res, err := entry.kb.Sync(ctx, opts, kb.ContentScope{})
+	res, err := entry.kb.Sync(ctx, opts, entry.scope)
 	if err != nil {
 		return SyncResult{}, h.translateErr(err)
 	}
