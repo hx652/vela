@@ -361,7 +361,7 @@ func (h *harborImpl) get(ctx context.Context, kbName string, req GetRequest) (Ge
 	if err != nil {
 		return GetResult{}, err
 	}
-	res, err := entry.kb.Get(ctx, req)
+	res, err := entry.kb.Get(ctx, req, kb.ContentScope{})
 	if err != nil {
 		return GetResult{}, h.translateErr(err)
 	}
@@ -373,7 +373,7 @@ func (h *harborImpl) status(ctx context.Context, kbName string) (StatusResult, e
 	if err != nil {
 		return StatusResult{}, err
 	}
-	res, err := entry.kb.Status(ctx)
+	res, err := entry.kb.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		return StatusResult{}, h.translateErr(err)
 	}
@@ -388,7 +388,7 @@ func (h *harborImpl) sync(ctx context.Context, kbName string, opts SyncOptions) 
 	if err != nil {
 		return SyncResult{}, err
 	}
-	res, err := entry.kb.Sync(ctx, opts)
+	res, err := entry.kb.Sync(ctx, opts, kb.ContentScope{})
 	if err != nil {
 		return SyncResult{}, h.translateErr(err)
 	}

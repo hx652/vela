@@ -40,7 +40,7 @@ type stagedUpsert struct {
 	parsed      markdown.ParsedDoc
 }
 
-func (e *engine) sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
+func (e *engine) sync(ctx context.Context, opts SyncOptions, _ ContentScope) (SyncResult, error) {
 	e.syncMu.Lock()
 	if e.syncClosed {
 		e.syncMu.Unlock()

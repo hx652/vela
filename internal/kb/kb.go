@@ -225,7 +225,7 @@ func (e *engine) search(ctx context.Context, req SearchRequest) (SearchResult, e
 	}, nil
 }
 
-func (e *engine) get(ctx context.Context, req GetRequest) (GetResult, error) {
+func (e *engine) get(ctx context.Context, req GetRequest, _ ContentScope) (GetResult, error) {
 	if !e.beginOp() {
 		return GetResult{}, ErrClosed
 	}
@@ -356,7 +356,7 @@ func (e *engine) get(ctx context.Context, req GetRequest) (GetResult, error) {
 	}, nil
 }
 
-func (e *engine) status(ctx context.Context) (StatusResult, error) {
+func (e *engine) status(ctx context.Context, _ ContentScope) (StatusResult, error) {
 	if !e.beginOp() {
 		return StatusResult{}, ErrClosed
 	}

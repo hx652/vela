@@ -29,6 +29,7 @@ type Service interface {
 	ListKBs() []harbor.KBSummary
 	Health(ctx context.Context) harbor.HealthResult
 	Reload(ctx context.Context) (*harbor.ReloadReport, error)
+	GetMeta(ctx context.Context, kbName string) (harbor.GetMetaResult, error)
 	List(ctx context.Context, kbName string, req harbor.ListRequest) (harbor.ListResult, error)
 	Search(ctx context.Context, kbName string, req harbor.SearchRequest) (harbor.SearchResult, error)
 	Get(ctx context.Context, kbName string, req harbor.GetRequest) (harbor.GetResult, error)
@@ -68,7 +69,7 @@ type Server struct {
 //
 // Exposed routes:
 //   - POST /mcp: strict read-only Streamable HTTP MCP endpoint registering
-//     exactly 5 tools (list_kbs, list, search, get, status). Supports
+//     exactly 6 tools (list_kbs, get_meta, list, search, get, status). Supports
 //     2025-03-26 / 2024-11-05 negotiation, returns 202 Accepted for
 //     notifications, implements ping, rejects unknown tool arguments,
 //     distinguishes JSON-RPC parse vs structure errors, and uses pointers for
@@ -77,20 +78,25 @@ type Server struct {
 //   - GET  /health                   -> 200 harbor.HealthResult
 //   - GET  /kbs                      -> 200 {"kbs": []harbor.KBSummary}
 //   - POST /reload                   -> 200 harbor.ReloadReport
+//   - GET  /kbs/{kb}/meta            -> 200 harbor.GetMetaResult
 //   - POST /kbs/{kb}/sync            -> optional JSON body harbor.SyncOptions -> 200 harbor.SyncResult
 //   - GET  /kbs/{kb}/status          -> 200 harbor.StatusResult
 //   - GET  /kbs/{kb}/list            -> optional query ?path=...&sort=...&limit=... -> 200 harbor.ListResult
 //   - POST /kbs/{kb}/search          -> JSON body harbor.SearchRequest -> 200 harbor.SearchResult
 //   - GET  /kbs/{kb}/get             -> query ?path=...&start_line=...&end_line=... -> 200 harbor.GetResult
 //
-// Plain HTTP error mapping (JSON body: APIError):
+// Plain HTTP error mapping (JSON body: APIError; ErrInvalidConfig takes
+// precedence over wrapped lower-layer errors such as ErrDocNotFound/ErrIgnored):
 //   - disallowed Origin                 -> 403 (code: "forbidden_origin")
 //   - request body read timeout         -> 408 (code: "request_timeout")
+//   - harbor.ErrInvalidConfig           -> 400 (code: "invalid_config")
 //   - harbor.ErrKBNotFound              -> 404 (code: "kb_not_found")
 //   - harbor.ErrDocNotFound             -> 404 (code: "doc_not_found")
+//   - harbor.ErrMetaFile                -> 403 (code: "meta_file")
+//   - harbor.ErrMetaTooLarge            -> 422 (code: "meta_too_large")
+//   - harbor.ErrInvalidMetaFile         -> 422 (code: "invalid_meta_file")
 //   - harbor.ErrIgnored                 -> 403 (code: "path_ignored")
 //   - harbor.ErrInvalidInput            -> 400 (code: "invalid_input")
-//   - harbor.ErrInvalidConfig           -> 400 (code: "invalid_config")
 //   - harbor.ErrUnsupportedIgnoreSyntax -> 400 (code: "invalid_ignore")
 //   - harbor.ErrEmbedFingerprintMismatch-> 409 (code: "fingerprint_mismatch")
 //   - harbor.ErrInferDisabled           -> 400 (code: "infer_disabled")
@@ -182,6 +188,11 @@ func (c *Client) ListKBs(ctx context.Context) ([]harbor.KBSummary, error) {
 //     transport error).
 func (c *Client) Reload(ctx context.Context) (*harbor.ReloadReport, error) {
 	return c.reload(ctx)
+}
+
+// GetMeta calls GET /kbs/{kbName}/meta.
+func (c *Client) GetMeta(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+	panic("not implemented: Client.GetMeta")
 }
 
 // Sync calls POST /kbs/{kbName}/sync with opts.

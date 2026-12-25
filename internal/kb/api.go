@@ -19,6 +19,10 @@ import (
 	"github.com/hx652/vela/internal/retrieval"
 )
 
+// MaxMetaBytes is the maximum combined raw byte size of all metadata files
+// declared for a single KB.
+const MaxMetaBytes = 256 << 10
+
 // Sentinel errors returned by KB operations.
 var (
 	// ErrClosed is returned when Sync or a lifecycle operation is invoked on a
@@ -26,22 +30,69 @@ var (
 	ErrClosed = errors.New("kb: closed")
 
 	// ErrDocNotFound is returned by Get when the requested document does not
-	// exist on disk or in the KB.
+	// exist on disk or in the KB, or by ValidateMeta/GetMeta when a declared
+	// metadata file does not exist on disk.
 	ErrDocNotFound = errors.New("kb: document not found")
 
 	// ErrIgnored is returned by Get when the requested path is excluded by
-	// .velaignore or built-in ignore rules.
+	// .velaignore or built-in ignore rules, or by ValidateMeta/GetMeta when a
+	// declared metadata file conflicts with .velaignore or built-in exclusions.
 	ErrIgnored = errors.New("kb: path is ignored")
 
 	// ErrInvalidInput is returned for invalid paths (empty, absolute, escaping
 	// root, non-.md, Windows drive prefix) or invalid line ranges / limits.
 	ErrInvalidInput = errors.New("kb: invalid input")
 
+	// ErrMetaFile is returned by Get when the requested path (or its resolved
+	// in-root symlink target) is declared as a KB metadata file.
+	ErrMetaFile = errors.New("kb: metadata file; use get_meta")
+
+	// ErrMetaTooLarge is returned by ValidateMeta and GetMeta when the combined
+	// raw byte size of declared metadata files exceeds MaxMetaBytes.
+	ErrMetaTooLarge = errors.New("kb: metadata files exceed size limit")
+
+	// ErrInvalidMetaFile is returned by ValidateMeta and GetMeta when a declared
+	// metadata file is not a regular non-symlink Markdown file (including
+	// traversing a symlink directory component) or is not valid UTF-8.
+	ErrInvalidMetaFile = errors.New("kb: invalid metadata file")
+
 	// ErrEmbedFingerprintMismatch is returned by Search when embedding is
 	// enabled, the KB is non-empty, and the snapshot's embedding fingerprint
 	// does not match the active infer.Client (caller must run sync first).
 	ErrEmbedFingerprintMismatch = errors.New("kb: embedding fingerprint mismatch; sync required")
 )
+
+// ContentScope describes the manifest-defined content boundary for one KB.
+// It is pure data containing no filesystem or runtime state.
+//
+// Generation is monotonically increasing for successive declarations of the
+// same KB instance (equal generations must describe identical ordered
+// MetaFiles). The zero value represents no declared metadata files at
+// generation 0.
+//
+// MetaFiles contains canonical KB-relative Markdown paths in declaration
+// order. Callers must treat the slice and its backing array as immutable.
+type ContentScope struct {
+	Generation uint64
+	MetaFiles  []string
+}
+
+// MetaFile describes one live-read metadata/convention file returned by GetMeta.
+type MetaFile struct {
+	// Path is the declared canonical KB-relative path.
+	Path string `json:"path"`
+	// HostPath is populated when host path prefix mapping is configured;
+	// omitted otherwise (never populated with container paths).
+	HostPath string `json:"host_path,omitempty"`
+	// Content is the raw valid UTF-8 file text.
+	Content string `json:"content"`
+}
+
+// GetMetaResult is returned by KB.GetMeta.
+type GetMetaResult struct {
+	KB    string     `json:"kb"`
+	Files []MetaFile `json:"files"`
+}
 
 // Meta is the KB-owned lightweight descriptor returned by KB.Meta.
 type Meta struct {
@@ -280,15 +331,65 @@ func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error
 	return k.eng.search(ctx, req)
 }
 
-// Get reads a Markdown document from disk (respecting .velaignore and root
-// confinement), slices requested lines using markdown.SplitLines, attaches
-// snapshot inlinks/outlinks, and extracts local attachments with host path
-// mapping and live os.Stat existence checks.
+// ValidateMeta verifies that every file declared in scope.MetaFiles is
+// currently readable as a valid KB metadata file on disk.
 //
 // Behavior:
-//   - Readable non-ignored .md files on disk succeed even if not yet indexed
-//     in the snapshot (with Stale=true, Title derived via markdown.Parse, and
-//     empty Inlinks/Outlinks).
+//   - If len(scope.MetaFiles) == 0, returns nil immediately without parsing
+//     .velaignore or touching disk (except checking closed/ctx state).
+//   - For each declared path, verifies it is a valid canonical KB-relative .md
+//     path, exists inside the KB root as a regular non-symlink file (with no
+//     symlink directory components), is not excluded by built-in rules or
+//     .velaignore, is valid UTF-8, and that the combined raw byte size across
+//     all declared files is <= MaxMetaBytes.
+//   - Purely side-effect-free: does NOT modify SQLite, Snapshot, or the Sync
+//     scheduler's latest accepted scope.
+//   - Safe for concurrent use.
+//
+// Failure:
+//   - Returns ErrClosed if KB is closed.
+//   - Returns ctx.Err() if ctx is cancelled.
+//   - Returns ErrInvalidInput if a path in scope.MetaFiles is malformed.
+//   - Returns ErrDocNotFound if a declared file does not exist on disk.
+//   - Returns ErrIgnored if a declared file matches built-in exclusions or .velaignore.
+//   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
+//   - Returns ErrInvalidMetaFile if a declared file is a symlink, traverses a
+//     symlink directory, is not a regular file, or contains invalid UTF-8.
+//   - Returns ErrMetaTooLarge if combined raw bytes exceed MaxMetaBytes.
+//   - File-scoped errors include the KB-relative path and support errors.Is.
+func (k *KB) ValidateMeta(ctx context.Context, scope ContentScope) error {
+	panic("not implemented: KB.ValidateMeta")
+}
+
+// GetMeta reads all metadata/convention files declared in scope.MetaFiles
+// directly from disk in declaration order.
+//
+// Behavior:
+//   - Always returns a non-nil Files slice (empty when scope.MetaFiles is empty).
+//   - Reads live raw UTF-8 file contents without parsing frontmatter, generating
+//     summaries, attaching links, consulting Snapshot/SQLite, or calling
+//     inference services. Works even before the first Sync.
+//   - Populates MetaFile.HostPath when HostRootPath is configured.
+//   - All-or-nothing: if any declared file fails validation or reading, returns
+//     an error without partial results.
+//   - Uses the exact same validation checks and error semantics as ValidateMeta.
+//   - Safe for concurrent use.
+func (k *KB) GetMeta(ctx context.Context, scope ContentScope) (GetMetaResult, error) {
+	panic("not implemented: KB.GetMeta")
+}
+
+// Get reads a Markdown document from disk (respecting scope.MetaFiles,
+// .velaignore, and root confinement), slices requested lines using
+// markdown.SplitLines, attaches snapshot inlinks/outlinks, and extracts local
+// attachments with host path mapping and live os.Stat existence checks.
+//
+// Behavior:
+//   - Rejects any requested path whose canonical path or resolved in-root
+//     symlink target is listed in scope.MetaFiles with ErrMetaFile (regardless
+//     of whether the document still exists in an older Snapshot).
+//   - Readable non-ignored, non-metadata .md files on disk succeed even if not
+//     yet indexed in the snapshot (with Stale=true, Title derived via
+//     markdown.Parse, and empty Inlinks/Outlinks).
 //   - Stale is true iff the document is absent from the captured snapshot OR
 //     its raw-content SHA-256 differs from the snapshot's Document.ContentHash.
 //   - When StartLine is nil it defaults to 1; when EndLine is nil it defaults
@@ -303,18 +404,25 @@ func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error
 //   - Returns ErrInvalidInput for invalid paths, symlinks resolving to
 //     non-.md targets, or invalid line ranges (StartLine <= 0, EndLine <= 0,
 //     StartLine > EndLine, or StartLine > TotalLines on non-empty files).
+//   - Returns ErrMetaFile if path (or its resolved in-root symlink target)
+//     belongs to scope.MetaFiles.
 //   - Returns ErrIgnored if path (or its resolved in-root symlink target)
 //     matches .velaignore or built-in exclusions.
 //   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
 //   - Returns ErrDocNotFound if the file does not exist on disk.
-func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
-	return k.eng.get(ctx, req)
+func (k *KB) Get(ctx context.Context, req GetRequest, scope ContentScope) (GetResult, error) {
+	return k.eng.get(ctx, req, scope)
 }
 
-// Status reports index counts, lightweight stat-based pending disk changes,
-// capability flags, and live inference health.
+// Status reports index counts, lightweight stat-based pending disk changes
+// under scope, capability flags, and live inference health.
 //
 // Behavior:
+//   - DocCount, ChunkCount, and LinkCount reflect the currently published Snapshot.
+//   - Pending is computed against disk content files under scope and .velaignore:
+//     indexed documents now listed in scope.MetaFiles count toward Pending.Deleted;
+//     documents removed from scope.MetaFiles and present on disk count toward
+//     Pending.Added; edits to declared metadata files do not produce pending changes.
 //   - EmbedFingerprintMatch is true when embedding is disabled, or DocCount==0,
 //     or snap.Meta().EmbedFingerprint == infer.VectorFingerprint().
 //   - Safe for concurrent use.
@@ -322,18 +430,31 @@ func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
 // Failure:
 //   - Returns ErrClosed if KB is closed.
 //   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
-func (k *KB) Status(ctx context.Context) (StatusResult, error) {
-	return k.eng.status(ctx)
+func (k *KB) Status(ctx context.Context, scope ContentScope) (StatusResult, error) {
+	return k.eng.status(ctx, scope)
 }
 
-// Sync runs or schedules an incremental (or Full) synchronization round.
+// Sync runs or schedules an incremental (or Full) synchronization round under
+// scope.
 //
 // Behavior:
 //   - Single-writer per KB with coalescing and strict no-piggybacking: a call
 //     arriving while a round is already running waits for a subsequent round so
 //     changes persisted before the call are guaranteed to be observed.
+//   - Content scope & monotonic generation invariants:
+//     * Each sync round captures a fixed scope at round start and excludes all
+//       paths (and symlinks resolving to targets) in roundScope.MetaFiles from
+//       content indexing; previously indexed documents now in MetaFiles are
+//       deleted from SQLite and the published Snapshot.
+//     * The scheduler remembers the highest accepted ContentScope.Generation
+//       (and its MetaFiles) across sync rounds. A late-arriving request with a
+//       lower generation is upgraded to the highest accepted scope so the
+//       content boundary never regresses after a newer scope has been accepted.
+//     * An accepted higher generation is never rolled back if its waiter
+//       cancels or if a sync round fails.
 //   - Option merging: if any waiter coalesced into a pending round requests
-//     Full: true, that pending round is upgraded to Full: true.
+//     Full: true, that pending round is upgraded to Full: true (independent of
+//     generation ordering).
 //   - Waiter cancellation: if one of multiple waiters cancels ctx, it returns
 //     ctx.Err() promptly without aborting the round; the round cancels only
 //     when all waiters cancel (or Close is called).
@@ -354,19 +475,19 @@ func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 //     context.Background(). If reload still fails, Sync marks the KB as needing
 //     snapshot publication and returns an error; the next Sync retries
 //     publication even when the disk diff is empty.
-//   - Safe for concurrent use.
-//
 //   - Symlink handling during disk scans (shared by Sync and Status): skips
-//     broken symlinks and symlinks resolving to ignored or non-.md targets, and
-//     aborts with an error on symlinks that escape the KB root or form loops.
+//     broken symlinks and symlinks resolving to ignored, metadata, or non-.md
+//     targets, and aborts with an error on symlinks that escape the KB root or
+//     form loops.
+//   - Safe for concurrent use.
 //
 // Failure:
 //   - Returns ErrClosed if KB is closed before or while waiting.
 //   - Returns ctx.Err() if this caller's context is cancelled.
 //   - Returns an error on non-ErrNotExist disk I/O errors, malformed
 //     .velaignore, inference failure, or SQLite/snapshot failure.
-func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
-	return k.eng.sync(ctx, opts)
+func (k *KB) Sync(ctx context.Context, opts SyncOptions, scope ContentScope) (SyncResult, error) {
+	return k.eng.sync(ctx, opts, scope)
 }
 
 // Close stops accepting new operations, cancels any running or queued Sync
