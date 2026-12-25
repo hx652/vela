@@ -141,15 +141,16 @@ func LoadServer(path string) (ServerConfig, error) {
 //     and trailing YAML documents fail-fast.
 //   - Enforces unique KB names (matching ^[A-Za-z0-9_-]+$), unique resolved
 //     directory paths, and non-empty trimmed summaries.
-//   - Validates optional MetaFiles per entry (omitted or `[]` yields an empty
-//     non-nil slice): each entry must be a canonical KB-relative Markdown path
-//     using '/' separators (not relative to kbs.yaml). Rejects empty or
+//   - Validates optional MetaFiles per entry (omitted, null, or `[]` yields an
+//     empty non-nil slice): each entry must be a canonical KB-relative Markdown
+//     path using '/' separators (not relative to kbs.yaml). Rejects empty or
 //     whitespace-padded strings, absolute paths, Windows drive prefixes,
 //     backslashes, empty segments, '.' or '..' segments, non-canonical forms
-//     (e.g. "./AGENTS.md" or "a//b.md"), glob characters ('*', '?', '['),
-//     non-.md extensions, and duplicate paths within the same KB. Paths are
-//     never silently trimmed or rewritten. Filesystem existence, symlink,
-//     .velaignore, UTF-8, and combined size checks are performed by internal/kb.
+//     (e.g. "./AGENTS.md" or "a//b.md"), glob characters ('*', '?', '[', ']'),
+//     non-.md extensions (case-insensitive check on ".md"), and exact duplicate
+//     paths within the same KB. Paths are never silently trimmed or rewritten.
+//     Filesystem existence, symlink, .velaignore, UTF-8, and combined size
+//     checks are performed by internal/kb.
 //   - Only an explicit empty list (`kbs: []`) is allowed as an empty roster.
 //
 // Failure:

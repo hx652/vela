@@ -72,8 +72,13 @@ type Server struct {
 //     exactly 6 tools (list_kbs, get_meta, list, search, get, status). Supports
 //     2025-03-26 / 2024-11-05 negotiation, returns 202 Accepted for
 //     notifications, implements ping, rejects unknown tool arguments,
-//     distinguishes JSON-RPC parse vs structure errors, and uses pointers for
-//     optional integer arguments (0 != omitted).
+//     distinguishes JSON-RPC parse vs structure errors (-32602 for invalid tool
+//     arguments), returns domain errors as tool results with isError: true, and
+//     uses pointers for optional integer arguments (0 != omitted).
+//     Tool `get_meta` takes {"kb": "<string>"} (required, additionalProperties:
+//     false) and returns harbor.GetMetaResult JSON in content[0].text (with
+//     files: [] when empty). Tool descriptions on list_kbs, get_meta, list,
+//     search, and get guide agents to read get_meta before working with a KB.
 //     GET /mcp returns 405 Method Not Allowed (stateless Streamable HTTP).
 //   - GET  /health                   -> 200 harbor.HealthResult
 //   - GET  /kbs                      -> 200 {"kbs": []harbor.KBSummary}
@@ -184,8 +189,9 @@ func (c *Client) ListKBs(ctx context.Context) ([]harbor.KBSummary, error) {
 //   - (non-nil, *APIError): the server published the new roster before
 //     encountering a post-publication cleanup error; the returned report
 //     contains the applied diff.
-//   - (nil, err): nothing was published (validation/staging failure or
-//     transport error).
+//   - (nil, *APIError): the server rejected the reload before publishing.
+//   - (nil, other err): transport, timeout, or response-decode error; server
+//     publication state is unknown.
 func (c *Client) Reload(ctx context.Context) (*harbor.ReloadReport, error) {
 	return c.reload(ctx)
 }

@@ -172,8 +172,18 @@ func (h *Harbor) Health(ctx context.Context) HealthResult {
 //   - Validates declared MetaFiles on EVERY KB in the target roster (including
 //     existing unchanged KBs) via KB.ValidateMeta before publishing. Any
 //     metadata validation failure rejects the entire reload, rolls back newly
-//     staged KBs, and returns (nil, err) wrapping ErrInvalidConfig (preserving
-//     ctx.Err() on cancellation).
+//     staged KBs, and returns (nil, err) wrapping both ErrInvalidConfig and the
+//     underlying kb sentinel (including KB name and relative path). If ctx is
+//     cancelled during validation, returns (nil, ctx.Err()) directly without
+//     wrapping ErrInvalidConfig.
+//   - Post-reload visibility (Reload never triggers Sync):
+//     * Immediate: ListKBs, Status.MetaFiles, Status.Pending, GetMeta, and
+//       Get's ErrMetaFile guard reflect the new roster immediately.
+//     * Deferred until next Sync: List, Search, DocCount/ChunkCount/LinkCount,
+//       and Get Inlinks/Outlinks continue reflecting the previous Snapshot
+//       (and an in-flight Sync started before Reload may still publish its
+//       captured scope). Callers wanting the updated content boundary reflected
+//       in search/list should run Sync on Added and ContentScopeChanged KBs.
 //   - Diff semantics:
 //     * Unchanged (same name, path, summary, ordered meta_files): kept in place
 //       reusing its existing ContentScope.
@@ -220,7 +230,9 @@ func (h *Harbor) Search(ctx context.Context, kbName string, req SearchRequest) (
 // named KB using the ContentScope captured from the same immutable roster lookup.
 //
 // Translates kb.ErrClosed (from concurrent removal) to ErrKBNotFound; returns
-// ErrClosed if Harbor itself is closed.
+// ErrClosed if Harbor itself is closed; preserves underlying errors.Is
+// semantics for all other errors (ErrDocNotFound, ErrIgnored, ErrMetaTooLarge,
+// ErrInvalidMetaFile, ignore.ErrUnsupportedSyntax).
 func (h *Harbor) GetMeta(ctx context.Context, kbName string) (GetMetaResult, error) {
 	panic("not implemented: Harbor.GetMeta")
 }

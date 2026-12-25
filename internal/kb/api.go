@@ -67,11 +67,19 @@ var (
 //
 // Generation is monotonically increasing for successive declarations of the
 // same KB instance (equal generations must describe identical ordered
-// MetaFiles). The zero value represents no declared metadata files at
-// generation 0.
+// MetaFiles; empty and nil MetaFiles are equivalent). The zero value
+// represents no declared metadata files at generation 0 (direct callers/tests
+// may also pass Generation 0 with non-empty MetaFiles).
 //
-// MetaFiles contains canonical KB-relative Markdown paths in declaration
-// order. Callers must treat the slice and its backing array as immutable.
+// Method semantics:
+//   - ValidateMeta, GetMeta, Get, and Status strictly evaluate the caller's
+//     passed scope without consulting the Sync scheduler's remembered scope.
+//   - Only Sync remembers and enforces monotonic Generation upgrades across
+//     rounds.
+//
+// MetaFiles contains unique, canonical KB-relative Markdown paths in
+// declaration order. Callers must treat the slice and its backing array as
+// immutable.
 type ContentScope struct {
 	Generation uint64
 	MetaFiles  []string
@@ -337,25 +345,23 @@ func (k *KB) Search(ctx context.Context, req SearchRequest) (SearchResult, error
 // Behavior:
 //   - If len(scope.MetaFiles) == 0, returns nil immediately without parsing
 //     .velaignore or touching disk (except checking closed/ctx state).
-//   - For each declared path, verifies it is a valid canonical KB-relative .md
-//     path, exists inside the KB root as a regular non-symlink file (with no
-//     symlink directory components), is not excluded by built-in rules or
-//     .velaignore, is valid UTF-8, and that the combined raw byte size across
-//     all declared files is <= MaxMetaBytes.
+//   - Evaluates scope.MetaFiles in declaration order (fail-fast on the first
+//     error). For each path, checks in order:
+//     1. Path syntax (canonical KB-relative .md path, no duplicates) -> ErrInvalidInput.
+//     2. Built-in exclusions (.git/, hidden dot-prefixed dirs/files, .velaignore)
+//        and .velaignore rules -> ErrIgnored (or ignore.ErrUnsupportedSyntax).
+//     3. No symlink directory components and target is a regular non-symlink
+//        file inside KB root -> ErrDocNotFound if missing, ErrInvalidMetaFile
+//        if symlink/non-regular, or wrapped OS I/O error on permission/read failure.
+//     4. Combined raw byte size across files <= MaxMetaBytes -> ErrMetaTooLarge
+//        (naming the path that exceeded the limit).
+//     5. Raw bytes are valid UTF-8 -> ErrInvalidMetaFile.
 //   - Purely side-effect-free: does NOT modify SQLite, Snapshot, or the Sync
 //     scheduler's latest accepted scope.
 //   - Safe for concurrent use.
 //
 // Failure:
-//   - Returns ErrClosed if KB is closed.
-//   - Returns ctx.Err() if ctx is cancelled.
-//   - Returns ErrInvalidInput if a path in scope.MetaFiles is malformed.
-//   - Returns ErrDocNotFound if a declared file does not exist on disk.
-//   - Returns ErrIgnored if a declared file matches built-in exclusions or .velaignore.
-//   - Returns ignore.ErrUnsupportedSyntax if .velaignore has invalid syntax.
-//   - Returns ErrInvalidMetaFile if a declared file is a symlink, traverses a
-//     symlink directory, is not a regular file, or contains invalid UTF-8.
-//   - Returns ErrMetaTooLarge if combined raw bytes exceed MaxMetaBytes.
+//   - Returns ErrClosed if KB is closed; ctx.Err() if ctx is cancelled.
 //   - File-scoped errors include the KB-relative path and support errors.Is.
 func (k *KB) ValidateMeta(ctx context.Context, scope ContentScope) error {
 	panic("not implemented: KB.ValidateMeta")
@@ -365,14 +371,15 @@ func (k *KB) ValidateMeta(ctx context.Context, scope ContentScope) error {
 // directly from disk in declaration order.
 //
 // Behavior:
-//   - Always returns a non-nil Files slice (empty when scope.MetaFiles is empty).
+//   - On success, always returns a non-nil Files slice (empty when
+//     scope.MetaFiles is empty). On error, returns zero GetMetaResult{}.
 //   - Reads live raw UTF-8 file contents without parsing frontmatter, generating
 //     summaries, attaching links, consulting Snapshot/SQLite, or calling
-//     inference services. Works even before the first Sync.
+//     inference services. Works even before the first Sync. Does not promise
+//     cross-file transactional snapshots across concurrent disk edits.
 //   - Populates MetaFile.HostPath when HostRootPath is configured.
-//   - All-or-nothing: if any declared file fails validation or reading, returns
-//     an error without partial results.
-//   - Uses the exact same validation checks and error semantics as ValidateMeta.
+//   - All-or-nothing: uses the exact same checks, fail-fast order, and error
+//     semantics as ValidateMeta.
 //   - Safe for concurrent use.
 func (k *KB) GetMeta(ctx context.Context, scope ContentScope) (GetMetaResult, error) {
 	panic("not implemented: KB.GetMeta")
@@ -384,12 +391,17 @@ func (k *KB) GetMeta(ctx context.Context, scope ContentScope) (GetMetaResult, er
 // attachments with host path mapping and live os.Stat existence checks.
 //
 // Behavior:
-//   - Rejects any requested path whose canonical path or resolved in-root
-//     symlink target is listed in scope.MetaFiles with ErrMetaFile (regardless
-//     of whether the document still exists in an older Snapshot).
+//   - Error check priority: closed/ctx -> path & line-range syntax
+//     (ErrInvalidInput) -> normalized path in scope.MetaFiles (ErrMetaFile,
+//     even if deleted on disk) -> .velaignore & symlink resolution (a symlink
+//     resolving to a target in scope.MetaFiles also returns ErrMetaFile) ->
+//     disk existence (ErrDocNotFound).
 //   - Readable non-ignored, non-metadata .md files on disk succeed even if not
 //     yet indexed in the snapshot (with Stale=true, Title derived via
 //     markdown.Parse, and empty Inlinks/Outlinks).
+//   - Inlinks/Outlinks come from the currently published Snapshot: links to/from
+//     a newly declared metadata file disappear once the next Sync deletes that
+//     document from the Snapshot.
 //   - Stale is true iff the document is absent from the captured snapshot OR
 //     its raw-content SHA-256 differs from the snapshot's Document.ContentHash.
 //   - When StartLine is nil it defaults to 1; when EndLine is nil it defaults
@@ -419,10 +431,12 @@ func (k *KB) Get(ctx context.Context, req GetRequest, scope ContentScope) (GetRe
 //
 // Behavior:
 //   - DocCount, ChunkCount, and LinkCount reflect the currently published Snapshot.
-//   - Pending is computed against disk content files under scope and .velaignore:
-//     indexed documents now listed in scope.MetaFiles count toward Pending.Deleted;
-//     documents removed from scope.MetaFiles and present on disk count toward
-//     Pending.Added; edits to declared metadata files do not produce pending changes.
+//   - Pending is purely the diff between the currently indexable disk content
+//     files (under scope and .velaignore) and the currently published Snapshot,
+//     independent of reload history: indexed documents now in scope.MetaFiles
+//     count toward Pending.Deleted; non-indexed content files on disk count
+//     toward Pending.Added; edits to declared metadata files do not produce
+//     pending changes. Status does not re-validate metadata file readability.
 //   - EmbedFingerprintMatch is true when embedding is disabled, or DocCount==0,
 //     or snap.Meta().EmbedFingerprint == infer.VectorFingerprint().
 //   - Safe for concurrent use.
@@ -442,16 +456,18 @@ func (k *KB) Status(ctx context.Context, scope ContentScope) (StatusResult, erro
 //     arriving while a round is already running waits for a subsequent round so
 //     changes persisted before the call are guaranteed to be observed.
 //   - Content scope & monotonic generation invariants:
-//     * Each sync round captures a fixed scope at round start and excludes all
-//       paths (and symlinks resolving to targets) in roundScope.MetaFiles from
-//       content indexing; previously indexed documents now in MetaFiles are
-//       deleted from SQLite and the published Snapshot.
-//     * The scheduler remembers the highest accepted ContentScope.Generation
-//       (and its MetaFiles) across sync rounds. A late-arriving request with a
-//       lower generation is upgraded to the highest accepted scope so the
-//       content boundary never regresses after a newer scope has been accepted.
-//     * An accepted higher generation is never rolled back if its waiter
-//       cancels or if a sync round fails.
+//     * Each sync round captures a fixed roundScope at round start and excludes
+//       all paths (and symlinks resolving to targets) in roundScope.MetaFiles
+//       from content indexing without re-validating metadata readability;
+//       previously indexed documents now in MetaFiles are deleted from SQLite
+//       (counted in SyncResult.Deleted) and the published Snapshot.
+//     * A round already running before a newer generation is accepted finishes
+//       and publishes under its captured roundScope; all subsequent rounds use
+//       the highest accepted generation.
+//     * Requests whose ctx is already cancelled before entering the scheduler
+//       return ctx.Err() without advancing the highest accepted generation.
+//     * Once accepted into the scheduler, a higher generation is never rolled
+//       back if its waiter cancels or if a sync round fails.
 //   - Option merging: if any waiter coalesced into a pending round requests
 //     Full: true, that pending round is upgraded to Full: true (independent of
 //     generation ordering).
