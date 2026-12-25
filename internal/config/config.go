@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"os"
+	stdpath "path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -220,9 +221,78 @@ func loadKBs(path string) (KBsConfig, error) {
 		}
 		seenPaths[resolved] = struct{}{}
 		entry.Path = resolved
+
+		// Input validation: optional meta_files.
+		metaFiles, err := validateMetaFiles(i, entry.Name, entry.MetaFiles)
+		if err != nil {
+			return KBsConfig{}, err
+		}
+		entry.MetaFiles = metaFiles
 	}
 
 	return cfg, nil
+}
+
+func validateMetaFiles(kbIdx int, kbName string, files []string) ([]string, error) {
+	if len(files) == 0 {
+		return []string{}, nil
+	}
+	seen := make(map[string]struct{}, len(files))
+	for j, p := range files {
+		if err := validateMetaFilePath(p); err != nil {
+			return nil, fmt.Errorf("%w: kbs[%d] (%s) meta_files[%d] %q: %v", ErrInvalidConfig, kbIdx, kbName, j, p, err)
+		}
+		if _, dup := seen[p]; dup {
+			return nil, fmt.Errorf("%w: kbs[%d] (%s) meta_files[%d] %q is a duplicate path", ErrInvalidConfig, kbIdx, kbName, j, p)
+		}
+		seen[p] = struct{}{}
+	}
+	return files, nil
+}
+
+// Input validation: canonical KB-relative .md path without trimming or rewriting.
+func validateMetaFilePath(p string) error {
+	if p == "" {
+		return errors.New("path must not be empty")
+	}
+	if strings.TrimSpace(p) != p {
+		return errors.New("path must not have leading or trailing whitespace")
+	}
+	if strings.ContainsRune(p, '\\') {
+		return errors.New(`path must use '/' separators, not '\'`)
+	}
+	if strings.HasPrefix(p, "/") {
+		return errors.New("path must be relative, not absolute")
+	}
+	if hasWindowsDrivePrefix(p) {
+		return errors.New("path must not have a Windows drive prefix")
+	}
+	if strings.ContainsAny(p, "*?[]") {
+		return errors.New("path must not contain glob characters")
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "" {
+			return errors.New("path must not contain empty segments")
+		}
+		if seg == "." || seg == ".." {
+			return errors.New("path must not contain '.' or '..' segments")
+		}
+	}
+	if stdpath.Clean(p) != p {
+		return errors.New("path must be in canonical form")
+	}
+	if !strings.EqualFold(stdpath.Ext(p), ".md") {
+		return errors.New("path must have a .md extension")
+	}
+	return nil
+}
+
+func hasWindowsDrivePrefix(p string) bool {
+	if len(p) < 2 || p[1] != ':' {
+		return false
+	}
+	c := p[0]
+	return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
 }
 
 func mapToHostPath(mappings []PathMapping, containerPath string) (string, bool) {
