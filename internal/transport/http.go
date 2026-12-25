@@ -45,13 +45,27 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {
 	}
 	if report == nil {
 		report = &harbor.ReloadReport{
-			Added:     []string{},
-			Updated:   []string{},
-			Removed:   []string{},
-			Unchanged: []string{},
+			Added:               []string{},
+			Updated:             []string{},
+			Removed:             []string{},
+			Unchanged:           []string{},
+			ContentScopeChanged: []string{},
 		}
 	}
 	writeJSON(w, http.StatusOK, report)
+}
+
+func (s *Server) handleGetMeta(w http.ResponseWriter, r *http.Request) {
+	kb := r.PathValue("kb")
+	res, err := s.svc.GetMeta(r.Context(), kb)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	if res.Files == nil {
+		res.Files = []harbor.MetaFile{}
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
@@ -273,16 +287,22 @@ func mapServiceError(err error) APIError {
 	switch {
 	case errors.As(err, &maxErr):
 		return APIError{StatusCode: http.StatusRequestEntityTooLarge, Code: "body_too_large", Message: err.Error()}
+	case errors.Is(err, harbor.ErrInvalidConfig):
+		return APIError{StatusCode: http.StatusBadRequest, Code: "invalid_config", Message: err.Error()}
 	case errors.Is(err, harbor.ErrKBNotFound):
 		return APIError{StatusCode: http.StatusNotFound, Code: "kb_not_found", Message: err.Error()}
 	case errors.Is(err, harbor.ErrDocNotFound):
 		return APIError{StatusCode: http.StatusNotFound, Code: "doc_not_found", Message: err.Error()}
+	case errors.Is(err, harbor.ErrMetaFile):
+		return APIError{StatusCode: http.StatusForbidden, Code: "meta_file", Message: err.Error()}
+	case errors.Is(err, harbor.ErrMetaTooLarge):
+		return APIError{StatusCode: http.StatusUnprocessableEntity, Code: "meta_too_large", Message: err.Error()}
+	case errors.Is(err, harbor.ErrInvalidMetaFile):
+		return APIError{StatusCode: http.StatusUnprocessableEntity, Code: "invalid_meta_file", Message: err.Error()}
 	case errors.Is(err, harbor.ErrIgnored):
 		return APIError{StatusCode: http.StatusForbidden, Code: "path_ignored", Message: err.Error()}
 	case errors.Is(err, harbor.ErrInvalidInput):
 		return APIError{StatusCode: http.StatusBadRequest, Code: "invalid_input", Message: err.Error()}
-	case errors.Is(err, harbor.ErrInvalidConfig):
-		return APIError{StatusCode: http.StatusBadRequest, Code: "invalid_config", Message: err.Error()}
 	case errors.Is(err, harbor.ErrUnsupportedIgnoreSyntax):
 		return APIError{StatusCode: http.StatusBadRequest, Code: "invalid_ignore", Message: err.Error()}
 	case errors.Is(err, harbor.ErrEmbedFingerprintMismatch):

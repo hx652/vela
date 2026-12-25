@@ -198,7 +198,7 @@ func (c *Client) Reload(ctx context.Context) (*harbor.ReloadReport, error) {
 
 // GetMeta calls GET /kbs/{kbName}/meta.
 func (c *Client) GetMeta(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
-	panic("not implemented: Client.GetMeta")
+	return c.getMeta(ctx, kbName)
 }
 
 // Sync calls POST /kbs/{kbName}/sync with opts.

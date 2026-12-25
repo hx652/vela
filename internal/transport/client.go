@@ -62,6 +62,18 @@ func (c *Client) reload(ctx context.Context) (*harbor.ReloadReport, error) {
 	return &res, nil
 }
 
+func (c *Client) getMeta(ctx context.Context, kbName string) (harbor.GetMetaResult, error) {
+	var res harbor.GetMetaResult
+	path := fmt.Sprintf("/kbs/%s/meta", url.PathEscape(kbName))
+	if err := c.doJSON(ctx, c.httpClient, http.MethodGet, path, nil, &res); err != nil {
+		return harbor.GetMetaResult{}, err
+	}
+	if res.Files == nil {
+		res.Files = []harbor.MetaFile{}
+	}
+	return res, nil
+}
+
 func (c *Client) sync(ctx context.Context, kbName string, opts harbor.SyncOptions) (harbor.SyncResult, error) {
 	var res harbor.SyncResult
 	path := fmt.Sprintf("/kbs/%s/sync", url.PathEscape(kbName))

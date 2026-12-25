@@ -59,7 +59,7 @@ type mcpCallToolResult struct {
 var mcpTools = []mcpToolDef{
 	{
 		Name:        "list_kbs",
-		Description: "List all available knowledge bases with their summaries and document counts.",
+		Description: "List all available knowledge bases with their summaries, document counts, and declared meta_files. Call get_meta before working with a KB to read its conventions and rules instead of browsing KB content.",
 		InputSchema: map[string]any{
 			"type":                 "object",
 			"properties":           map[string]any{},
@@ -67,8 +67,23 @@ var mcpTools = []mcpToolDef{
 		},
 	},
 	{
+		Name:        "get_meta",
+		Description: "Read a knowledge base's declared metadata and convention files (such as rules, structure, or usage guides). Call this before working with a KB to read its conventions and rules instead of browsing KB content; returns an empty files list if none are declared.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"kb": map[string]any{
+					"type":        "string",
+					"description": "Name of the knowledge base.",
+				},
+			},
+			"required":             []string{"kb"},
+			"additionalProperties": false,
+		},
+	},
+	{
 		Name:        "list",
-		Description: "List documents in a knowledge base, optionally filtered by a path prefix, sorted, and limited.",
+		Description: "List content documents in a knowledge base (excluding declared metadata files), optionally filtered by a path prefix, sorted, and limited. Call get_meta before working with a KB to read its conventions and rules.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -97,7 +112,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "search",
-		Description: "Search a knowledge base by natural-language question (with optional keywords). Returns document-level probe clues (ranked candidate documents and anchor pointers), not exhaustive excerpts; call get to read full document content.",
+		Description: "Search content documents in a knowledge base (excluding declared metadata files) by natural-language question (with optional keywords). Returns document-level probe clues (ranked candidate documents and anchor pointers), not exhaustive excerpts; call get to read full document content. Call get_meta before working with a KB to read its conventions and rules.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -125,7 +140,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "get",
-		Description: "Read a document (or a line range of it) from a knowledge base, along with its links and attachments.",
+		Description: "Read a content document (or a line range of it) from a knowledge base, along with its links and attachments. Declared metadata files are rejected here; call get_meta before working with a KB to read its conventions and rules.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -351,6 +366,28 @@ func (s *Server) handleMCPToolsCall(w http.ResponseWriter, ctx context.Context, 
 			kbs = []harbor.KBSummary{}
 		}
 		payload = listKBsResponse{KBs: kbs}
+
+	case "get_meta":
+		var args struct {
+			KB string `json:"kb"`
+		}
+		if err := decodeStrictJSON(argBytes, &args); err != nil {
+			writeRPCError(w, http.StatusOK, id, rpcCodeInvalidParams, err.Error())
+			return
+		}
+		if strings.TrimSpace(args.KB) == "" {
+			writeRPCError(w, http.StatusOK, id, rpcCodeInvalidParams, "missing required argument: kb")
+			return
+		}
+		res, err := s.svc.GetMeta(ctx, args.KB)
+		if err != nil {
+			execErr = err
+		} else {
+			if res.Files == nil {
+				res.Files = []harbor.MetaFile{}
+			}
+			payload = res
+		}
 
 	case "list":
 		var args struct {

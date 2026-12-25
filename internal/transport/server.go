@@ -36,6 +36,7 @@ func newServer(svc Service, opts ServerOptions) *Server {
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /kbs", s.handleListKBs)
 	mux.HandleFunc("POST /reload", s.handleReload)
+	mux.HandleFunc("GET /kbs/{kb}/meta", s.handleGetMeta)
 	mux.HandleFunc("POST /kbs/{kb}/sync", s.handleSync)
 	mux.HandleFunc("GET /kbs/{kb}/status", s.handleStatus)
 	mux.HandleFunc("GET /kbs/{kb}/list", s.handleList)
