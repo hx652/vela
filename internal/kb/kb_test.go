@@ -227,7 +227,7 @@ func TestSyncIncrementalTouchDeleteAndIgnore(t *testing.T) {
 	k := openTestKB(t, root, dbPath, inf)
 	ctx := context.Background()
 
-	res, err := k.Sync(ctx, kb.SyncOptions{})
+	res, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("first sync: %v", err)
 	}
@@ -240,7 +240,7 @@ func TestSyncIncrementalTouchDeleteAndIgnore(t *testing.T) {
 	if err := os.Chtimes(filepath.Join(root, "a.md"), future, future); err != nil {
 		t.Fatalf("chtimes: %v", err)
 	}
-	res, err = k.Sync(ctx, kb.SyncOptions{})
+	res, err = k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("touch sync: %v", err)
 	}
@@ -252,7 +252,7 @@ func TestSyncIncrementalTouchDeleteAndIgnore(t *testing.T) {
 	writeFile(t, root, "a.md", "# Alpha\n\nUpdated alpha content.\n")
 	future2 := future.Add(10 * time.Second)
 	_ = os.Chtimes(filepath.Join(root, "a.md"), future2, future2)
-	res, err = k.Sync(ctx, kb.SyncOptions{})
+	res, err = k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("update sync: %v", err)
 	}
@@ -262,7 +262,7 @@ func TestSyncIncrementalTouchDeleteAndIgnore(t *testing.T) {
 
 	// Add .velaignore excluding sub/ -> deletes sub/b.MD from index.
 	writeFile(t, root, ".velaignore", "sub/\n")
-	res, err = k.Sync(ctx, kb.SyncOptions{})
+	res, err = k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("ignore sync: %v", err)
 	}
@@ -272,7 +272,7 @@ func TestSyncIncrementalTouchDeleteAndIgnore(t *testing.T) {
 
 	// Invalid .velaignore syntax returns ignore.ErrUnsupportedSyntax.
 	writeFile(t, root, ".velaignore", "!negation.md\n")
-	if _, err := k.Sync(ctx, kb.SyncOptions{}); !errors.Is(err, ignore.ErrUnsupportedSyntax) {
+	if _, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{}); !errors.Is(err, ignore.ErrUnsupportedSyntax) {
 		t.Fatalf("expected ErrUnsupportedSyntax, got %v", err)
 	}
 }
@@ -295,7 +295,7 @@ func TestSymlinkConfinementAndBrokenSymlinks(t *testing.T) {
 	}
 
 	k := openTestKB(t, root, dbPath, inf)
-	res, err := k.Sync(context.Background(), kb.SyncOptions{})
+	res, err := k.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("sync with in-root and broken symlink: %v", err)
 	}
@@ -307,10 +307,10 @@ func TestSymlinkConfinementAndBrokenSymlinks(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(root, "escape.md")); err != nil {
 		t.Fatalf("symlink escape: %v", err)
 	}
-	if _, err := k.Get(context.Background(), kb.GetRequest{Path: "escape.md"}); err == nil {
+	if _, err := k.Get(context.Background(), kb.GetRequest{Path: "escape.md"}, kb.ContentScope{}); err == nil {
 		t.Fatal("expected Get to reject escaping symlink")
 	}
-	if _, err := k.Sync(context.Background(), kb.SyncOptions{}); err == nil {
+	if _, err := k.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{}); err == nil {
 		t.Fatal("expected Sync to abort on escaping symlink")
 	}
 }
@@ -341,7 +341,7 @@ func TestListGetSearchStatus(t *testing.T) {
 	}
 
 	// Status before sync shows 3 pending added.
-	st, err := k.Status(ctx)
+	st, err := k.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status before sync: %v", err)
 	}
@@ -350,7 +350,7 @@ func TestListGetSearchStatus(t *testing.T) {
 	}
 
 	// Unindexed Get succeeds with Stale=true.
-	gr, err := k.Get(ctx, kb.GetRequest{Path: "arch.md"})
+	gr, err := k.Get(ctx, kb.GetRequest{Path: "arch.md"}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("unindexed get: %v", err)
 	}
@@ -359,7 +359,7 @@ func TestListGetSearchStatus(t *testing.T) {
 	}
 
 	// Sync all docs.
-	if _, err := k.Sync(ctx, kb.SyncOptions{}); err != nil {
+	if _, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{}); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
 
@@ -401,7 +401,7 @@ func TestListGetSearchStatus(t *testing.T) {
 	}
 
 	// Get indexed doc with attachments and links.
-	gr, err = k.Get(ctx, kb.GetRequest{Path: "guide/intro.md", StartLine: intPtr(1), EndLine: intPtr(100)})
+	gr, err = k.Get(ctx, kb.GetRequest{Path: "guide/intro.md", StartLine: intPtr(1), EndLine: intPtr(100)}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("get indexed: %v", err)
 	}
@@ -422,7 +422,7 @@ func TestListGetSearchStatus(t *testing.T) {
 	}
 
 	// Get empty 0-line file.
-	grEmpty, err := k.Get(ctx, kb.GetRequest{Path: "empty.md", StartLine: intPtr(1), EndLine: intPtr(5)})
+	grEmpty, err := k.Get(ctx, kb.GetRequest{Path: "empty.md", StartLine: intPtr(1), EndLine: intPtr(5)}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("get empty: %v", err)
 	}
@@ -431,22 +431,22 @@ func TestListGetSearchStatus(t *testing.T) {
 	}
 
 	// Get invalid line ranges & paths.
-	if _, err := k.Get(ctx, kb.GetRequest{Path: "arch.md", StartLine: intPtr(0)}); !errors.Is(err, kb.ErrInvalidInput) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "arch.md", StartLine: intPtr(0)}, kb.ContentScope{}); !errors.Is(err, kb.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for StartLine=0, got %v", err)
 	}
-	if _, err := k.Get(ctx, kb.GetRequest{Path: "arch.md", StartLine: intPtr(5), EndLine: intPtr(2)}); !errors.Is(err, kb.ErrInvalidInput) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "arch.md", StartLine: intPtr(5), EndLine: intPtr(2)}, kb.ContentScope{}); !errors.Is(err, kb.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for StartLine>EndLine, got %v", err)
 	}
-	if _, err := k.Get(ctx, kb.GetRequest{Path: "arch.md", StartLine: intPtr(99)}); !errors.Is(err, kb.ErrInvalidInput) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "arch.md", StartLine: intPtr(99)}, kb.ContentScope{}); !errors.Is(err, kb.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for StartLine>TotalLines, got %v", err)
 	}
-	if _, err := k.Get(ctx, kb.GetRequest{Path: "missing.md"}); !errors.Is(err, kb.ErrDocNotFound) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "missing.md"}, kb.ContentScope{}); !errors.Is(err, kb.ErrDocNotFound) {
 		t.Fatalf("expected ErrDocNotFound, got %v", err)
 	}
-	if _, err := k.Get(ctx, kb.GetRequest{Path: ".hidden.md"}); !errors.Is(err, kb.ErrIgnored) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: ".hidden.md"}, kb.ContentScope{}); !errors.Is(err, kb.ErrIgnored) {
 		t.Fatalf("expected ErrIgnored, got %v", err)
 	}
-	if _, err := k.Get(ctx, kb.GetRequest{Path: "notes.txt"}); !errors.Is(err, kb.ErrInvalidInput) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "notes.txt"}, kb.ContentScope{}); !errors.Is(err, kb.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for non-.md, got %v", err)
 	}
 
@@ -472,7 +472,7 @@ func TestListGetSearchStatus(t *testing.T) {
 	if _, err := k.Search(ctx, kb.SearchRequest{Question: "hybrid"}); !errors.Is(err, kb.ErrEmbedFingerprintMismatch) {
 		t.Fatalf("expected ErrEmbedFingerprintMismatch, got %v", err)
 	}
-	st2, err := k.Status(ctx)
+	st2, err := k.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status fp mismatch: %v", err)
 	}
@@ -492,7 +492,7 @@ func TestSyncEmbedDeduplication(t *testing.T) {
 	writeFile(t, root, "two.md", content)
 
 	k := openTestKB(t, root, dbPath, inf)
-	if _, err := k.Sync(context.Background(), kb.SyncOptions{}); err != nil {
+	if _, err := k.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{}); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
 
@@ -543,7 +543,7 @@ func TestSyncCoalescingNoPiggybackingFullUpgradeAndWaiterCancel(t *testing.T) {
 	// Start round 1.
 	r1Done := make(chan error, 1)
 	go func() {
-		_, err := k.Sync(context.Background(), kb.SyncOptions{})
+		_, err := k.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{})
 		r1Done <- err
 	}()
 	<-round1Started
@@ -554,14 +554,14 @@ func TestSyncCoalescingNoPiggybackingFullUpgradeAndWaiterCancel(t *testing.T) {
 	ctxB, cancelB := context.WithCancel(context.Background())
 	resBCh := make(chan error, 1)
 	go func() {
-		_, err := k.Sync(ctxB, kb.SyncOptions{Full: false})
+		_, err := k.Sync(ctxB, kb.SyncOptions{Full: false}, kb.ContentScope{})
 		resBCh <- err
 	}()
 
 	resCCh := make(chan kb.SyncResult, 1)
 	errCCh := make(chan error, 1)
 	go func() {
-		res, err := k.Sync(context.Background(), kb.SyncOptions{Full: true})
+		res, err := k.Sync(context.Background(), kb.SyncOptions{Full: true}, kb.ContentScope{})
 		resCCh <- res
 		errCCh <- err
 	}()
@@ -613,7 +613,7 @@ func TestSyncAllOrNothingFingerprintTransitionAndNormalSkip(t *testing.T) {
 
 	k := openTestKB(t, root, dbPath, inf)
 	ctx := context.Background()
-	if _, err := k.Sync(ctx, kb.SyncOptions{}); err != nil {
+	if _, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{}); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
 
@@ -636,7 +636,7 @@ func TestSyncAllOrNothingFingerprintTransitionAndNormalSkip(t *testing.T) {
 		return out, nil
 	}
 
-	res, err := k.Sync(ctx, kb.SyncOptions{})
+	res, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("normal incremental sync with mid-flight edit: %v", err)
 	}
@@ -658,7 +658,7 @@ func TestSyncAllOrNothingFingerprintTransitionAndNormalSkip(t *testing.T) {
 		return out, nil
 	}
 
-	if _, err := k.Sync(ctx, kb.SyncOptions{}); err == nil {
+	if _, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{}); err == nil {
 		t.Fatal("expected fingerprint transition to abort on mid-flight edit")
 	}
 	// Fingerprint must NOT have been promoted.
@@ -674,7 +674,7 @@ func TestSyncAllOrNothingFingerprintTransitionAndNormalSkip(t *testing.T) {
 		}
 		return out, nil
 	}
-	res, err = k.Sync(ctx, kb.SyncOptions{})
+	res, err = k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("clean fp transition sync: %v", err)
 	}
@@ -706,7 +706,7 @@ func TestCloseDrainTimeoutAndCloseAndRemove(t *testing.T) {
 	k := openTestKB(t, root, dbPath, inf)
 	syncErrCh := make(chan error, 1)
 	go func() {
-		_, err := k.Sync(context.Background(), kb.SyncOptions{})
+		_, err := k.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{})
 		syncErrCh <- err
 	}()
 	<-embedStarted
@@ -749,13 +749,13 @@ func TestCloseDrainTimeoutAndCloseAndRemove(t *testing.T) {
 	if _, err := k.Search(context.Background(), kb.SearchRequest{Question: "x"}); !errors.Is(err, kb.ErrClosed) {
 		t.Fatalf("expected ErrClosed from Search, got %v", err)
 	}
-	if _, err := k.Get(context.Background(), kb.GetRequest{Path: "a.md"}); !errors.Is(err, kb.ErrClosed) {
+	if _, err := k.Get(context.Background(), kb.GetRequest{Path: "a.md"}, kb.ContentScope{}); !errors.Is(err, kb.ErrClosed) {
 		t.Fatalf("expected ErrClosed from Get, got %v", err)
 	}
-	if _, err := k.Status(context.Background()); !errors.Is(err, kb.ErrClosed) {
+	if _, err := k.Status(context.Background(), kb.ContentScope{}); !errors.Is(err, kb.ErrClosed) {
 		t.Fatalf("expected ErrClosed from Status, got %v", err)
 	}
-	if _, err := k.Sync(context.Background(), kb.SyncOptions{}); !errors.Is(err, kb.ErrClosed) {
+	if _, err := k.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{}); !errors.Is(err, kb.ErrClosed) {
 		t.Fatalf("expected ErrClosed from Sync, got %v", err)
 	}
 }
@@ -776,7 +776,7 @@ func TestGetPathValidationEdgeCases(t *testing.T) {
 		strings.Repeat("a", 5) + "\x00.md",
 	}
 	for _, p := range badPaths {
-		if _, err := k.Get(context.Background(), kb.GetRequest{Path: p}); !errors.Is(err, kb.ErrInvalidInput) {
+		if _, err := k.Get(context.Background(), kb.GetRequest{Path: p}, kb.ContentScope{}); !errors.Is(err, kb.ErrInvalidInput) {
 			t.Errorf("Get(%q): expected ErrInvalidInput, got %v", p, err)
 		}
 	}
@@ -801,7 +801,7 @@ func TestSyncAllWaitersCancelAbortsRunningRound(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	errCh := make(chan error, 1)
 	go func() {
-		_, err := k.Sync(ctx, kb.SyncOptions{})
+		_, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 		errCh <- err
 	}()
 	<-embedStarted
@@ -824,7 +824,7 @@ func TestReopenLoadsPersistedSnapshotAndConcurrentReads(t *testing.T) {
 	writeFile(t, root, "a.md", "# Alpha\n\nPersistent knowledge.\n")
 
 	k1 := openTestKB(t, root, dbPath, inf)
-	if _, err := k1.Sync(context.Background(), kb.SyncOptions{}); err != nil {
+	if _, err := k1.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{}); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
 	if err := k1.Close(context.Background()); err != nil {
@@ -850,15 +850,15 @@ func TestReopenLoadsPersistedSnapshotAndConcurrentReads(t *testing.T) {
 			ctx := context.Background()
 			_, _ = k2.List(kb.ListRequest{})
 			_, _ = k2.Search(ctx, kb.SearchRequest{Question: "Persistent"})
-			_, _ = k2.Get(ctx, kb.GetRequest{Path: "a.md"})
-			_, _ = k2.Status(ctx)
+			_, _ = k2.Get(ctx, kb.GetRequest{Path: "a.md"}, kb.ContentScope{})
+			_, _ = k2.Status(ctx, kb.ContentScope{})
 			_ = k2.Meta()
 		}()
 	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		_, _ = k2.Sync(context.Background(), kb.SyncOptions{})
+		_, _ = k2.Sync(context.Background(), kb.SyncOptions{}, kb.ContentScope{})
 	}()
 	wg.Wait()
 }
@@ -874,10 +874,10 @@ func TestSyncVectorlessUpsertsClearEmbedFingerprint(t *testing.T) {
 	// 1. Sync with embedding enabled under fp-v1.
 	inf1 := newHybridInfer("fp-v1")
 	k1 := openTestKB(t, root, dbPath, inf1)
-	if _, err := k1.Sync(ctx, kb.SyncOptions{}); err != nil {
+	if _, err := k1.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{}); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
-	st, err := k1.Status(ctx)
+	st, err := k1.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status 1: %v", err)
 	}
@@ -893,14 +893,14 @@ func TestSyncVectorlessUpsertsClearEmbedFingerprint(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "b.md")); err != nil {
 		t.Fatalf("remove b.md: %v", err)
 	}
-	res, err := k2.Sync(ctx, kb.SyncOptions{})
+	res, err := k2.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("delete-only sync: %v", err)
 	}
 	if res.Deleted != 1 || res.Added != 0 || res.Updated != 0 {
 		t.Fatalf("unexpected delete-only sync result: %+v", res)
 	}
-	st, err = k2.Status(ctx)
+	st, err = k2.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status after delete: %v", err)
 	}
@@ -910,14 +910,14 @@ func TestSyncVectorlessUpsertsClearEmbedFingerprint(t *testing.T) {
 
 	// 3. Commit a vectorless upsert while embedding is disabled: fingerprint must clear to "".
 	writeFile(t, root, "c.md", "# Gamma\n\nVectorless document.\n")
-	res, err = k2.Sync(ctx, kb.SyncOptions{})
+	res, err = k2.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("vectorless upsert sync: %v", err)
 	}
 	if res.Added != 1 {
 		t.Fatalf("expected 1 added, got %+v", res)
 	}
-	st, err = k2.Status(ctx)
+	st, err = k2.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status after vectorless upsert: %v", err)
 	}
@@ -932,7 +932,7 @@ func TestSyncVectorlessUpsertsClearEmbedFingerprint(t *testing.T) {
 	//    and Sync must trigger a full re-embed of all documents.
 	infRe := newHybridInfer("fp-v1")
 	k3 := openTestKB(t, root, dbPath, infRe)
-	st, err = k3.Status(ctx)
+	st, err = k3.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status after reopen: %v", err)
 	}
@@ -942,7 +942,7 @@ func TestSyncVectorlessUpsertsClearEmbedFingerprint(t *testing.T) {
 	if _, err := k3.Search(ctx, kb.SearchRequest{Question: "Gamma"}); !errors.Is(err, kb.ErrEmbedFingerprintMismatch) {
 		t.Fatalf("expected ErrEmbedFingerprintMismatch, got %v", err)
 	}
-	res, err = k3.Sync(ctx, kb.SyncOptions{})
+	res, err = k3.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("re-embed sync: %v", err)
 	}
@@ -952,7 +952,7 @@ func TestSyncVectorlessUpsertsClearEmbedFingerprint(t *testing.T) {
 	if infRe.embedCalls.Load() == 0 {
 		t.Fatal("expected embed calls during full re-embed")
 	}
-	st, err = k3.Status(ctx)
+	st, err = k3.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status after re-embed: %v", err)
 	}
@@ -1045,7 +1045,7 @@ func TestInRootSymlinkTargetValidation(t *testing.T) {
 	k := openTestKB(t, root, dbPath, newBM25OnlyInfer())
 
 	// Status and Sync must only see public/UPPER.MD and visible_upper.md.
-	st, err := k.Status(ctx)
+	st, err := k.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -1053,7 +1053,7 @@ func TestInRootSymlinkTargetValidation(t *testing.T) {
 		t.Fatalf("expected 2 pending added (public/UPPER.MD + visible_upper.md), got %+v", st.Pending)
 	}
 
-	res, err := k.Sync(ctx, kb.SyncOptions{})
+	res, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("sync: %v", err)
 	}
@@ -1077,23 +1077,23 @@ func TestInRootSymlinkTargetValidation(t *testing.T) {
 		"visible_git.md",
 		"alias_dir/note.md",
 	} {
-		if _, err := k.Get(ctx, kb.GetRequest{Path: p}); !errors.Is(err, kb.ErrIgnored) {
+		if _, err := k.Get(ctx, kb.GetRequest{Path: p}, kb.ContentScope{}); !errors.Is(err, kb.ErrIgnored) {
 			t.Errorf("Get(%q): expected ErrIgnored, got %v", p, err)
 		}
 	}
 
 	// Get must reject symlink targeting non-Markdown file with ErrInvalidInput.
-	if _, err := k.Get(ctx, kb.GetRequest{Path: "visible_txt.md"}); !errors.Is(err, kb.ErrInvalidInput) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "visible_txt.md"}, kb.ContentScope{}); !errors.Is(err, kb.ErrInvalidInput) {
 		t.Errorf("Get(visible_txt.md): expected ErrInvalidInput, got %v", err)
 	}
 
 	// Get must reject symlink targeting a directory with ErrDocNotFound.
-	if _, err := k.Get(ctx, kb.GetRequest{Path: "visible_dir.md"}); !errors.Is(err, kb.ErrDocNotFound) {
+	if _, err := k.Get(ctx, kb.GetRequest{Path: "visible_dir.md"}, kb.ContentScope{}); !errors.Is(err, kb.ErrDocNotFound) {
 		t.Errorf("Get(visible_dir.md): expected ErrDocNotFound, got %v", err)
 	}
 
 	// Get must allow symlink targeting a non-ignored case-insensitive .MD file.
-	got, err := k.Get(ctx, kb.GetRequest{Path: "visible_upper.md"})
+	got, err := k.Get(ctx, kb.GetRequest{Path: "visible_upper.md"}, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("Get(visible_upper.md): %v", err)
 	}
@@ -1175,7 +1175,7 @@ func TestListFormattingSortingAndLimit(t *testing.T) {
 	if preMeta.LastSync != "" {
 		t.Fatalf("expected empty pre-sync Meta.LastSync, got %q", preMeta.LastSync)
 	}
-	preStatus, err := k.Status(ctx)
+	preStatus, err := k.Status(ctx, kb.ContentScope{})
 	if err != nil {
 		t.Fatalf("pre-sync status: %v", err)
 	}
@@ -1183,7 +1183,7 @@ func TestListFormattingSortingAndLimit(t *testing.T) {
 		t.Fatalf("expected empty pre-sync Status.LastSync, got %q", preStatus.LastSync)
 	}
 
-	if _, err := k.Sync(ctx, kb.SyncOptions{}); err != nil {
+	if _, err := k.Sync(ctx, kb.SyncOptions{}, kb.ContentScope{}); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
 
@@ -1192,7 +1192,7 @@ func TestListFormattingSortingAndLimit(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339, postMeta.LastSync); err != nil {
 		t.Fatalf("expected RFC3339 Meta.LastSync, got %q: %v", postMeta.LastSync, err)
 	}
-	postStatus, err := k.Status(ctx)
+	postStatus, err := k.Status(ctx, kb.ContentScope{})
 	if _, err := time.Parse(time.RFC3339, postStatus.LastSync); err != nil {
 		t.Fatalf("expected RFC3339 Status.LastSync, got %q: %v", postStatus.LastSync, err)
 	}
