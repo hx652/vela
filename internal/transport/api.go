@@ -92,7 +92,7 @@ type ServerOptions struct {
 // The returned http.Handler is safe for concurrent use by net/http.Server.
 // Panics if svc is nil.
 func NewHandler(svc Service, opts ServerOptions) http.Handler {
-	panic("not implemented: transport.NewHandler")
+	return newHandler(svc, opts)
 }
 
 // APIError represents a non-2xx error response returned by a vela HTTP server.
@@ -110,7 +110,7 @@ type APIError struct {
 
 // Error implements the error interface.
 func (e *APIError) Error() string {
-	panic("not implemented: APIError.Error")
+	return e.formatError()
 }
 
 // ClientOptions configures the thin stateless HTTP Client used by the CLI.
@@ -131,56 +131,57 @@ type ClientOptions struct {
 // require ctx != nil and preserve caller context.Canceled /
 // context.DeadlineExceeded. Non-2xx HTTP responses are returned as *APIError.
 type Client struct {
-	impl any
+	baseURL    string
+	httpClient *http.Client
 }
 
 // NewClient validates baseURL (must be a valid http:// or https:// URL) and
 // returns a new stateless *Client.
 func NewClient(baseURL string, opts ClientOptions) (*Client, error) {
-	panic("not implemented: transport.NewClient")
+	return newClient(baseURL, opts)
 }
 
 // Health calls GET /health and returns nil if the server responds 200 OK.
 func (c *Client) Health(ctx context.Context) error {
-	panic("not implemented: Client.Health")
+	return c.health(ctx)
 }
 
 // Reload calls POST /reload and returns the roster reload diff.
 func (c *Client) Reload(ctx context.Context) (harbor.ReloadResult, error) {
-	panic("not implemented: Client.Reload")
+	return c.reload(ctx)
 }
 
 // Sync calls POST /kbs/{kbName}/sync with opts.
 func (c *Client) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (kb.SyncResult, error) {
-	panic("not implemented: Client.Sync")
+	return c.sync(ctx, kbName, opts)
 }
 
 // Status calls GET /kbs/{kbName}/status.
 func (c *Client) Status(ctx context.Context, kbName string) (kb.StatusResult, error) {
-	panic("not implemented: Client.Status")
+	return c.status(ctx, kbName)
 }
 
 // GetMeta calls GET /kbs/{kbName}/meta.
 func (c *Client) GetMeta(ctx context.Context, kbName string) (kb.MetaResult, error) {
-	panic("not implemented: Client.GetMeta")
+	return c.getMeta(ctx, kbName)
 }
 
 // List calls GET /kbs/{kbName}/list with req parameters.
 func (c *Client) List(ctx context.Context, kbName string, req kb.ListRequest) (kb.ListResult, error) {
-	panic("not implemented: Client.List")
+	return c.list(ctx, kbName, req)
 }
 
 // Search calls POST /kbs/{kbName}/search with req.
 func (c *Client) Search(ctx context.Context, kbName string, req retrieval.SearchRequest) (retrieval.SearchResult, error) {
-	panic("not implemented: Client.Search")
+	return c.search(ctx, kbName, req)
 }
 
 // Get calls GET /kbs/{kbName}/get with req parameters.
 func (c *Client) Get(ctx context.Context, kbName string, req kb.GetRequest) (kb.GetResult, error) {
-	panic("not implemented: Client.Get")
+	return c.get(ctx, kbName, req)
 }
 
 // ListKBs calls GET /kbs.
 func (c *Client) ListKBs(ctx context.Context) (harbor.ListKBsResult, error) {
-	panic("not implemented: Client.ListKBs")
+	return c.listKBs(ctx)
 }
