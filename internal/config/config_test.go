@@ -325,7 +325,7 @@ kbs:
     meta_files:
       - "./AGENTS.md"
       - "docs//conventions.md"
-      - "rules/guide.txt"
+      - "rules/guide.md"
   - name: beta-2
     path: ./kbs/beta-link
     summary: "Beta KB"
@@ -346,7 +346,7 @@ kbs:
 	if got.KBs[0].Name != "alpha_1.0" || got.KBs[0].Path != wantKB1 {
 		t.Errorf("KB[0] = %+v, want name=alpha_1.0 path=%s", got.KBs[0], wantKB1)
 	}
-	wantMeta := []string{"AGENTS.md", "docs/conventions.md", "rules/guide.txt"}
+	wantMeta := []string{"AGENTS.md", "docs/conventions.md", "rules/guide.md"}
 	if !reflect.DeepEqual(got.KBs[0].MetaFiles, wantMeta) {
 		t.Errorf("KB[0].MetaFiles = %v, want %v", got.KBs[0].MetaFiles, wantMeta)
 	}
@@ -466,6 +466,10 @@ func TestValidateKBsConfig_ValidationErrors(t *testing.T) {
 		{
 			name: "meta_files duplicate after normalization",
 			cfg:  config.KBsConfig{KBs: []config.KBConfig{{Name: "ok", Path: kbDir, MetaFiles: []string{"AGENTS.md", "./AGENTS.md"}}}},
+		},
+		{
+			name: "meta_files non-md extension",
+			cfg:  config.KBsConfig{KBs: []config.KBConfig{{Name: "ok", Path: kbDir, MetaFiles: []string{"rules/guide.txt"}}}},
 		},
 	}
 

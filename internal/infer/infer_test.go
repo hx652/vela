@@ -340,7 +340,6 @@ func TestHTTPEmbedder_AllOrNothingAndCrossBatchDimMismatch(t *testing.T) {
 
 func TestHTTPEmbedder_ContextCancelVsClientTimeout(t *testing.T) {
 	unblock := make(chan struct{})
-	defer close(unblock)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -349,6 +348,7 @@ func TestHTTPEmbedder_ContextCancelVsClientTimeout(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
+	defer close(unblock)
 
 	t.Run("caller context.Canceled preserved and not ErrUnavailable", func(t *testing.T) {
 		emb, err := infer.NewHTTPEmbedder(infer.EmbedderOptions{
