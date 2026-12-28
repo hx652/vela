@@ -316,6 +316,9 @@ type KB struct {
 // DSN), and verifies the SQLite root-path guard.
 //
 // Behavior:
+//   - Requires ctx != nil.
+//   - Borrows opts.Config.MetaFiles read-only and copies it defensively;
+//     callers may mutate opts.Config immediately after return.
 //   - Does NOT load retrieval.SearchData into memory (stays cold until first
 //     Search).
 //   - Does NOT run an automatic Sync.

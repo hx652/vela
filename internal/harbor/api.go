@@ -36,6 +36,13 @@ var (
 	// or more errors. Callers checking errors.Is(err, harbor.ErrReloadCleanup)
 	// know the new configuration took effect while cleanup needs attention.
 	ErrReloadCleanup = errors.New("harbor: reload published but cleanup failed")
+
+	// ErrReloadReplace is returned (wrapped) by Reload when a same-name
+	// root-path replacement took the old KB offline (and deleted its old .db)
+	// but opening the replacement KB at the new root path failed. That KB
+	// remains offline (other active KBs remain available), ReloadResult reports
+	// the actually applied changes, and a subsequent Reload may retry.
+	ErrReloadReplace = errors.New("harbor: reload root-path replacement failed after offline")
 )
 
 // Options configures a Harbor instance opened via Open.
@@ -204,8 +211,14 @@ func (h *Harbor) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (
 //       -wal, and -shm files are deleted on disk BEFORE Reload returns.
 //     * Same-name root-path changes are handled as offline-and-reopen: the old
 //       KB is unpublished, closed, and its old .db/-wal/-shm files are deleted
-//       before opening and publishing the new KB at the new root path; the KB
-//       is reported in both Updated and ContentScopeChanged.
+//       before opening and publishing the new KB at the new root path; when
+//       successful, the KB is reported in both Updated and ContentScopeChanged.
+//       If old KB cleanup did not complete, its storage location MUST NOT be
+//       reused for the replacement KB. If the old KB was taken offline and
+//       deleted but kb.Open fails on the new root path, that KB remains offline
+//       (other active KBs remain available), Reload returns the actually
+//       applied ReloadResult together with an error wrapping ErrReloadReplace,
+//       and a subsequent Reload may retry.
 //     * Added KBs are opened and published to the active roster.
 //     * Updated KBs with the same root path update in-place via KB.UpdateConfig
 //       (recording ContentScopeChanged when applicable).
@@ -218,6 +231,8 @@ func (h *Harbor) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (
 // Failure:
 //   - Returns ErrClosed if Harbor is closed (or closes before publish).
 //   - Returns pre-publish validation/open errors with the prior roster intact.
+//   - Returns ReloadResult + ErrReloadReplace if a same-name root-path
+//     replacement fails after taking the old KB offline.
 //   - Returns ReloadResult + ErrReloadCleanup on post-publish cleanup errors.
 func (h *Harbor) Reload(ctx context.Context) (ReloadResult, error) {
 	panic("not implemented: Harbor.Reload")

@@ -108,8 +108,9 @@ type Embedder interface {
 	// Stored in SQLite to detect embedding-space changes requiring full re-embed.
 	Fingerprint() string
 
-	// EmbedQuery embeds a single search query text and returns a finite,
-	// non-zero, L2-normalized unit vector.
+	// EmbedQuery embeds a single search query text and returns a freshly
+	// allocated, independently owned, finite, non-zero, L2-normalized unit
+	// vector.
 	//
 	// Behavior:
 	//   - Requires ctx != nil.
