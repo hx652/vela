@@ -58,7 +58,16 @@ const (
 // String returns the canonical lowercase name of c ("ignored", "meta",
 // "content", or "unknown").
 func (c FileClass) String() string {
-	panic("not implemented: FileClass.String")
+	switch c {
+	case ClassIgnored:
+		return "ignored"
+	case ClassMeta:
+		return "meta"
+	case ClassContent:
+		return "content"
+	default:
+		return "unknown"
+	}
 }
 
 // ResolvedPath is the result of validating and resolving a KB-relative path
@@ -87,8 +96,7 @@ type ResolvedPath struct {
 type Classifier struct {
 	rootDir   string
 	metaFiles []string
-	// internal compiled ignore rules and scope digest live in implementation files.
-	rules any
+	rules     *compiledScope
 }
 
 // NormalizeRelPath converts a KB-relative path to a clean, slash-separated
@@ -102,7 +110,7 @@ type Classifier struct {
 //   - Returns an error wrapping ErrPathEscape if rel is empty, ".", absolute,
 //     or escapes above root via "..".
 func NormalizeRelPath(rel string) (string, error) {
-	panic("not implemented: NormalizeRelPath")
+	return normalizeRelPath(rel)
 }
 
 // NewClassifier builds an immutable Classifier from a KB root directory,
@@ -133,7 +141,7 @@ func NormalizeRelPath(rel string) (string, error) {
 //     or escapes the KB root (including via symlink).
 //   - Returns an OS error if rootDir does not exist or is not a directory.
 func NewClassifier(rootDir string, metaFiles []string, ignoreFileContent []byte) (*Classifier, error) {
-	panic("not implemented: NewClassifier")
+	return newClassifier(rootDir, metaFiles, ignoreFileContent)
 }
 
 // LoadClassifier reads <rootDir>/.velaignore if present (a missing file is
@@ -144,19 +152,21 @@ func NewClassifier(rootDir string, metaFiles []string, ignoreFileContent []byte)
 //   - Returns any validation error from NewClassifier (ErrInvalidIgnoreRule,
 //     ErrMetaIgnoredConflict, ErrPathEscape).
 func LoadClassifier(rootDir string, metaFiles []string) (*Classifier, error) {
-	panic("not implemented: LoadClassifier")
+	return loadClassifier(rootDir, metaFiles)
 }
 
 // Root returns the canonical (symlink-resolved) absolute root directory path.
 // Safe for concurrent calls.
 func (c *Classifier) Root() string {
-	panic("not implemented: Classifier.Root")
+	return c.rootDir
 }
 
 // MetaFiles returns a defensive copy of the normalized meta_files list in its
 // declared order. Safe for concurrent calls.
 func (c *Classifier) MetaFiles() []string {
-	panic("not implemented: Classifier.MetaFiles")
+	out := make([]string, len(c.metaFiles))
+	copy(out, c.metaFiles)
+	return out
 }
 
 // IsIgnored reports whether the normalized KB-relative path relPath should be
@@ -165,7 +175,11 @@ func (c *Classifier) MetaFiles() []string {
 // Intended for directory pruning during filesystem walks and fast ignore
 // checks. Returns true for invalid/escaping paths. Safe for concurrent calls.
 func (c *Classifier) IsIgnored(relPath string, isDir bool) bool {
-	panic("not implemented: Classifier.IsIgnored")
+	norm, err := normalizeRelPath(relPath)
+	if err != nil {
+		return true
+	}
+	return c.rules.match(norm, isDir)
 }
 
 // ClassifyPath performs pure lexical classification of relPath (without disk
@@ -181,7 +195,11 @@ func (c *Classifier) IsIgnored(relPath string, isDir bool) bool {
 //     the KB root.
 //   - Safe for concurrent calls.
 func (c *Classifier) ClassifyPath(relPath string, isDir bool) (FileClass, error) {
-	panic("not implemented: Classifier.ClassifyPath")
+	norm, err := normalizeRelPath(relPath)
+	if err != nil {
+		return ClassIgnored, err
+	}
+	return c.classifyNormalized(norm, isDir), nil
 }
 
 // Resolve validates relPath, resolves symlinks on disk against Classifier.Root,
@@ -202,7 +220,7 @@ func (c *Classifier) ClassifyPath(relPath string, isDir bool) (FileClass, error)
 //     disk.
 //   - Safe for concurrent calls.
 func (c *Classifier) Resolve(relPath string) (ResolvedPath, error) {
-	panic("not implemented: Classifier.Resolve")
+	return c.resolve(relPath)
 }
 
 // ContentScopeFingerprint returns a deterministic digest representing the
@@ -212,5 +230,5 @@ func (c *Classifier) Resolve(relPath string) (ResolvedPath, error) {
 //
 // Safe for concurrent calls.
 func (c *Classifier) ContentScopeFingerprint() string {
-	panic("not implemented: Classifier.ContentScopeFingerprint")
+	return c.rules.fingerprint
 }
