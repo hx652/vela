@@ -1,0 +1,460 @@
+// Package kb implements the living handle for a single knowledge base.
+//
+// A *KB owns:
+//   - Its SQLite index file (pure SQLite with 4 tables: meta, documents,
+//     chunks, links; DSN PRAGMAs; ON CONFLICT DO UPDATE; root-path guard).
+//   - Its live scope.Classifier for .velaignore and meta_files enforcement.
+//   - Live disk operations (GetMeta, Get with stale detection & live attachment
+//     checks, Status with lightweight stat-based pending diff).
+//   - SQLite-backed List queries.
+//   - Single-writer, no-piggyback Sync with incremental vector reuse, atomic
+//     vector-space consistency on full re-embed, touch-only mtime writeback,
+//     and post-commit refresh of warm SearchData.
+//   - Lazy-on-Search *retrieval.SearchData cache (cold List/Get/Status/Sync
+//     never load SearchData; first Search builds and caches it; no TTL eviction
+//     in v1).
+//
+// SQLite internals and internal snapshot plumbing are strictly encapsulated
+// inside this package.
+package kb
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/hx652/vela/internal/config"
+	"github.com/hx652/vela/internal/infer"
+	"github.com/hx652/vela/internal/markdown"
+	"github.com/hx652/vela/internal/retrieval"
+)
+
+// Sentinel errors returned by KB operations.
+// Callers should inspect them with errors.Is.
+var (
+	// ErrClosed is returned by operations invoked after KB.Close has been called.
+	ErrClosed = errors.New("kb: closed")
+
+	// ErrNotFound is returned by Get when the requested document does not exist
+	// on disk.
+	ErrNotFound = errors.New("kb: document not found")
+
+	// ErrMetaFile is returned by Get when the requested path (or its symlink
+	// target) is a declared meta_file; callers should use GetMeta instead.
+	ErrMetaFile = errors.New("kb: path is a declared meta file; call get_meta instead")
+
+	// ErrIgnored is returned by Get when the requested path (or its symlink
+	// target) is excluded by .velaignore or built-in ignore rules.
+	ErrIgnored = errors.New("kb: path is ignored")
+
+	// ErrPathEscape is returned when a path is invalid or resolves outside the
+	// canonical KB root directory.
+	ErrPathEscape = errors.New("kb: path escapes knowledge base root")
+
+	// ErrInvalidRange is returned by Get when StartLine or EndLine is out of
+	// bounds or inconsistent (e.g. <= 0 or StartLine > EndLine).
+	ErrInvalidRange = errors.New("kb: invalid line range")
+
+	// ErrInvalidArgument is returned when request arguments fail validation
+	// (e.g. invalid ListSort, Limit < 1, or empty path).
+	ErrInvalidArgument = errors.New("kb: invalid argument")
+
+	// ErrRootMismatch is returned by Open when an existing SQLite index file's
+	// recorded root path does not match the configured KB path.
+	ErrRootMismatch = errors.New("kb: index database root path mismatch")
+)
+
+// ListSort specifies the sort order for KB.List.
+type ListSort string
+
+const (
+	// SortByPath sorts documents ascending by KB-relative path (default).
+	SortByPath ListSort = "path"
+
+	// SortByUpdated sorts documents descending by updated timestamp (with path
+	// tie-breaker).
+	SortByUpdated ListSort = "updated"
+
+	// SortByCreated sorts documents descending by created timestamp (with path
+	// tie-breaker).
+	SortByCreated ListSort = "created"
+)
+
+// OpenOptions configures a single KB instance opened via Open.
+type OpenOptions struct {
+	// Config is the validated KBConfig for this knowledge base.
+	Config config.KBConfig
+
+	// DBPath is the full filesystem path to this KB's SQLite database file
+	// (e.g. "<IndexDir>/<name>.db").
+	DBPath string
+
+	// Embedder is the shared external embedder (required; pass a disabled
+	// infer.Embedder when embedding is off).
+	Embedder infer.Embedder
+
+	// Reranker is the shared external reranker (required; pass a disabled
+	// infer.Reranker when reranking is off).
+	Reranker infer.Reranker
+
+	// HostPathMapper optionally translates container/runtime paths to host
+	// paths for Get and Status outputs. Zero value is a valid no-op mapper.
+	HostPathMapper config.HostPathMapper
+
+	// Logger is an optional structured logger (defaults to slog.Default()).
+	Logger *slog.Logger
+}
+
+// MetaFile represents one declared metadata/convention file read live from disk.
+type MetaFile struct {
+	// Path is the KB-relative slash-separated path of the meta file.
+	Path string `json:"path"`
+
+	// HostPath is the optional host-mapped filesystem path.
+	HostPath string `json:"host_path,omitempty"`
+
+	// Content is the file content read from disk.
+	Content string `json:"content"`
+}
+
+// MetaResult is the output of KB.GetMeta.
+type MetaResult struct {
+	// KB is the knowledge base name.
+	KB string `json:"kb"`
+
+	// Files contains the declared meta_files in configured order (never nil;
+	// empty slice if no meta_files are declared).
+	Files []MetaFile `json:"files"`
+}
+
+// ListRequest specifies filter, sort, and limit parameters for KB.List.
+type ListRequest struct {
+	// PathPrefix optionally restricts results to documents whose KB-relative
+	// path starts with this prefix.
+	PathPrefix string `json:"path,omitempty"`
+
+	// Sort specifies the sort order: "", "path", "updated", or "created".
+	// Empty defaults to SortByPath.
+	Sort ListSort `json:"sort,omitempty"`
+
+	// Limit optionally caps the number of returned documents.
+	// Nil means no limit; non-nil values < 1 return ErrInvalidArgument.
+	Limit *int `json:"limit,omitempty"`
+}
+
+// DocSummary is one entry returned by KB.List from the last synced snapshot.
+type DocSummary struct {
+	Path      string   `json:"path"`
+	Title     string   `json:"title"`
+	Summary   string   `json:"summary,omitempty"`
+	Tags      []string `json:"tags,omitempty"`
+	CreatedAt string   `json:"created_at,omitempty"`
+	UpdatedAt string   `json:"updated_at,omitempty"`
+}
+
+// ListResult is the output of KB.List.
+type ListResult struct {
+	KB    string       `json:"kb"`
+	Total int          `json:"total"`
+	Docs  []DocSummary `json:"docs"`
+}
+
+// GetRequest specifies a live document read in KB.Get.
+type GetRequest struct {
+	// Path is the required KB-relative path of the content document.
+	Path string `json:"path"`
+
+	// StartLine is an optional 1-based inclusive start line. Nil means line 1.
+	StartLine *int `json:"start_line,omitempty"`
+
+	// EndLine is an optional 1-based inclusive end line. Nil means last line.
+	EndLine *int `json:"end_line,omitempty"`
+}
+
+// Backlink represents an incoming link from another synced document to the
+// requested document.
+type Backlink struct {
+	SourcePath  string `json:"source_path"`
+	SourceTitle string `json:"source_title,omitempty"`
+	Text        string `json:"text"`
+	Line        int    `json:"line"`
+	ContextLine string `json:"context_line"`
+}
+
+// AttachmentInfo augments a live-extracted markdown.Attachment with on-disk
+// existence verification and optional host path mapping.
+type AttachmentInfo struct {
+	TargetPath  string `json:"target_path"`
+	RawTarget   string `json:"raw_target"`
+	Text        string `json:"text"`
+	Line        int    `json:"line"`
+	ContextLine string `json:"context_line"`
+	IsImage     bool   `json:"is_image"`
+
+	// Exists reports whether the local attachment exists within the KB root on
+	// disk (false if missing or escaping the KB root).
+	Exists bool `json:"exists"`
+
+	// HostPath is the host-mapped path when Exists is true and a HostPathMapper
+	// is configured.
+	HostPath string `json:"host_path,omitempty"`
+}
+
+// GetResult is the output of KB.Get.
+type GetResult struct {
+	KB          string           `json:"kb"`
+	Path        string           `json:"path"`
+	HostPath    string           `json:"host_path,omitempty"`
+	Title       string           `json:"title"`
+	Content     string           `json:"content"`
+	StartLine   int              `json:"start_line"`
+	EndLine     int              `json:"end_line"`
+	TotalLines  int              `json:"total_lines"`
+	Stale       bool             `json:"stale"`
+	Links       []markdown.Link  `json:"links"`
+	Backlinks   []Backlink       `json:"backlinks"`
+	Attachments []AttachmentInfo `json:"attachments"`
+}
+
+// PendingChanges summarizes unsynced filesystem differences detected via
+// lightweight stat comparison against the SQLite snapshot.
+type PendingChanges struct {
+	Added    []string `json:"added"`
+	Modified []string `json:"modified"`
+	Deleted  []string `json:"deleted"`
+	Total    int      `json:"total"`
+}
+
+// StatusResult is the output of KB.Status.
+type StatusResult struct {
+	KB               string             `json:"kb"`
+	RootPath         string             `json:"root_path"`
+	HostPath         string             `json:"host_path,omitempty"`
+	IndexedDocs      int                `json:"indexed_docs"`
+	IndexedChunks    int                `json:"indexed_chunks"`
+	LastSyncedAt     *time.Time         `json:"last_synced_at,omitempty"`
+	NeedsFullReembed bool               `json:"needs_full_reembed"`
+	Pending          PendingChanges     `json:"pending"`
+	Embedder         infer.HealthStatus `json:"embedder"`
+	Reranker         infer.HealthStatus `json:"reranker"`
+}
+
+// SyncOptions controls KB.Sync behavior.
+type SyncOptions struct {
+	// Full forces a complete re-parse and full re-embed of all content
+	// documents, bypassing incremental mtime and vector reuse shortcuts.
+	Full bool `json:"full,omitempty"`
+}
+
+// SyncResult summarizes the work performed by a completed KB.Sync call.
+type SyncResult struct {
+	KB              string `json:"kb"`
+	Added           int    `json:"added"`
+	Updated         int    `json:"updated"`
+	Deleted         int    `json:"deleted"`
+	Touched         int    `json:"touched"`
+	Unchanged       int    `json:"unchanged"`
+	ReusedVectors   int    `json:"reused_vectors"`
+	EmbeddedVectors int    `json:"embedded_vectors"`
+	FullReembed     bool   `json:"full_reembed"`
+	DurationMs      int64  `json:"duration_ms"`
+}
+
+// UpdateResult reports the outcome of KB.UpdateConfig.
+type UpdateResult struct {
+	// ContentScopeChanged is true when the effective content scope (meta_files
+	// or .velaignore rules) changed, indicating a Sync is needed to reconcile
+	// indexed content documents.
+	ContentScopeChanged bool
+}
+
+// KB is the opaque living handle for a single knowledge base.
+//
+// All exported methods are safe for concurrent use by multiple goroutines.
+// The caller that opens a KB via Open is responsible for calling Close when
+// shutting down or taking the KB offline.
+type KB struct {
+	impl any
+}
+
+// Open initializes a single KB handle, validates its scope (.velaignore vs
+// meta_files), opens and migrates its SQLite index (configuring PRAGMAs via
+// DSN), and verifies the SQLite root-path guard.
+//
+// Behavior:
+//   - Does NOT load retrieval.SearchData into memory (stays cold until first
+//     Search).
+//   - Does NOT run an automatic Sync.
+//
+// Failure:
+//   - Returns an error wrapping ErrRootMismatch if an existing DB at DBPath
+//     belongs to a different KB root directory.
+//   - Returns scope errors (ErrInvalidIgnoreRule, ErrMetaIgnoredConflict) if
+//     .velaignore is invalid or conflicts with meta_files.
+//   - Returns an error if SQLite cannot be opened or migrated, or if Embedder
+//     or Reranker is nil.
+func Open(ctx context.Context, opts OpenOptions) (*KB, error) {
+	panic("not implemented: kb.Open")
+}
+
+// Config returns a defensive copy of the KB's current KBConfig.
+// Safe for concurrent calls (even after Close, returns last known config).
+func (k *KB) Config() config.KBConfig {
+	panic("not implemented: KB.Config")
+}
+
+// DocCount returns the number of indexed content documents in SQLite without
+// loading SearchData. Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed if the KB has been closed.
+func (k *KB) DocCount(ctx context.Context) (int, error) {
+	panic("not implemented: KB.DocCount")
+}
+
+// GetMeta reads all declared meta_files live from disk in their configured
+// order.
+//
+// Behavior:
+//   - Resolves each meta file via scope.Classifier to guard against symlink
+//     escape.
+//   - Returns an empty non-nil Files slice if no meta_files are declared.
+//   - Never loads SearchData.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed if closed, ErrPathEscape on symlink escape, or an OS
+//     error if a declared meta file cannot be read.
+func (k *KB) GetMeta(ctx context.Context) (MetaResult, error) {
+	panic("not implemented: KB.GetMeta")
+}
+
+// List returns content documents from the last synced SQLite snapshot.
+//
+// Behavior:
+//   - Applies optional PathPrefix filter, Sort (default SortByPath), and Limit.
+//   - Never loads SearchData.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed if closed, or ErrInvalidArgument if Sort is unknown or
+//     Limit is non-nil and < 1.
+func (k *KB) List(ctx context.Context, req ListRequest) (ListResult, error) {
+	panic("not implemented: KB.List")
+}
+
+// Search executes hybrid retrieval against the KB's cached *retrieval.SearchData.
+//
+// Behavior:
+//   - Lazily loads and caches *retrieval.SearchData from SQLite on the first
+//     Search call (coalescing concurrent cold loads); subsequent Search calls
+//     share the immutable snapshot lock-free. No TTL eviction in v1.
+//   - Delegates ranking, RRF, reranking, and confidence policy to
+//     retrieval.Search.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed if closed, retrieval.ErrInvalidRequest on invalid req,
+//     or upstream inference errors fail-fast.
+func (k *KB) Search(ctx context.Context, req retrieval.SearchRequest) (retrieval.SearchResult, error) {
+	panic("not implemented: KB.Search")
+}
+
+// Get reads a content document (or 1-based inclusive line range) live from disk
+// along with its live-extracted links and attachments, SQLite backlinks, and
+// stale status.
+//
+// Behavior:
+//   - Classifies req.Path (including symlink target) via scope.Classifier:
+//     strictly rejects declared meta_files with ErrMetaFile, ignored paths with
+//     ErrIgnored, and symlink escapes with ErrPathEscape.
+//   - Splits lines via markdown.SplitLines so line ranges match Search anchors.
+//   - Sets Stale = true when the disk content hash differs from the last synced
+//     SQLite hash (or the file has never been synced).
+//   - Extracts links and local attachments live via markdown.ExtractReferences
+//     and checks each local attachment's on-disk existence within the KB root.
+//   - Never loads SearchData.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed, ErrInvalidArgument, ErrPathEscape, ErrMetaFile,
+//     ErrIgnored, ErrNotFound, or ErrInvalidRange as appropriate.
+func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
+	panic("not implemented: KB.Get")
+}
+
+// Status reports indexing counts, lightweight stat-based pending disk changes,
+// vector coordinate status, and live inference health.
+//
+// Behavior:
+//   - Walks the KB content scope using lightweight os.Stat (mtime + size) to
+//     detect pending added/modified/deleted files without reading unchanged
+//     file bodies.
+//   - Never loads SearchData.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed if closed, or an error on filesystem/SQLite failure.
+func (k *KB) Status(ctx context.Context) (StatusResult, error) {
+	panic("not implemented: KB.Status")
+}
+
+// Sync reconciles the SQLite index with the current KB filesystem content.
+//
+// Behavior:
+//   - Single-writer, no-piggyback serialization: acquires the per-KB sync
+//     writer lock before scanning disk, so a caller whose edits landed after an
+//     earlier sync started always gets a fresh pass rather than piggybacking on
+//     stale work.
+//   - Reloads .velaignore before scanning so updated ignore rules take effect.
+//   - Reuses stored chunk vectors from SQLite when chunk ContentHash and
+//     Embedder.Fingerprint() match.
+//   - On opts.Full or an Embedder.Fingerprint() change (fullReembed), computes
+//     all new vectors and commits the entire vector-space replacement atomically
+//     in one SQLite transaction so mixed-space vectors can never be persisted.
+//   - Performs touch-only mtime/size writeback when file stat metadata changed
+//     but content hash is unchanged.
+//   - Post-commit SearchData refresh: if SearchData was already warm in memory,
+//     rebuilds and swaps it using context.Background() after commit so a late
+//     client cancellation cannot leave warm memory stale relative to SQLite. If
+//     SearchData was cold, leaves it cold.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed if closed (or closed while waiting/running), ctx.Err()
+//     if cancelled before commit, or inference/scope/SQLite errors fail-fast.
+func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
+	panic("not implemented: KB.Sync")
+}
+
+// UpdateConfig atomically updates this KB's hot-reloadable configuration
+// (Summary, MetaFiles) and rebuilds its scope.Classifier under the KB's update
+// barrier.
+//
+// Behavior:
+//   - Validates the new .velaignore + meta_files combination fail-fast before
+//     mutating any state.
+//   - Rejects a root path change with ErrRootMismatch (harbor must offline and
+//     reopen the KB to change root paths).
+//   - Reports ContentScopeChanged = true when the effective content scope
+//     fingerprint changed.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed, ErrRootMismatch, or scope validation errors while
+//     leaving the prior configuration intact.
+func (k *KB) UpdateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResult, error) {
+	panic("not implemented: KB.UpdateConfig")
+}
+
+// Close cancels any in-flight Sync, waits for active operations to finish,
+// closes the SQLite connection, and releases cached SearchData.
+//
+// Behavior:
+//   - Idempotent: calling Close multiple times returns nil after the first
+//     close completes.
+//   - Safe for concurrent calls.
+func (k *KB) Close() error {
+	panic("not implemented: KB.Close")
+}

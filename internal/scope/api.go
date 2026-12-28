@@ -1,0 +1,207 @@
+// Package scope is the single source of truth for knowledge base file scope,
+// .velaignore rule matching, path normalization, symlink escape rejection, and
+// mutually exclusive file classification (Ignored, Meta, Content).
+//
+// Every subsystem that walks, indexes, reads, or checks files inside a
+// knowledge base (Sync, Get, GetMeta, Status) must classify paths through
+// Classifier so access boundaries and ignore rules can never drift.
+package scope
+
+import "errors"
+
+// DefaultIgnoreFile is the ignore filename resolved at the knowledge base root.
+const DefaultIgnoreFile = ".velaignore"
+
+// Sentinel errors returned by Classifier construction and path resolution.
+// Callers should inspect them with errors.Is.
+var (
+	// ErrInvalidIgnoreRule indicates unsupported or syntactically invalid rules
+	// in .velaignore (such as leading negation '!', globstar '**', or invalid
+	// path.Match glob syntax).
+	ErrInvalidIgnoreRule = errors.New("scope: invalid ignore rule")
+
+	// ErrMetaIgnoredConflict indicates that a declared meta_files entry is
+	// matched by .velaignore or built-in ignore rules.
+	ErrMetaIgnoredConflict = errors.New("scope: meta file matched by ignore rules")
+
+	// ErrPathEscape indicates that a path is empty, absolute, contains ".."
+	// traversal outside the KB root, or resolves via symlink outside the
+	// canonical KB root.
+	ErrPathEscape = errors.New("scope: path escapes knowledge base root")
+)
+
+// FileClass is the mutually exclusive classification of a path within a
+// knowledge base.
+type FileClass int
+
+const (
+	// ClassIgnored denotes a path excluded by built-in rules (such as .git or
+	// hidden dot-prefixed entries) or by .velaignore. Ignored paths are never
+	// indexed, listed, searched, or readable via get.
+	ClassIgnored FileClass = iota
+
+	// ClassMeta denotes a file explicitly declared in the KB's meta_files list.
+	// Meta files are readable exclusively via get_meta and are excluded from
+	// content indexing, list, search, and get.
+	ClassMeta
+
+	// ClassContent denotes a regular non-ignored, non-meta path within the KB
+	// content scope.
+	ClassContent
+)
+
+// String returns the canonical lowercase name of c ("ignored", "meta",
+// "content", or "unknown").
+func (c FileClass) String() string {
+	panic("not implemented: FileClass.String")
+}
+
+// ResolvedPath is the result of validating and resolving a KB-relative path
+// against the canonical KB root on disk.
+type ResolvedPath struct {
+	// RelPath is the normalized lexical KB-relative slash-separated path.
+	RelPath string
+
+	// AbsPath is the canonical on-disk path after symlink resolution,
+	// guaranteed to lie within Classifier.Root().
+	AbsPath string
+
+	// TargetRelPath is the KB-relative slash-separated path of AbsPath.
+	// It equals RelPath when no symlink indirection occurred.
+	TargetRelPath string
+
+	// Class is the effective mutually exclusive classification taking both
+	// RelPath and TargetRelPath into account: if either is ClassIgnored, Class
+	// is ClassIgnored; else if either is ClassMeta, Class is ClassMeta; else
+	// ClassContent.
+	Class FileClass
+}
+
+// Classifier is an immutable, concurrency-safe scope and access classifier for
+// a single knowledge base root.
+type Classifier struct {
+	rootDir   string
+	metaFiles []string
+	// internal compiled ignore rules and scope digest live in implementation files.
+	rules any
+}
+
+// NormalizeRelPath converts a KB-relative path to a clean, slash-separated
+// relative path without leading "./" or "/".
+//
+// Behavior:
+//   - Replaces backslashes '\' with '/'.
+//   - Cleans redundant slashes and '.' segments.
+//
+// Failure:
+//   - Returns an error wrapping ErrPathEscape if rel is empty, ".", absolute,
+//     or escapes above root via "..".
+func NormalizeRelPath(rel string) (string, error) {
+	panic("not implemented: NormalizeRelPath")
+}
+
+// NewClassifier builds an immutable Classifier from a KB root directory,
+// declared meta_files, and raw .velaignore bytes (nil or empty means no user
+// rules beyond built-in exclusions).
+//
+// Behavior:
+//   - Canonicalizes rootDir via filepath.Abs and filepath.EvalSymlinks and
+//     verifies it is an existing directory.
+//   - Parses .velaignore rules: strips UTF-8 BOM, normalizes CRLF/CR, ignores
+//     blank lines and '#' comments, supports root-anchored '/' patterns,
+//     trailing '/' directory-only patterns, and path.Match globs.
+//   - Always applies built-in ignore rules (.git and hidden dot-prefixed
+//     directories/files).
+//   - Normalizes metaFiles while preserving order and checks that no meta file
+//     (nor any of its parent directories) is matched by the ignore rules.
+//
+// Failure:
+//   - Returns an error wrapping ErrInvalidIgnoreRule on unsupported leading '!',
+//     globstar '**', or invalid glob syntax.
+//   - Returns an error wrapping ErrMetaIgnoredConflict if any meta_files entry
+//     overlaps with ignore rules.
+//   - Returns an error wrapping ErrPathEscape if any meta_files entry is invalid
+//     or escapes the KB root.
+//   - Returns an OS error if rootDir does not exist or is not a directory.
+func NewClassifier(rootDir string, metaFiles []string, ignoreFileContent []byte) (*Classifier, error) {
+	panic("not implemented: NewClassifier")
+}
+
+// LoadClassifier reads <rootDir>/.velaignore if present (a missing file is
+// treated as empty rules) and constructs a Classifier via NewClassifier.
+//
+// Failure:
+//   - Returns any non-ENOENT error encountered reading .velaignore.
+//   - Returns any validation error from NewClassifier (ErrInvalidIgnoreRule,
+//     ErrMetaIgnoredConflict, ErrPathEscape).
+func LoadClassifier(rootDir string, metaFiles []string) (*Classifier, error) {
+	panic("not implemented: LoadClassifier")
+}
+
+// Root returns the canonical (symlink-resolved) absolute root directory path.
+// Safe for concurrent calls.
+func (c *Classifier) Root() string {
+	panic("not implemented: Classifier.Root")
+}
+
+// MetaFiles returns a defensive copy of the normalized meta_files list in its
+// declared order. Safe for concurrent calls.
+func (c *Classifier) MetaFiles() []string {
+	panic("not implemented: Classifier.MetaFiles")
+}
+
+// IsIgnored reports whether the normalized KB-relative path relPath should be
+// ignored (either by built-in rules or .velaignore).
+//
+// Intended for directory pruning during filesystem walks and fast ignore
+// checks. Returns true for invalid/escaping paths. Safe for concurrent calls.
+func (c *Classifier) IsIgnored(relPath string, isDir bool) bool {
+	panic("not implemented: Classifier.IsIgnored")
+}
+
+// ClassifyPath performs pure lexical classification of relPath (without disk
+// stat or symlink resolution) into ClassIgnored, ClassMeta, or ClassContent.
+//
+// Behavior:
+//   - Normalizes relPath via NormalizeRelPath.
+//   - Checks ignore rules first, then declared meta_files (for non-directory
+//     paths), otherwise returns ClassContent.
+//
+// Failure:
+//   - Returns an error wrapping ErrPathEscape if relPath is invalid or escapes
+//     the KB root.
+//   - Safe for concurrent calls.
+func (c *Classifier) ClassifyPath(relPath string, isDir bool) (FileClass, error) {
+	panic("not implemented: Classifier.ClassifyPath")
+}
+
+// Resolve validates relPath, resolves symlinks on disk against Classifier.Root,
+// rejects targets outside the canonical KB root, and classifies both the
+// lexical path and the resolved target path.
+//
+// Behavior:
+//   - Normalizes relPath via NormalizeRelPath.
+//   - Resolves the full path with filepath.EvalSymlinks and verifies the target
+//     remains within Classifier.Root() at a directory boundary.
+//   - Classifies both RelPath and TargetRelPath so a symlink pointing to an
+//     ignored or meta file cannot bypass access rules.
+//
+// Failure:
+//   - Returns an error wrapping ErrPathEscape if relPath is invalid or its
+//     symlink target escapes Classifier.Root().
+//   - Returns an OS error (e.g. fs.ErrNotExist) if the path does not exist on
+//     disk.
+//   - Safe for concurrent calls.
+func (c *Classifier) Resolve(relPath string) (ResolvedPath, error) {
+	panic("not implemented: Classifier.Resolve")
+}
+
+// ContentScopeFingerprint returns a deterministic digest representing the
+// effective content-scope definition (normalized ignore rules and meta_files
+// set). Two classifiers with different fingerprints have different content
+// scopes and require a sync to reconcile the index.
+//
+// Safe for concurrent calls.
+func (c *Classifier) ContentScopeFingerprint() string {
+	panic("not implemented: Classifier.ContentScopeFingerprint")
+}
