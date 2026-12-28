@@ -328,8 +328,9 @@ type KB struct {
 	scopeFP  string
 	scopeGen uint64
 
-	// syncMu enforces single-writer, no-piggyback serialization for Sync.
-	syncMu sync.Mutex
+	// syncCh enforces single-writer, no-piggyback serialization for Sync while
+	// allowing queued callers to abort on ctx.Done() or closeCh.
+	syncCh chan struct{}
 
 	// commitMu serializes Sync commit verification/application with
 	// UpdateConfig write-authority handoff.
@@ -457,7 +458,7 @@ func (k *KB) List(ctx context.Context, req ListRequest) (ListResult, error) {
 //     retrieval.ErrInvalidRequest, caller ctx.Err(), or upstream inference
 //     errors (preserving errors.Is/errors.As).
 func (k *KB) Search(ctx context.Context, req retrieval.SearchRequest) (retrieval.SearchResult, error) {
-	panic("not implemented: KB.Search")
+	return k.search(ctx, req)
 }
 
 // Get reads a content document (or 1-based inclusive line range) live from disk
@@ -543,7 +544,7 @@ func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 //     ctx.Err() (if cancelled before commit), or inference/scope/SQLite errors
 //     fail-fast (preserving errors.Is/errors.As).
 func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
-	panic("not implemented: KB.Sync")
+	return k.sync(ctx, opts)
 }
 
 // UpdateConfig atomically updates this KB's hot-reloadable configuration

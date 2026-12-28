@@ -119,12 +119,13 @@ type syncedDocMeta struct {
 
 // syncBaseline holds the SQLite state read at the start of Wave 3 Sync.
 type syncBaseline struct {
-	docs             map[string]syncedDocMeta
-	chunkCount       int
-	embedFingerprint string
-	vectorDim        int
-	lastSyncedAt     *time.Time
-	syncVersion      uint64
+	docs               map[string]syncedDocMeta
+	chunkCount         int
+	missingVectorCount int
+	embedFingerprint   string
+	vectorDim          int
+	lastSyncedAt       *time.Time
+	syncVersion        uint64
 }
 
 // syncTouch updates only stat metadata when a file's content hash is unchanged.
@@ -562,7 +563,9 @@ func (s *store) loadSyncBaseline(ctx context.Context) (syncBaseline, error) {
 		docs: make(map[string]syncedDocMeta),
 	}
 
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM chunks`).Scan(&base.chunkCount); err != nil {
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(CASE WHEN vector_blob IS NULL THEN 1 ELSE 0 END), 0) FROM chunks`,
+	).Scan(&base.chunkCount, &base.missingVectorCount); err != nil {
 		return syncBaseline{}, fmt.Errorf("kb: count chunks: %w", err)
 	}
 

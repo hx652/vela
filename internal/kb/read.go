@@ -65,6 +65,7 @@ func open(ctx context.Context, opts OpenOptions) (*KB, error) {
 		closeDone: make(chan struct{}),
 		cfg:       cfg,
 		scopeFP:   cls.ContentScopeFingerprint(),
+		syncCh:    make(chan struct{}, 1),
 		store:     st,
 		embedder:  opts.Embedder,
 		reranker:  opts.Reranker,
