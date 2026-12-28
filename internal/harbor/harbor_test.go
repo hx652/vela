@@ -1186,6 +1186,317 @@ func TestReload_SameNameRootPathChange_ReopenFailure_ErrReloadReplace(t *testing
 	}
 }
 
+// --- P0 regression tests ---
+
+func TestReload_Phase1PartialFailure_DoesNotMutateLiveKBs(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("second KB prepare failure leaves first KB untouched", func(t *testing.T) {
+		base := canonicalDir(t, t.TempDir())
+		indexDir := filepath.Join(base, "index")
+		alphaDir := filepath.Join(base, "alpha")
+		betaDir := filepath.Join(base, "beta")
+
+		writeFile(t, filepath.Join(alphaDir, "a.md"), "# Alpha A\nAlpha content.\n")
+		writeFile(t, filepath.Join(alphaDir, "keep.md"), "# Alpha Keep\nStay content.\n")
+		writeFile(t, filepath.Join(betaDir, "b.md"), "# Beta B\nBeta content.\n")
+
+		kbsPath := filepath.Join(base, "kbs.yaml")
+		writeKBsYAML(t, kbsPath, []kbYAMLSpec{
+			{Name: "alpha", Path: alphaDir, Summary: "Alpha v1"},
+			{Name: "beta", Path: betaDir, Summary: "Beta v1"},
+		})
+
+		h, err := harbor.Open(ctx, harbor.Options{
+			ServerConfig:  config.ServerConfig{IndexDir: indexDir},
+			KBsConfigPath: kbsPath,
+			Embedder:      newFakeEmbedder(true),
+			Reranker:      newFakeReranker(false),
+		})
+		if err != nil {
+			t.Fatalf("harbor.Open: %v", err)
+		}
+		defer func() { _ = h.Close() }()
+
+		if _, err := h.Sync(ctx, "alpha", kb.SyncOptions{}); err != nil {
+			t.Fatalf("Sync(alpha): %v", err)
+		}
+		if _, err := h.Sync(ctx, "beta", kb.SyncOptions{}); err != nil {
+			t.Fatalf("Sync(beta): %v", err)
+		}
+
+		// Valid update for alpha, conflicting .velaignore for beta.
+		writeFile(t, filepath.Join(betaDir, scope.DefaultIgnoreFile), "b.md\n")
+		writeKBsYAML(t, kbsPath, []kbYAMLSpec{
+			{Name: "alpha", Path: alphaDir, Summary: "Alpha v2", MetaFiles: []string{"a.md"}},
+			{Name: "beta", Path: betaDir, Summary: "Beta v2", MetaFiles: []string{"b.md"}},
+		})
+
+		_, err = h.Reload(ctx)
+		if !errors.Is(err, scope.ErrMetaIgnoredConflict) || errors.Is(err, harbor.ErrReloadCleanup) {
+			t.Fatalf("Reload: got err=%v, want scope.ErrMetaIgnoredConflict (not ErrReloadCleanup)", err)
+		}
+
+		// Alpha must remain completely unchanged.
+		listed, err := h.ListKBs(ctx)
+		if err != nil {
+			t.Fatalf("ListKBs: %v", err)
+		}
+		if listed.KBs[0].Summary != "Alpha v1" || len(listed.KBs[0].MetaFiles) != 0 {
+			t.Fatalf("alpha mutated after failed reload: %+v", listed.KBs[0])
+		}
+		metaRes, err := h.GetMeta(ctx, "alpha")
+		if err != nil {
+			t.Fatalf("GetMeta(alpha): %v", err)
+		}
+		if len(metaRes.Files) != 0 {
+			t.Errorf("GetMeta(alpha).Files = %+v, want empty", metaRes.Files)
+		}
+		if _, err := h.Get(ctx, "alpha", kb.GetRequest{Path: "a.md"}); err != nil {
+			t.Errorf("Get(alpha, a.md) should still succeed as content doc, got err=%v", err)
+		}
+		st, err := h.Status(ctx, "alpha")
+		if err != nil {
+			t.Fatalf("Status(alpha): %v", err)
+		}
+		if st.Pending.Total != 0 {
+			t.Errorf("Status(alpha).Pending = %+v, want 0 pending", st.Pending)
+		}
+	})
+
+	t.Run("added KB open failure after valid prepare leaves live KB unmutated under concurrent reads", func(t *testing.T) {
+		base := canonicalDir(t, t.TempDir())
+		indexDir := filepath.Join(base, "index")
+		alphaDir := filepath.Join(base, "alpha")
+		gammaDir := filepath.Join(base, "gamma")
+		otherGammaDir := filepath.Join(base, "gamma-other")
+
+		writeFile(t, filepath.Join(alphaDir, "a.md"), "# Alpha A\nAlpha content.\n")
+		writeFile(t, filepath.Join(alphaDir, "keep.md"), "# Alpha Keep\nStay content.\n")
+		writeFile(t, filepath.Join(gammaDir, "g.md"), "# Gamma G\nGamma content.\n")
+		writeFile(t, filepath.Join(otherGammaDir, "o.md"), "# Other G\nOther content.\n")
+
+		// Seed indexDir/gamma.db with a different root path so gamma's scope
+		// validation passes in Phase 1 while kb.Open fails with ErrRootMismatch.
+		seedYAML := filepath.Join(base, "seed-gamma.yaml")
+		writeKBsYAML(t, seedYAML, []kbYAMLSpec{
+			{Name: "gamma", Path: otherGammaDir, Summary: "Seed Gamma"},
+		})
+		seedH, err := harbor.Open(ctx, harbor.Options{
+			ServerConfig:  config.ServerConfig{IndexDir: indexDir},
+			KBsConfigPath: seedYAML,
+			Embedder:      newFakeEmbedder(false),
+			Reranker:      newFakeReranker(false),
+		})
+		if err != nil {
+			t.Fatalf("seed harbor.Open: %v", err)
+		}
+		if err := seedH.Close(); err != nil {
+			t.Fatalf("seed harbor.Close: %v", err)
+		}
+
+		kbsPath := filepath.Join(base, "kbs.yaml")
+		writeKBsYAML(t, kbsPath, []kbYAMLSpec{
+			{Name: "alpha", Path: alphaDir, Summary: "Alpha v1"},
+		})
+
+		h, err := harbor.Open(ctx, harbor.Options{
+			ServerConfig:  config.ServerConfig{IndexDir: indexDir},
+			KBsConfigPath: kbsPath,
+			Embedder:      newFakeEmbedder(true),
+			Reranker:      newFakeReranker(false),
+		})
+		if err != nil {
+			t.Fatalf("harbor.Open: %v", err)
+		}
+		defer func() { _ = h.Close() }()
+
+		if _, err := h.Sync(ctx, "alpha", kb.SyncOptions{}); err != nil {
+			t.Fatalf("Sync(alpha): %v", err)
+		}
+
+		// Continuously read alpha while Reload prepares alpha and fails opening gamma.
+		var stopReaders atomic.Bool
+		var wg sync.WaitGroup
+		errCh := make(chan error, 4)
+		for range 2 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for !stopReaders.Load() {
+					if _, gErr := h.Get(ctx, "alpha", kb.GetRequest{Path: "a.md"}); gErr != nil {
+						errCh <- fmt.Errorf("concurrent Get(alpha, a.md) observed mutation: %w", gErr)
+						return
+					}
+					mRes, mErr := h.GetMeta(ctx, "alpha")
+					if mErr != nil {
+						errCh <- fmt.Errorf("concurrent GetMeta(alpha): %w", mErr)
+						return
+					}
+					if len(mRes.Files) != 0 {
+						errCh <- fmt.Errorf("concurrent GetMeta(alpha) observed mutated meta_files: %+v", mRes.Files)
+						return
+					}
+				}
+			}()
+		}
+
+		writeKBsYAML(t, kbsPath, []kbYAMLSpec{
+			{Name: "alpha", Path: alphaDir, Summary: "Alpha v2", MetaFiles: []string{"a.md"}},
+			{Name: "gamma", Path: gammaDir, Summary: "Gamma New"},
+		})
+
+		_, reloadErr := h.Reload(ctx)
+		stopReaders.Store(true)
+		wg.Wait()
+		close(errCh)
+		for rErr := range errCh {
+			t.Fatal(rErr)
+		}
+
+		if !errors.Is(reloadErr, kb.ErrRootMismatch) || errors.Is(reloadErr, harbor.ErrReloadCleanup) {
+			t.Fatalf("Reload: got err=%v, want kb.ErrRootMismatch (not ErrReloadCleanup)", reloadErr)
+		}
+
+		listed, err := h.ListKBs(ctx)
+		if err != nil {
+			t.Fatalf("ListKBs: %v", err)
+		}
+		if len(listed.KBs) != 1 || listed.KBs[0].Name != "alpha" || listed.KBs[0].Summary != "Alpha v1" || len(listed.KBs[0].MetaFiles) != 0 {
+			t.Fatalf("roster mutated after failed reload: %+v", listed.KBs)
+		}
+		if _, err := h.Get(ctx, "alpha", kb.GetRequest{Path: "a.md"}); err != nil {
+			t.Errorf("Get(alpha, a.md) after failed reload: %v", err)
+		}
+		st, err := h.Status(ctx, "alpha")
+		if err != nil {
+			t.Fatalf("Status(alpha): %v", err)
+		}
+		if st.Pending.Total != 0 {
+			t.Errorf("Status(alpha).Pending = %+v, want 0 pending", st.Pending)
+		}
+	})
+}
+
+func TestReload_FailedCleanup_TrackedAcrossSubsequentReloads(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("chmod 0555 does not prevent file removal when running as root")
+	}
+
+	ctx := context.Background()
+	base := canonicalDir(t, t.TempDir())
+	indexDir := filepath.Join(base, "index")
+	alphaDir := filepath.Join(base, "alpha")
+	oldDir := filepath.Join(base, "ephemeral-old")
+	newDir := filepath.Join(base, "ephemeral-new")
+
+	writeFile(t, filepath.Join(alphaDir, "alpha.md"), "# Alpha\nAlways online.\n")
+	writeFile(t, filepath.Join(oldDir, "old.md"), "# Old\noldghostmarker persisted.\n")
+	writeFile(t, filepath.Join(newDir, "new.md"), "# New\nfreshmarker clean.\n")
+
+	kbsPath := filepath.Join(base, "kbs.yaml")
+	writeKBsYAML(t, kbsPath, []kbYAMLSpec{
+		{Name: "alpha", Path: alphaDir, Summary: "Alpha v1"},
+		{Name: "ephemeral", Path: oldDir, Summary: "Old"},
+	})
+
+	h, err := harbor.Open(ctx, harbor.Options{
+		ServerConfig:  config.ServerConfig{IndexDir: indexDir},
+		KBsConfigPath: kbsPath,
+		Embedder:      newFakeEmbedder(true),
+		Reranker:      newFakeReranker(false),
+	})
+	if err != nil {
+		t.Fatalf("harbor.Open: %v", err)
+	}
+	defer func() {
+		_ = os.Chmod(indexDir, 0o755)
+		_ = h.Close()
+	}()
+
+	if _, err := h.Sync(ctx, "ephemeral", kb.SyncOptions{}); err != nil {
+		t.Fatalf("Sync(ephemeral): %v", err)
+	}
+	ephDB := filepath.Join(indexDir, "ephemeral.db")
+	if _, err := os.Stat(ephDB); err != nil {
+		t.Fatalf("expected %q to exist before removal, err=%v", ephDB, err)
+	}
+
+	// Block deletion of ephemeral.db by making indexDir read-only.
+	if err := os.Chmod(indexDir, 0o555); err != nil {
+		t.Fatalf("Chmod(indexDir, 0555): %v", err)
+	}
+
+	// 1. Remove ephemeral -> fails with ErrReloadCleanup, unpublishes ephemeral, keeps DB on disk.
+	writeKBsYAML(t, kbsPath, []kbYAMLSpec{
+		{Name: "alpha", Path: alphaDir, Summary: "Alpha v1"},
+	})
+	resRemove, err := h.Reload(ctx)
+	if !errors.Is(err, harbor.ErrReloadCleanup) {
+		t.Fatalf("Reload(remove while unwritable): got err=%v, want errors.Is(_, harbor.ErrReloadCleanup)", err)
+	}
+	if !slices.Equal(resRemove.Removed, []string{"ephemeral"}) {
+		t.Errorf("ReloadResult.Removed = %v, want [ephemeral]", resRemove.Removed)
+	}
+	_, statusErr := h.Status(ctx, "ephemeral")
+	assertUnknownKBError(t, "Status(ephemeral) after failed removal cleanup", statusErr)
+	if _, statErr := os.Stat(ephDB); statErr != nil {
+		t.Fatalf("expected %q to still exist after failed cleanup, stat err=%v", ephDB, statErr)
+	}
+
+	// 2. Subsequent Reload with no roster changes opportunistically retries and still reports ErrReloadCleanup.
+	if _, err := h.Reload(ctx); !errors.Is(err, harbor.ErrReloadCleanup) {
+		t.Fatalf("Reload(no-op retry while blocked): got err=%v, want errors.Is(_, harbor.ErrReloadCleanup)", err)
+	}
+
+	// 3. Re-adding same KB name (plus updating alpha) while cleanup is still blocked MUST fail
+	// with ErrReloadCleanup, refuse to reuse the dirty DB, and leave alpha untouched.
+	writeKBsYAML(t, kbsPath, []kbYAMLSpec{
+		{Name: "alpha", Path: alphaDir, Summary: "Alpha v2"},
+		{Name: "ephemeral", Path: newDir, Summary: "New"},
+	})
+	if _, err := h.Reload(ctx); !errors.Is(err, harbor.ErrReloadCleanup) {
+		t.Fatalf("Reload(re-add while blocked): got err=%v, want errors.Is(_, harbor.ErrReloadCleanup)", err)
+	}
+	_, statusErr = h.Status(ctx, "ephemeral")
+	assertUnknownKBError(t, "Status(ephemeral) after blocked re-add", statusErr)
+	listed, err := h.ListKBs(ctx)
+	if err != nil {
+		t.Fatalf("ListKBs after blocked re-add: %v", err)
+	}
+	if len(listed.KBs) != 1 || listed.KBs[0].Name != "alpha" || listed.KBs[0].Summary != "Alpha v1" {
+		t.Fatalf("roster mutated during blocked re-add: %+v", listed.KBs)
+	}
+
+	// 4. Unblock cleanup -> next Reload cleans up dirty DB, opens fresh ephemeral, and applies alpha update.
+	if err := os.Chmod(indexDir, 0o755); err != nil {
+		t.Fatalf("Chmod(indexDir, 0755): %v", err)
+	}
+	resRetry, err := h.Reload(ctx)
+	if err != nil {
+		t.Fatalf("Reload(after unblocking cleanup): %v", err)
+	}
+	assertNonNilReloadSlices(t, resRetry)
+	if !slices.Equal(resRetry.Added, []string{"ephemeral"}) || !slices.Equal(resRetry.Updated, []string{"alpha"}) {
+		t.Fatalf("Reload(after unblock) = %+v, want Added=[ephemeral] Updated=[alpha]", resRetry)
+	}
+
+	// Fresh DB: 0 docs, Search returns ErrNotSynced, Sync indexes only new.md.
+	if _, err := h.Search(ctx, "ephemeral", retrieval.SearchRequest{Question: "oldghostmarker"}); !errors.Is(err, kb.ErrNotSynced) {
+		t.Errorf("Search(ephemeral) before sync: got err=%v, want kb.ErrNotSynced", err)
+	}
+	if _, err := h.Sync(ctx, "ephemeral", kb.SyncOptions{}); err != nil {
+		t.Fatalf("Sync(fresh ephemeral): %v", err)
+	}
+	docs, err := h.List(ctx, "ephemeral", kb.ListRequest{})
+	if err != nil {
+		t.Fatalf("List(fresh ephemeral): %v", err)
+	}
+	if docs.Total != 1 || len(docs.Docs) != 1 || docs.Docs[0].Path != "new.md" {
+		t.Errorf("List(fresh ephemeral) = %+v, want only new.md", docs)
+	}
+}
+
 // --- Close tests ---
 
 func TestClose_PreservesDB_Idempotent_PostCloseReturnsErrClosed(t *testing.T) {

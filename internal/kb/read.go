@@ -492,23 +492,23 @@ func (k *KB) status(ctx context.Context) (StatusResult, error) {
 	}, nil
 }
 
-func (k *KB) updateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResult, error) {
+func (k *KB) prepareConfigUpdate(ctx context.Context, cfg config.KBConfig) (*PreparedConfigUpdate, error) {
 	// Input validation.
 	if ctx == nil {
-		return UpdateResult{}, fmt.Errorf("%w: nil context", ErrInvalidArgument)
+		return nil, fmt.Errorf("%w: nil context", ErrInvalidArgument)
 	}
 	if err := k.beginOp(); err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	defer k.endOp()
 
 	cur := k.getConfig()
 	if cfg.Name != cur.Name {
-		return UpdateResult{}, fmt.Errorf("%w: cannot change KB name from %q to %q", ErrInvalidArgument, cur.Name, cfg.Name)
+		return nil, fmt.Errorf("%w: cannot change KB name from %q to %q", ErrInvalidArgument, cur.Name, cfg.Name)
 	}
 	canonPath, err := canonicalizeDir(cfg.Path)
 	if err != nil || canonPath != cur.Path {
-		return UpdateResult{}, fmt.Errorf("%w: cannot change KB root path from %q to %q", ErrRootMismatch, cur.Path, cfg.Path)
+		return nil, fmt.Errorf("%w: cannot change KB root path from %q to %q", ErrRootMismatch, cur.Path, cfg.Path)
 	}
 
 	validated, err := config.ValidateKBsConfig(config.KBsConfig{KBs: []config.KBConfig{{
@@ -518,15 +518,30 @@ func (k *KB) updateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResul
 		MetaFiles: cfg.MetaFiles,
 	}}}, "")
 	if err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	newCfg := cloneKBConfig(validated.KBs[0])
 
 	cls, err := scope.LoadClassifier(cur.Path, newCfg.MetaFiles)
 	if err != nil {
-		return UpdateResult{}, wrapScopeErr(err)
+		return nil, wrapScopeErr(err)
 	}
-	newFP := cls.ContentScopeFingerprint()
+	return &PreparedConfigUpdate{
+		target:  k,
+		cfg:     newCfg,
+		scopeFP: cls.ContentScopeFingerprint(),
+	}, nil
+}
+
+func (k *KB) applyConfigUpdate(p *PreparedConfigUpdate) (UpdateResult, error) {
+	// Input validation.
+	if p == nil || p.target != k {
+		return UpdateResult{}, fmt.Errorf("%w: invalid prepared config update", ErrInvalidArgument)
+	}
+	if err := k.beginOp(); err != nil {
+		return UpdateResult{}, err
+	}
+	defer k.endOp()
 
 	k.commitMu.Lock()
 	defer k.commitMu.Unlock()
@@ -537,13 +552,21 @@ func (k *KB) updateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResul
 		return UpdateResult{}, ErrClosed
 	}
 
-	contentScopeChanged := !slices.Equal(k.cfg.MetaFiles, newCfg.MetaFiles) || k.scopeFP != newFP
-	k.cfg = cloneKBConfig(newCfg)
-	k.scopeFP = newFP
+	contentScopeChanged := !slices.Equal(k.cfg.MetaFiles, p.cfg.MetaFiles) || k.scopeFP != p.scopeFP
+	k.cfg = cloneKBConfig(p.cfg)
+	k.scopeFP = p.scopeFP
 	if contentScopeChanged {
 		k.scopeGen++
 	}
 	return UpdateResult{ContentScopeChanged: contentScopeChanged}, nil
+}
+
+func (k *KB) updateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResult, error) {
+	prepared, err := k.prepareConfigUpdate(ctx, cfg)
+	if err != nil {
+		return UpdateResult{}, err
+	}
+	return k.applyConfigUpdate(prepared)
 }
 
 func (k *KB) close() error {

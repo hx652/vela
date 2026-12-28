@@ -295,12 +295,21 @@ type SyncResult struct {
 	DurationMs      int64  `json:"duration_ms"`
 }
 
-// UpdateResult reports the outcome of KB.UpdateConfig.
+// UpdateResult reports the outcome of KB.UpdateConfig and KB.ApplyConfigUpdate.
 type UpdateResult struct {
 	// ContentScopeChanged is true when the effective content scope (meta_files
 	// or .velaignore rules) changed, indicating a Sync is needed to reconcile
 	// indexed content documents.
 	ContentScopeChanged bool
+}
+
+// PreparedConfigUpdate holds a validated, normalized configuration update
+// produced by KB.PrepareConfigUpdate, ready to be committed via
+// KB.ApplyConfigUpdate without performing disk I/O or fallible validation.
+type PreparedConfigUpdate struct {
+	target  *KB
+	cfg     config.KBConfig
+	scopeFP string
 }
 
 // KB is the opaque living handle for a single knowledge base.
@@ -547,9 +556,56 @@ func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
 	return k.sync(ctx, opts)
 }
 
+// PrepareConfigUpdate validates and normalizes a hot-reloadable configuration
+// update (Summary, MetaFiles) against this KB and the current .velaignore on
+// disk without mutating any live KB state.
+//
+// Behavior:
+//   - Requires ctx != nil.
+//   - Borrows cfg.MetaFiles read-only; callers may mutate cfg immediately after
+//     return.
+//   - Rejects Name changes with ErrInvalidArgument and Path changes with
+//     ErrRootMismatch (harbor must offline and reopen the KB to change roots).
+//   - Validates the new .velaignore + meta_files combination fail-fast and
+//     computes the new content scope fingerprint.
+//   - Does NOT mutate the KB's active config, scope fingerprint, or scope
+//     generation; commit the result with ApplyConfigUpdate.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrClosed, ErrInvalidArgument, ErrRootMismatch, or scope
+//     validation errors while leaving the KB untouched.
+func (k *KB) PrepareConfigUpdate(ctx context.Context, cfg config.KBConfig) (*PreparedConfigUpdate, error) {
+	return k.prepareConfigUpdate(ctx, cfg)
+}
+
+// ApplyConfigUpdate atomically commits a PreparedConfigUpdate created by
+// PrepareConfigUpdate on this same KB under the KB's update barrier.
+//
+// Behavior:
+//   - Performs zero disk I/O and no fallible validation; once validated, the
+//     only failure modes are a nil/mismatched PreparedConfigUpdate or a closed
+//     KB.
+//   - Write-authority handoff: if content scope (meta_files or scope
+//     fingerprint) changed, increments the scope generation so no in-flight
+//     Sync running on the previous scope may commit after the new scope takes
+//     effect; queued Sync calls read the current scope when admitted.
+//   - Summary-only updates do not invalidate cached SearchData.
+//   - Reports ContentScopeChanged = true when the effective content scope
+//     changed.
+//   - Safe for concurrent calls.
+//
+// Failure:
+//   - Returns ErrInvalidArgument if p is nil or was prepared for a different KB.
+//   - Returns ErrClosed if the KB has been closed.
+func (k *KB) ApplyConfigUpdate(p *PreparedConfigUpdate) (UpdateResult, error) {
+	return k.applyConfigUpdate(p)
+}
+
 // UpdateConfig atomically updates this KB's hot-reloadable configuration
 // (Summary, MetaFiles) and rebuilds its scope state under the KB's update
-// barrier.
+// barrier. It is a convenience wrapper calling PrepareConfigUpdate followed by
+// ApplyConfigUpdate.
 //
 // Behavior:
 //   - Requires ctx != nil.
