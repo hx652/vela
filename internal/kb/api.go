@@ -1,12 +1,13 @@
 // Package kb implements the living handle for a single knowledge base.
 //
 // A *KB owns:
-//   - Its SQLite index file (pure SQLite with 4 tables: meta, documents,
-//     chunks, links; DSN PRAGMAs; ON CONFLICT DO UPDATE; root-path guard).
-//   - Its live scope.Classifier for .velaignore and meta_files enforcement.
+//   - Its pure SQLite index file (DSN PRAGMAs, root-path guard, transactional
+//     persistence; exact internal table schema is private to this package).
+//   - Live scope enforcement combining current KBConfig and current .velaignore
+//     on disk.
 //   - Live disk operations (GetMeta, Get with stale detection & live attachment
 //     checks, Status with lightweight stat-based pending diff).
-//   - SQLite-backed List queries.
+//   - SQLite-backed List and link/backlink queries.
 //   - Single-writer, no-piggyback Sync with incremental vector reuse, atomic
 //     vector-space consistency on full re-embed, touch-only mtime writeback,
 //     and post-commit refresh of warm SearchData.
@@ -15,7 +16,9 @@
 //     in v1).
 //
 // SQLite internals and internal snapshot plumbing are strictly encapsulated
-// inside this package.
+// inside this package. All methods accepting ctx require ctx != nil and
+// preserve caller context.Canceled / context.DeadlineExceeded as well as
+// underlying scope/infer/retrieval errors for errors.Is and errors.As.
 package kb
 
 import (
@@ -61,8 +64,32 @@ var (
 	ErrInvalidArgument = errors.New("kb: invalid argument")
 
 	// ErrRootMismatch is returned by Open when an existing SQLite index file's
-	// recorded root path does not match the configured KB path.
+	// recorded root path does not match the configured KB path, or by
+	// UpdateConfig when the KB root path changes.
 	ErrRootMismatch = errors.New("kb: index database root path mismatch")
+
+	// ErrNotSynced is returned by Search when the KB has never completed a
+	// successful Sync.
+	ErrNotSynced = errors.New("kb: knowledge base has not been synced yet")
+
+	// ErrNeedsFullReembed is returned by Search when Embedder is enabled and
+	// indexed chunks exist (>0) but stored vectors are missing or belong to a
+	// different Embedder.Fingerprint(). Callers must run a Sync (full re-embed)
+	// rather than silently degrading to BM25.
+	ErrNeedsFullReembed = errors.New("kb: vectors missing or fingerprint mismatch; full re-embed sync required")
+
+	// ErrSyncIncomplete is returned by Sync when a full re-embed for an
+	// incompatible vector space fails before all vectors can be computed and
+	// committed; SQLite remains on its previous consistent state without
+	// advancing the stored fingerprint or persisting mixed vectors.
+	ErrSyncIncomplete = errors.New("kb: sync incomplete; vector space not updated")
+
+	// ErrRefreshAfterCommit is returned by Sync when the SQLite transaction
+	// committed successfully (and SyncResult reflects the committed counts) but
+	// refreshing an already-warm in-memory SearchData snapshot failed. In this
+	// case any stale cached SearchData is cleared so subsequent Search calls
+	// reload cleanly from SQLite.
+	ErrRefreshAfterCommit = errors.New("kb: committed to sqlite but post-commit SearchData refresh failed")
 )
 
 // ListSort specifies the sort order for KB.List.
@@ -154,6 +181,7 @@ type DocSummary struct {
 }
 
 // ListResult is the output of KB.List.
+// Docs is always a non-nil slice ([] when empty) on success.
 type ListResult struct {
 	KB    string       `json:"kb"`
 	Total int          `json:"total"`
@@ -202,6 +230,9 @@ type AttachmentInfo struct {
 }
 
 // GetResult is the output of KB.Get.
+// Links, Backlinks, and Attachments are always non-nil slices ([] when empty)
+// on success and are always document-level (StartLine/EndLine slice Content
+// only).
 type GetResult struct {
 	KB          string           `json:"kb"`
 	Path        string           `json:"path"`
@@ -219,6 +250,8 @@ type GetResult struct {
 
 // PendingChanges summarizes unsynced filesystem differences detected via
 // lightweight stat comparison against the SQLite snapshot.
+// Added, Modified, and Deleted are always non-nil slices ([] when empty) on
+// success.
 type PendingChanges struct {
 	Added    []string `json:"added"`
 	Modified []string `json:"modified"`
@@ -298,14 +331,15 @@ func Open(ctx context.Context, opts OpenOptions) (*KB, error) {
 	panic("not implemented: kb.Open")
 }
 
-// Config returns a defensive copy of the KB's current KBConfig.
+// Config returns an independent defensive copy of the KB's current KBConfig
+// (callers may mutate returned slices safely).
 // Safe for concurrent calls (even after Close, returns last known config).
 func (k *KB) Config() config.KBConfig {
 	panic("not implemented: KB.Config")
 }
 
 // DocCount returns the number of indexed content documents in SQLite without
-// loading SearchData. Safe for concurrent calls.
+// loading SearchData. Requires ctx != nil. Safe for concurrent calls.
 //
 // Failure:
 //   - Returns ErrClosed if the KB has been closed.
@@ -317,14 +351,17 @@ func (k *KB) DocCount(ctx context.Context) (int, error) {
 // order.
 //
 // Behavior:
-//   - Resolves each meta file via scope.Classifier to guard against symlink
-//     escape.
-//   - Returns an empty non-nil Files slice if no meta_files are declared.
+//   - Requires ctx != nil.
+//   - Evaluates current KBConfig and current .velaignore on disk (not a stale
+//     startup snapshot) and resolves each meta file via scope.Classifier to
+//     guard against symlink escape and ignore conflicts.
+//   - Returns an empty non-nil Files slice ([]) if no meta_files are declared.
 //   - Never loads SearchData.
 //   - Safe for concurrent calls.
 //
 // Failure:
-//   - Returns ErrClosed if closed, ErrPathEscape on symlink escape, or an OS
+//   - Returns ErrClosed if closed, ErrPathEscape on symlink escape, scope
+//     errors if .velaignore is invalid or conflicts with meta_files, or an OS
 //     error if a declared meta file cannot be read.
 func (k *KB) GetMeta(ctx context.Context) (MetaResult, error) {
 	panic("not implemented: KB.GetMeta")
@@ -333,7 +370,9 @@ func (k *KB) GetMeta(ctx context.Context) (MetaResult, error) {
 // List returns content documents from the last synced SQLite snapshot.
 //
 // Behavior:
+//   - Requires ctx != nil.
 //   - Applies optional PathPrefix filter, Sort (default SortByPath), and Limit.
+//   - Returns a non-nil Docs slice ([] when empty).
 //   - Never loads SearchData.
 //   - Safe for concurrent calls.
 //
@@ -347,39 +386,62 @@ func (k *KB) List(ctx context.Context, req ListRequest) (ListResult, error) {
 // Search executes hybrid retrieval against the KB's cached *retrieval.SearchData.
 //
 // Behavior:
+//   - Requires ctx != nil.
+//   - Exact search readiness & vector-space matrix:
+//     1. Never synced -> returns ErrNotSynced.
+//     2. Synced with 0 chunks -> returns empty SearchResult (Hits: [],
+//        ConfidenceCalibrated: false, LowConfidence: false) with zero inference
+//        calls.
+//     3. Embedder disabled -> executes BM25 (plus rerank if Reranker enabled).
+//     4. Embedder enabled with missing or fingerprint-mismatched vectors (and
+//        >0 chunks) -> returns ErrNeedsFullReembed (no silent fallback to BM25).
+//     5. Vector dimension mismatch -> returns an error.
+//     6. Enabled embedder/reranker failure -> propagates the error fail-fast.
 //   - Lazily loads and caches *retrieval.SearchData from SQLite on the first
 //     Search call (coalescing concurrent cold loads); subsequent Search calls
 //     share the immutable snapshot lock-free. No TTL eviction in v1.
-//   - Delegates ranking, RRF, reranking, and confidence policy to
-//     retrieval.Search.
+//   - Cross-method snapshot consistency guarantees with Sync and Close:
+//     (1) No version regression between a concurrent cold load and a Sync commit.
+//     (2) In-flight Search calls stay consistent on the *retrieval.SearchData
+//         snapshot they acquired.
+//     (3) Post-commit Search calls never indefinitely serve a stale pre-commit
+//         cache.
 //   - Safe for concurrent calls.
 //
 // Failure:
-//   - Returns ErrClosed if closed, retrieval.ErrInvalidRequest on invalid req,
-//     or upstream inference errors fail-fast.
+//   - Returns ErrClosed, ErrNotSynced, ErrNeedsFullReembed,
+//     retrieval.ErrInvalidRequest, caller ctx.Err(), or upstream inference
+//     errors (preserving errors.Is/errors.As).
 func (k *KB) Search(ctx context.Context, req retrieval.SearchRequest) (retrieval.SearchResult, error) {
 	panic("not implemented: KB.Search")
 }
 
 // Get reads a content document (or 1-based inclusive line range) live from disk
-// along with its live-extracted links and attachments, SQLite backlinks, and
-// stale status.
+// along with its committed links/backlinks, live attachments, and stale status.
 //
 // Behavior:
-//   - Classifies req.Path (including symlink target) via scope.Classifier:
-//     strictly rejects declared meta_files with ErrMetaFile, ignored paths with
-//     ErrIgnored, and symlink escapes with ErrPathEscape.
-//   - Splits lines via markdown.SplitLines so line ranges match Search anchors.
-//   - Sets Stale = true when the disk content hash differs from the last synced
-//     SQLite hash (or the file has never been synced).
-//   - Extracts links and local attachments live via markdown.ExtractReferences
-//     and checks each local attachment's on-disk existence within the KB root.
+//   - Requires ctx != nil.
+//   - Evaluates current KBConfig and current .velaignore on disk (not a stale
+//     startup snapshot) via scope.Classifier: strictly rejects declared
+//     meta_files with ErrMetaFile, ignored paths with ErrIgnored, and symlink
+//     escapes with ErrPathEscape.
+//   - Performs a single live disk read to produce Content (sliced by optional
+//     1-based inclusive StartLine/EndLine via markdown.SplitLines), Stale (disk
+//     content hash vs SQLite committed hash), and live Attachments (extracted
+//     via markdown.ExtractReferences with on-disk os.Stat Exists check within
+//     the KB root).
+//   - Reads BOTH Links and Backlinks (both including ContextLine) from the same
+//     SQLite committed read view (last successful sync). If the document has
+//     not yet been synced, Stale is true and Links/Backlinks are empty non-nil
+//     slices ([]).
+//   - StartLine/EndLine slice Content only; Links, Backlinks, and Attachments
+//     are always document-level and non-nil slices ([] when empty).
 //   - Never loads SearchData.
 //   - Safe for concurrent calls.
 //
 // Failure:
 //   - Returns ErrClosed, ErrInvalidArgument, ErrPathEscape, ErrMetaFile,
-//     ErrIgnored, ErrNotFound, or ErrInvalidRange as appropriate.
+//     ErrIgnored, ErrNotFound, ErrInvalidRange, or scope errors as appropriate.
 func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
 	panic("not implemented: KB.Get")
 }
@@ -388,14 +450,17 @@ func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
 // vector coordinate status, and live inference health.
 //
 // Behavior:
-//   - Walks the KB content scope using lightweight os.Stat (mtime + size) to
-//     detect pending added/modified/deleted files without reading unchanged
-//     file bodies.
+//   - Requires ctx != nil.
+//   - Evaluates current KBConfig and current .velaignore on disk (not a stale
+//     startup snapshot) while walking the KB content scope with lightweight
+//     os.Stat (mtime + size) to detect pending added/modified/deleted files
+//     without reading unchanged file bodies.
 //   - Never loads SearchData.
 //   - Safe for concurrent calls.
 //
 // Failure:
-//   - Returns ErrClosed if closed, or an error on filesystem/SQLite failure.
+//   - Returns ErrClosed if closed, or an error on scope/filesystem/SQLite
+//     failure.
 func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 	panic("not implemented: KB.Status")
 }
@@ -403,55 +468,75 @@ func (k *KB) Status(ctx context.Context) (StatusResult, error) {
 // Sync reconciles the SQLite index with the current KB filesystem content.
 //
 // Behavior:
+//   - Requires ctx != nil.
 //   - Single-writer, no-piggyback serialization: acquires the per-KB sync
 //     writer lock before scanning disk, so a caller whose edits landed after an
 //     earlier sync started always gets a fresh pass rather than piggybacking on
 //     stale work.
-//   - Reloads .velaignore before scanning so updated ignore rules take effect.
+//   - Evaluates current KBConfig and current .velaignore at admission and
+//     verifies write authority before commit: if UpdateConfig changed content
+//     scope while this Sync was running, this Sync does not commit under the
+//     superseded scope.
 //   - Reuses stored chunk vectors from SQLite when chunk ContentHash and
 //     Embedder.Fingerprint() match.
 //   - On opts.Full or an Embedder.Fingerprint() change (fullReembed), computes
 //     all new vectors and commits the entire vector-space replacement atomically
-//     in one SQLite transaction so mixed-space vectors can never be persisted.
+//     in one SQLite transaction, or fails with ErrSyncIncomplete without
+//     advancing the stored fingerprint or publishing mixed vectors.
 //   - Performs touch-only mtime/size writeback when file stat metadata changed
 //     but content hash is unchanged.
-//   - Post-commit SearchData refresh: if SearchData was already warm in memory,
-//     rebuilds and swaps it using context.Background() after commit so a late
-//     client cancellation cannot leave warm memory stale relative to SQLite. If
-//     SearchData was cold, leaves it cold.
+//   - Post-commit SearchData refresh uses context.Background() so a late client
+//     cancellation cannot leave warm memory stale relative to committed SQLite.
+//     If SearchData was cold, it stays cold. If SearchData was warm and the
+//     post-commit refresh fails, SQLite remains committed, the stale cache is
+//     cleared so subsequent Search calls reload cleanly, and Sync returns
+//     SyncResult (reflecting committed counts) alongside an error wrapping
+//     ErrRefreshAfterCommit.
 //   - Safe for concurrent calls.
 //
 // Failure:
-//   - Returns ErrClosed if closed (or closed while waiting/running), ctx.Err()
-//     if cancelled before commit, or inference/scope/SQLite errors fail-fast.
+//   - Returns ErrClosed, ErrSyncIncomplete, ErrRefreshAfterCommit, caller
+//     ctx.Err() (if cancelled before commit), or inference/scope/SQLite errors
+//     fail-fast (preserving errors.Is/errors.As).
 func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
 	panic("not implemented: KB.Sync")
 }
 
 // UpdateConfig atomically updates this KB's hot-reloadable configuration
-// (Summary, MetaFiles) and rebuilds its scope.Classifier under the KB's update
+// (Summary, MetaFiles) and rebuilds its scope state under the KB's update
 // barrier.
 //
 // Behavior:
+//   - Requires ctx != nil.
+//   - Borrows cfg.MetaFiles read-only; callers may mutate cfg immediately after
+//     return.
+//   - Rejects Name changes with ErrInvalidArgument and Path changes with
+//     ErrRootMismatch (harbor must offline and reopen the KB to change roots).
 //   - Validates the new .velaignore + meta_files combination fail-fast before
 //     mutating any state.
-//   - Rejects a root path change with ErrRootMismatch (harbor must offline and
-//     reopen the KB to change root paths).
+//   - Write-authority handoff: once UpdateConfig changes content scope
+//     (MetaFiles), no in-flight Sync running on the previous scope may commit
+//     after the new scope takes effect; queued Sync calls read the current
+//     scope when admitted.
+//   - Summary-only updates do not invalidate cached SearchData.
 //   - Reports ContentScopeChanged = true when the effective content scope
-//     fingerprint changed.
+//     changed.
 //   - Safe for concurrent calls.
 //
 // Failure:
-//   - Returns ErrClosed, ErrRootMismatch, or scope validation errors while
-//     leaving the prior configuration intact.
+//   - Returns ErrClosed, ErrInvalidArgument, ErrRootMismatch, or scope
+//     validation errors while leaving the prior configuration intact.
 func (k *KB) UpdateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResult, error) {
 	panic("not implemented: KB.UpdateConfig")
 }
 
-// Close cancels any in-flight Sync, waits for active operations to finish,
-// closes the SQLite connection, and releases cached SearchData.
+// Close cancels any in-flight Sync, coordinates with and waits for any
+// in-progress SQLite commit or post-commit SearchData refresh and active
+// operations to finish, closes the SQLite connection, and releases cached
+// SearchData.
 //
 // Behavior:
+//   - Does NOT delete the SQLite .db file on disk.
 //   - Idempotent: calling Close multiple times returns nil after the first
 //     close completes.
 //   - Safe for concurrent calls.

@@ -16,6 +16,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 
 	"github.com/hx652/vela/internal/config"
@@ -62,47 +63,138 @@ func run(ctx context.Context, args []string) error {
 }
 
 func runServe(ctx context.Context, args []string) error {
-	// Reference wired packages so M0 compile check verifies all cross-package
-	// signatures end-to-end.
-	var (
-		_ config.ServerConfig
-		_ infer.Embedder
-		_ infer.Reranker
-		_ *harbor.Harbor
-		_ transport.ServerOptions
-	)
-	panic("not implemented: runServe")
+	if true {
+		panic("not implemented: runServe")
+	}
+	// Compile-checked wiring skeleton verifying cross-package constructors.
+	srvCfg, err := config.LoadServerConfig("")
+	if err != nil {
+		return err
+	}
+	emb, err := infer.NewHTTPEmbedder(infer.EmbedderOptions{
+		Enabled:            srvCfg.Inference.Embedder.Enabled,
+		BaseURL:            srvCfg.Inference.Embedder.BaseURL,
+		Model:              srvCfg.Inference.Embedder.Model,
+		APIKey:             srvCfg.Inference.Embedder.APIKey,
+		Timeout:            srvCfg.Inference.Embedder.Timeout,
+		MaxBatchSize:       srvCfg.Inference.Embedder.MaxBatchSize,
+		MaxSyncConcurrency: srvCfg.Inference.Embedder.MaxSyncConcurrency,
+	})
+	if err != nil {
+		return err
+	}
+	rr, err := infer.NewHTTPReranker(infer.RerankerOptions{
+		Enabled: srvCfg.Inference.Reranker.Enabled,
+		BaseURL: srvCfg.Inference.Reranker.BaseURL,
+		Model:   srvCfg.Inference.Reranker.Model,
+		APIKey:  srvCfg.Inference.Reranker.APIKey,
+		Timeout: srvCfg.Inference.Reranker.Timeout,
+	})
+	if err != nil {
+		return err
+	}
+	h, err := harbor.Open(ctx, harbor.Options{
+		ServerConfig:  srvCfg,
+		KBsConfigPath: "",
+		Embedder:      emb,
+		Reranker:      rr,
+	})
+	if err != nil {
+		return err
+	}
+	defer h.Close()
+	var _ http.Handler = transport.NewHandler(h, transport.ServerOptions{})
+	return nil
 }
 
 func runReload(ctx context.Context, args []string) error {
-	var _ *transport.Client
-	panic("not implemented: runReload")
+	if true {
+		panic("not implemented: runReload")
+	}
+	c, err := transport.NewClient("", transport.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	res, err := c.Reload(ctx)
+	if err != nil {
+		return err
+	}
+	for _, name := range append(res.Added, res.ContentScopeChanged...) {
+		if _, err := c.Sync(ctx, name, kb.SyncOptions{}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func runSync(ctx context.Context, args []string) error {
-	var _ kb.SyncOptions
-	panic("not implemented: runSync")
+	if true {
+		panic("not implemented: runSync")
+	}
+	c, err := transport.NewClient("", transport.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	_, err = c.Sync(ctx, "", kb.SyncOptions{})
+	return err
 }
 
 func runStatus(ctx context.Context, args []string) error {
-	panic("not implemented: runStatus")
+	if true {
+		panic("not implemented: runStatus")
+	}
+	c, err := transport.NewClient("", transport.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	_, err = c.Status(ctx, "")
+	return err
 }
 
 func runList(ctx context.Context, args []string) error {
-	var _ kb.ListRequest
-	panic("not implemented: runList")
+	if true {
+		panic("not implemented: runList")
+	}
+	c, err := transport.NewClient("", transport.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	_, err = c.List(ctx, "", kb.ListRequest{})
+	return err
 }
 
 func runSearch(ctx context.Context, args []string) error {
-	var _ retrieval.SearchRequest
-	panic("not implemented: runSearch")
+	if true {
+		panic("not implemented: runSearch")
+	}
+	c, err := transport.NewClient("", transport.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	_, err = c.Search(ctx, "", retrieval.SearchRequest{})
+	return err
 }
 
 func runGet(ctx context.Context, args []string) error {
-	var _ kb.GetRequest
-	panic("not implemented: runGet")
+	if true {
+		panic("not implemented: runGet")
+	}
+	c, err := transport.NewClient("", transport.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	_, err = c.Get(ctx, "", kb.GetRequest{})
+	return err
 }
 
 func runMeta(ctx context.Context, args []string) error {
-	panic("not implemented: runMeta")
+	if true {
+		panic("not implemented: runMeta")
+	}
+	c, err := transport.NewClient("", transport.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	_, err = c.GetMeta(ctx, "")
+	return err
 }

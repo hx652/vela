@@ -2,6 +2,10 @@
 // *kb.KB instances, routes all 6 read-only operations and Sync by KB name, and
 // coordinates atomic hot-reloading of kbs.yaml with two-phase synchronous
 // offline cleanup on KB removal.
+//
+// All methods accepting ctx require ctx != nil and preserve caller
+// context.Canceled / context.DeadlineExceeded as well as underlying
+// kb/scope/infer/retrieval errors for errors.Is and errors.As.
 package harbor
 
 import (
@@ -25,6 +29,13 @@ var (
 
 	// ErrClosed is returned when an operation is invoked after Harbor.Close.
 	ErrClosed = errors.New("harbor: closed")
+
+	// ErrReloadCleanup is returned (wrapped) by Reload when the new roster was
+	// successfully published and is live, but post-publish cleanup (closing a
+	// removed/replaced KB or deleting its .db/-wal/-shm files) encountered one
+	// or more errors. Callers checking errors.Is(err, harbor.ErrReloadCleanup)
+	// know the new configuration took effect while cleanup needs attention.
+	ErrReloadCleanup = errors.New("harbor: reload published but cleanup failed")
 )
 
 // Options configures a Harbor instance opened via Open.
@@ -55,11 +66,14 @@ type KBSummary struct {
 }
 
 // ListKBsResult is the output of Harbor.ListKBs.
+// KBs and each KBSummary.MetaFiles are always independent, non-nil slices ([]
+// when empty) on success.
 type ListKBsResult struct {
 	KBs []KBSummary `json:"kbs"`
 }
 
 // ReloadResult summarizes the roster changes applied by Harbor.Reload.
+// All slices are non-nil ([] when empty) whenever a reload publishes.
 type ReloadResult struct {
 	// Added lists names of newly registered KBs.
 	Added []string `json:"added"`
@@ -175,32 +189,48 @@ func (h *Harbor) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (
 // active KB roster.
 //
 // Behavior:
-//   - Serialized so concurrent Reload calls never race.
-//   - Strict fail-fast validation: if kbs.yaml cannot be read or fails
-//     validation (including .velaignore vs meta_files conflicts on any added or
-//     updated KB), the entire active roster remains completely untouched and an
-//     error is returned.
-//   - Removed KBs undergo two-phase synchronous offline BEFORE Reload returns:
-//     (1) unpublish from the active roster so new requests immediately see
-//     ErrUnknownKB; (2) cancel any in-flight Sync, wait for drain, Close()
-//     SQLite, and delete <IndexDir>/<name>.db, -wal, and -shm files on disk.
-//   - Added KBs are opened and published to the active roster.
-//   - Updated KBs with the same root path update in-place via KB.UpdateConfig
-//     (recording ContentScopeChanged when applicable); if a KB's root path
-//     changed, it is taken offline (same two-phase cleanup) and reopened at the
-//     new root path, and reported in both Updated and ContentScopeChanged.
+//   - Requires ctx != nil.
+//   - Serialized against concurrent Reload and Close calls; a closed Harbor
+//     never publishes a new roster and returns ErrClosed.
+//   - Phase 1 (pre-publish validation & prep): reads and validates kbs.yaml
+//     fail-fast (including .velaignore vs meta_files conflicts on any added or
+//     updated KB). If pre-publish validation or preparation fails, the entire
+//     active roster remains completely untouched and an error NOT wrapping
+//     ErrReloadCleanup is returned.
+//   - Phase 2 (publish & synchronous offline cleanup):
+//     * Removed KBs are unpublished from the active roster first (new requests
+//       immediately see ErrUnknownKB), then their in-flight Sync is cancelled,
+//       active operations drain, SQLite is closed, and <IndexDir>/<name>.db,
+//       -wal, and -shm files are deleted on disk BEFORE Reload returns.
+//     * Same-name root-path changes are handled as offline-and-reopen: the old
+//       KB is unpublished, closed, and its old .db/-wal/-shm files are deleted
+//       before opening and publishing the new KB at the new root path; the KB
+//       is reported in both Updated and ContentScopeChanged.
+//     * Added KBs are opened and published to the active roster.
+//     * Updated KBs with the same root path update in-place via KB.UpdateConfig
+//       (recording ContentScopeChanged when applicable).
+//   - If post-publish cleanup fails after the new roster is already active,
+//     Reload returns the populated ReloadResult together with an error wrapping
+//     ErrReloadCleanup so callers know the new config is live while cleanup
+//     requires attention.
 //   - Safe for concurrent calls.
 //
 // Failure:
-//   - Returns ErrClosed if Harbor is closed.
-//   - Returns validation or open errors without partially corrupting the roster.
+//   - Returns ErrClosed if Harbor is closed (or closes before publish).
+//   - Returns pre-publish validation/open errors with the prior roster intact.
+//   - Returns ReloadResult + ErrReloadCleanup on post-publish cleanup errors.
 func (h *Harbor) Reload(ctx context.Context) (ReloadResult, error) {
 	panic("not implemented: Harbor.Reload")
 }
 
-// Close shuts down Harbor and closes all managed *kb.KB instances.
+// Close performs graceful shutdown of Harbor and closes all managed *kb.KB
+// instances.
 //
 // Behavior:
+//   - Serialized with Reload so no concurrent Reload can publish a new roster
+//     after Close begins.
+//   - Does NOT delete any SQLite .db/-wal/-shm files on disk (unlike KB
+//     removal during Reload).
 //   - Idempotent: subsequent Close calls return nil.
 //   - Safe for concurrent calls.
 func (h *Harbor) Close() error {

@@ -149,8 +149,9 @@ type KBConfig struct {
 	// MetaFiles is an ordered list of KB-relative slash-separated file paths
 	// declaring metadata and convention documents (e.g. rules, structure guides).
 	// Duplicates, empty entries, leading "/", and ".." traversal segments are
-	// rejected. MetaFiles are served exclusively via get_meta and excluded from
-	// content indexing, list, search, and get.
+	// rejected. MetaFiles governs live access immediately (served exclusively
+	// via get_meta and rejected by get) and takes effect on synced content
+	// snapshots (list, search) after the next successful Sync.
 	MetaFiles []string `yaml:"meta_files" json:"meta_files"`
 }
 
@@ -234,6 +235,8 @@ func ValidateKBsConfig(cfg KBsConfig, baseDir string) (KBsConfig, error) {
 // sorted for longest-prefix matching.
 //
 // Behavior:
+//   - Borrows mappings read-only and copies normalized entries internally;
+//     callers may mutate or reuse the input slice immediately after return.
 //   - Cleans ContainerPrefix and HostPrefix and strips trailing slashes (except
 //     root "/").
 //   - Rejects empty prefixes or duplicate ContainerPrefix entries.

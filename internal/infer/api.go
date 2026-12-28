@@ -112,15 +112,19 @@ type Embedder interface {
 	// non-zero, L2-normalized unit vector.
 	//
 	// Behavior:
+	//   - Requires ctx != nil.
 	//   - Runs outside the sync batch concurrency semaphore so live search
 	//     queries are never starved by background sync batches.
 	//   - Respects ctx cancellation and configured Timeout.
 	//
 	// Failure:
 	//   - Returns ErrDisabled if Enabled() is false.
+	//   - Preserves caller context.Canceled / context.DeadlineExceeded when
+	//     ctx.Err() != nil (never masked as ErrUnavailable).
 	//   - Returns ErrInvalidResponse if the upstream payload has null/missing
 	//     fields, non-finite values (NaN/Inf), empty vector, or zero norm.
-	//   - Returns ErrUnavailable on transport or non-2xx HTTP errors.
+	//   - Returns ErrUnavailable on transport errors, internal client timeout
+	//     (when ctx.Err() == nil), or non-2xx HTTP status.
 	EmbedQuery(ctx context.Context, text string) ([]float32, error)
 
 	// EmbedBatch embeds a slice of document/chunk texts and returns one finite,
@@ -128,6 +132,9 @@ type Embedder interface {
 	// sharing the exact same dimension.
 	//
 	// Behavior:
+	//   - Requires ctx != nil.
+	//   - Borrows texts read-only; returns freshly allocated independent vector
+	//     slices owned by the caller.
 	//   - Returns nil, nil for an empty texts slice when Enabled() is true.
 	//   - Splits large inputs according to MaxBatchSize and acquires the sync
 	//     concurrency semaphore (bounded by MaxSyncConcurrency) per HTTP batch
@@ -135,16 +142,21 @@ type Embedder interface {
 	//   - Respects ctx cancellation while waiting on the semaphore or HTTP I/O.
 	//
 	// Failure:
+	//   - All-or-nothing: on any partial batch failure, returns nil, err (never
+	//     partial vectors).
 	//   - Returns ErrDisabled if Enabled() is false.
+	//   - Preserves caller context.Canceled / context.DeadlineExceeded when
+	//     ctx.Err() != nil (never masked as ErrUnavailable).
 	//   - Returns ErrInvalidResponse on missing/duplicate/out-of-range indices,
 	//     null/missing fields, dimension mismatch across items or batches,
 	//     NaN/Inf values, or zero-norm vectors.
-	//   - Returns ErrUnavailable on transport or non-2xx HTTP errors.
+	//   - Returns ErrUnavailable on transport errors, internal client timeout
+	//     (when ctx.Err() == nil), or non-2xx HTTP status.
 	EmbedBatch(ctx context.Context, texts []string) ([][]float32, error)
 
 	// Health probes the upstream embedding service and returns its current
-	// HealthStatus. Never returns an error; probe failures are reported via
-	// Healthy=false and Error.
+	// HealthStatus. Requires ctx != nil. Never returns an error; probe failures
+	// are reported via Healthy=false and Error.
 	Health(ctx context.Context) HealthStatus
 }
 
@@ -162,6 +174,9 @@ type Reranker interface {
 	// with finite RawScore values.
 	//
 	// Behavior:
+	//   - Requires ctx != nil.
+	//   - Borrows documents read-only; returns a freshly allocated slice owned by
+	//     the caller.
 	//   - Returns nil, nil for an empty documents slice when Enabled() is true.
 	//   - Validates upstream JSON via strict pointer decoding (no silent
 	//     zero-fill on null/missing index or score fields).
@@ -169,14 +184,17 @@ type Reranker interface {
 	//
 	// Failure:
 	//   - Returns ErrDisabled if Enabled() is false.
+	//   - Preserves caller context.Canceled / context.DeadlineExceeded when
+	//     ctx.Err() != nil (never masked as ErrUnavailable).
 	//   - Returns ErrInvalidResponse on null/missing fields, duplicate or
 	//     out-of-range indices, incomplete index coverage, or NaN/Inf scores.
-	//   - Returns ErrUnavailable on transport or non-2xx HTTP errors.
+	//   - Returns ErrUnavailable on transport errors, internal client timeout
+	//     (when ctx.Err() == nil), or non-2xx HTTP status.
 	Rerank(ctx context.Context, query string, documents []string) ([]RerankScore, error)
 
 	// Health probes the upstream reranking service and returns its current
-	// HealthStatus. Never returns an error; probe failures are reported via
-	// Healthy=false and Error.
+	// HealthStatus. Requires ctx != nil. Never returns an error; probe failures
+	// are reported via Healthy=false and Error.
 	Health(ctx context.Context) HealthStatus
 }
 

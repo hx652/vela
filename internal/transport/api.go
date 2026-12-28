@@ -127,7 +127,9 @@ type ClientOptions struct {
 // server's plain HTTP control and query endpoints.
 //
 // Client holds no server-side session state and is safe for concurrent use by
-// multiple goroutines. No Close method is required.
+// multiple goroutines. No Close method is required. All methods accepting ctx
+// require ctx != nil and preserve caller context.Canceled /
+// context.DeadlineExceeded. Non-2xx HTTP responses are returned as *APIError.
 type Client struct {
 	impl any
 }

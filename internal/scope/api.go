@@ -36,17 +36,22 @@ type FileClass int
 
 const (
 	// ClassIgnored denotes a path excluded by built-in rules (such as .git or
-	// hidden dot-prefixed entries) or by .velaignore. Ignored paths are never
-	// indexed, listed, searched, or readable via get.
+	// hidden dot-prefixed entries) or by .velaignore. Ignored rules govern live
+	// access immediately (rejected by get) and exclude matching paths on the
+	// next Sync; previously synced snapshots remain unchanged until the next
+	// successful Sync.
 	ClassIgnored FileClass = iota
 
 	// ClassMeta denotes a file explicitly declared in the KB's meta_files list.
-	// Meta files are readable exclusively via get_meta and are excluded from
-	// content indexing, list, search, and get.
+	// Meta files govern live access immediately (readable exclusively via
+	// get_meta and rejected by get) and are excluded from content snapshots on
+	// the next Sync; previously synced snapshots remain unchanged until the
+	// next successful Sync.
 	ClassMeta
 
-	// ClassContent denotes a regular non-ignored, non-meta path within the KB
-	// content scope.
+	// ClassContent denotes a non-ignored, non-meta path that is eligible within
+	// the KB's content scope. Whether a ClassContent file is indexed as a
+	// Markdown document (e.g. ".md" extension filtering) is owned by internal/kb.
 	ClassContent
 )
 
@@ -105,6 +110,8 @@ func NormalizeRelPath(rel string) (string, error) {
 // rules beyond built-in exclusions).
 //
 // Behavior:
+//   - Borrows metaFiles and ignoreFileContent read-only; callers may mutate or
+//     reuse input slices immediately after return.
 //   - Canonicalizes rootDir via filepath.Abs and filepath.EvalSymlinks and
 //     verifies it is an existing directory.
 //   - Parses .velaignore rules: strips UTF-8 BOM, normalizes CRLF/CR, ignores
@@ -113,15 +120,17 @@ func NormalizeRelPath(rel string) (string, error) {
 //   - Always applies built-in ignore rules (.git and hidden dot-prefixed
 //     directories/files).
 //   - Normalizes metaFiles while preserving order and checks that no meta file
-//     (nor any of its parent directories) is matched by the ignore rules.
+//     (nor any of its parent directories, nor its symlink target if the meta
+//     file currently exists on disk as a symlink) is matched by the ignore rules
+//     or escapes rootDir.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidIgnoreRule on unsupported leading '!',
 //     globstar '**', or invalid glob syntax.
 //   - Returns an error wrapping ErrMetaIgnoredConflict if any meta_files entry
-//     overlaps with ignore rules.
+//     (or its resolved symlink target on disk) overlaps with ignore rules.
 //   - Returns an error wrapping ErrPathEscape if any meta_files entry is invalid
-//     or escapes the KB root.
+//     or escapes the KB root (including via symlink).
 //   - Returns an OS error if rootDir does not exist or is not a directory.
 func NewClassifier(rootDir string, metaFiles []string, ignoreFileContent []byte) (*Classifier, error) {
 	panic("not implemented: NewClassifier")

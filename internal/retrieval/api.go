@@ -47,6 +47,7 @@ var (
 )
 
 // DocInput provides document-level metadata for BuildSearchData.
+// First body chunk metadata is derived directly from BuildInput.Chunks.
 type DocInput struct {
 	// DocID is the unique numeric identifier linking Chunks to this document.
 	DocID int64
@@ -56,18 +57,6 @@ type DocInput struct {
 
 	// Title is the document title.
 	Title string
-
-	// FirstBodyStartLine is the 1-based start line of the document's first body
-	// chunk, or 0 if the document has no body chunks (empty file).
-	FirstBodyStartLine int
-
-	// FirstBodyEndLine is the 1-based end line of the document's first body
-	// chunk, or 0 if the document has no body chunks (empty file).
-	FirstBodyEndLine int
-
-	// FirstBodyHeadingPath is the heading path of the document's first body
-	// chunk, or empty if none.
-	FirstBodyHeadingPath string
 }
 
 // ChunkInput provides one body chunk or summary pseudo-chunk for
@@ -135,17 +124,26 @@ type SearchData struct {
 // BuildSearchData constructs an immutable *SearchData snapshot from input.
 //
 // Behavior:
+//   - Borrows input.Docs, input.Chunks, and each ChunkInput.Vector read-only;
+//     callers may mutate or reuse input slices immediately after return.
 //   - Tokenizes chunk text using CJK bigrams + lowercased ASCII tokens into a
 //     flat CSR BM25 inverted index.
 //   - Packs chunk texts into a contiguous []byte arena and vectors into a flat
 //     []float32 matrix.
-//   - Keeps summary pseudo-chunk metadata separated from body chunk metadata.
+//   - Keeps summary pseudo-chunk metadata separated from body chunk metadata
+//     and derives each document's first body chunk directly from input.Chunks.
 //   - Accepts empty Docs/Chunks and returns a valid empty *SearchData.
 //
 // Failure:
-//   - Returns an error wrapping ErrInvalidInput if VectorDim < 0, any DocID is
-//     duplicated, any chunk references an unknown DocID, a chunk's vector length
-//     does not match VectorDim (when VectorDim > 0), or a vector contains NaN/Inf.
+//   - Returns an error wrapping ErrInvalidInput if:
+//     * VectorDim < 0;
+//     * any DocID is duplicated or any chunk references an unknown DocID;
+//     * a summary chunk (IsSummary == true) has StartLine != 0 or EndLine != 0,
+//       or a document has more than one summary chunk;
+//     * a body chunk (IsSummary == false) has StartLine < 1, EndLine < StartLine,
+//       Ordinal < 0, or a duplicate Ordinal within the same DocID;
+//     * VectorDim > 0 and len(chunk.Vector) != VectorDim, or VectorDim == 0 and
+//       len(chunk.Vector) != 0, or any vector element is NaN/Inf.
 func BuildSearchData(input BuildInput) (*SearchData, error) {
 	panic("not implemented: BuildSearchData")
 }
@@ -189,12 +187,10 @@ type Location struct {
 	// HeadingPath is the heading breadcrumb at this location, if any.
 	HeadingPath string `json:"heading_path,omitempty"`
 
-	// StartLine is the 1-based inclusive start line (0 only for an empty file
-	// with zero body chunks).
+	// StartLine is the 1-based inclusive start line of the selected body chunk.
 	StartLine int `json:"start_line"`
 
-	// EndLine is the 1-based inclusive end line (0 only for an empty file with
-	// zero body chunks).
+	// EndLine is the 1-based inclusive end line of the selected body chunk.
 	EndLine int `json:"end_line"`
 }
 
@@ -210,25 +206,28 @@ type SearchHit struct {
 	// is the numerically stable sigmoid of the winning reranker logit in (0, 1).
 	Score float64 `json:"score"`
 
-	// Anchor is the primary body chunk location to read via get. Never leaks a
-	// summary pseudo-chunk's (0, 0) line range: if the document's winning chunk
-	// is its summary pseudo-chunk, Anchor falls back to its best body chunk or
-	// first body chunk; (0, 0) is returned only for an empty file with no body
-	// chunks.
+	// Anchor is the primary body chunk location to read via get. Anchor and
+	// Snippet always come from the same selected body chunk (never from a
+	// summary pseudo-chunk). If a document's summary pseudo-chunk wins scoring,
+	// Anchor/Snippet fall back to the document's best-scoring body candidate or
+	// its first body chunk (lowest Ordinal). Documents with zero body chunks
+	// are excluded from returned hits.
 	Anchor Location `json:"anchor"`
 
 	// OtherLocations lists additional relevant body chunk locations in the same
-	// document preserved from the full fused RRF candidate pool.
+	// document preserved from the full fused RRF candidate pool. Never includes
+	// summary pseudo-chunks and never duplicates Anchor.
 	OtherLocations []Location `json:"other_locations,omitempty"`
 
-	// Snippet is a concise text probe clue from the winning chunk.
+	// Snippet is a concise text probe clue extracted from the exact same body
+	// chunk selected for Anchor (never from a summary pseudo-chunk).
 	Snippet string `json:"snippet"`
 }
 
 // SearchResult is the document-level output of Search.
 type SearchResult struct {
-	// Hits is the ranked list of candidate documents (never nil; empty slice if
-	// no matches).
+	// Hits is the ranked list of candidate documents (always non-nil; empty
+	// slice [] if no matches).
 	Hits []SearchHit `json:"hits"`
 
 	// Mode describes the active retrieval pipeline (e.g. "hybrid+rerank",
@@ -236,21 +235,26 @@ type SearchResult struct {
 	Mode string `json:"mode"`
 
 	// ConfidenceCalibrated is true ONLY when reranker != nil &&
-	// reranker.Enabled() and reranking ran.
+	// reranker.Enabled() AND reranking actually ran on at least one candidate.
+	// When no candidates are found, ConfidenceCalibrated is false and
+	// LowConfidence is false.
 	ConfidenceCalibrated bool `json:"confidence_calibrated"`
 
 	// LowConfidence is true when ConfidenceCalibrated is true and the top hit's
 	// calibrated score falls below LowConfidenceThreshold. Even when
-	// LowConfidence is true, Search still returns up to LowConfidenceMaxHits
-	// (2–3) top hits as probe clues rather than an empty list.
+	// LowConfidence is true, Search still returns up to
+	// min(effectiveLimit, LowConfidenceMaxHits, availableHits) top hits as probe
+	// clues rather than an empty list.
 	LowConfidence bool `json:"low_confidence"`
 }
 
 // Search executes hybrid retrieval over an immutable *SearchData snapshot.
 //
 // Behavior:
+//   - Requires ctx != nil.
 //   - Validates req (non-empty Question; Limit == nil || *Limit >= 1).
-//   - When data is nil or has zero chunks, returns an empty SearchResult without
+//   - When data is nil or has zero chunks, returns an empty SearchResult
+//     (Hits: [], ConfidenceCalibrated: false, LowConfidence: false) without
 //     calling embedder or reranker.
 //   - Runs BM25 (over Question + Keywords) and embedder.EmbedQuery(ctx,
 //     req.Question) in parallel when embedder != nil && embedder.Enabled() and
@@ -260,22 +264,27 @@ type SearchResult struct {
 //   - Combines lexical and vector rankings via monotonic Reciprocal Rank Fusion
 //     (RRF), preserving the full fused candidate pool so OtherLocations can be
 //     populated across sibling body chunks of each returned document.
-//   - When reranker != nil && reranker.Enabled(), selects rerank candidates
-//     with a per-document body chunk quota where a document's summary
-//     pseudo-chunk never consumes its body chunk quota, scores them via
-//     reranker.Rerank, and converts raw logits with a numerically stable sigmoid.
-//   - Aggregates chunk scores to document-level SearchHits without ever leaking
-//     summary line ranges (falling back to the document's best or first body
-//     chunk; (0, 0) only for an empty file).
-//   - Sets ConfidenceCalibrated = true only when reranker is enabled; when
-//     LowConfidence is true, caps results to LowConfidenceMaxHits (still
-//     returning top 2–3 hits rather than empty).
+//   - When reranker != nil && reranker.Enabled() and >= 1 candidate exists,
+//     selects rerank candidates with a per-document body chunk quota where a
+//     document's summary pseudo-chunk never consumes its body chunk quota,
+//     scores them via reranker.Rerank, and converts raw logits with a
+//     numerically stable sigmoid.
+//   - Aggregates chunk scores to document-level SearchHits where display
+//     evidence (Anchor, Snippet, OtherLocations) is strictly body-only: Anchor
+//     and Snippet always come from the same selected body chunk (best body
+//     candidate or first body chunk if summary won), OtherLocations never
+//     includes summary or duplicates Anchor, and documents with zero body chunks
+//     are excluded from returned hits.
+//   - Sets ConfidenceCalibrated = true ONLY when reranker is enabled and ran on
+//     >= 1 candidate; when LowConfidence is true, caps results to
+//     min(effectiveLimit, LowConfidenceMaxHits, availableHits).
 //   - Safe for concurrent calls sharing the same *SearchData.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidRequest on invalid req.
 //   - Strict fail-fast: if an enabled embedder or reranker returns an error (or
-//     ctx is cancelled), returns that error rather than silently degrading.
+//     ctx is cancelled/expires), preserves and returns that error rather than
+//     silently degrading.
 func Search(ctx context.Context, data *SearchData, req SearchRequest, embedder infer.Embedder, reranker infer.Reranker) (SearchResult, error) {
 	panic("not implemented: Search")
 }
