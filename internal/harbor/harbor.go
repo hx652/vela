@@ -55,9 +55,11 @@ type preparedUpdate struct {
 }
 
 type pendingCleanup struct {
-	name   string
-	kb     *kb.KB // nil once Close has succeeded
-	dbPath string
+	name        string
+	kb          *kb.KB // nil once Close has been attempted (succeeded or failed)
+	dbPath      string
+	closeFailed bool
+	closeErr    error
 }
 
 type openedKB struct {
@@ -536,9 +538,15 @@ func (h *Harbor) retryPendingCleanups(skip map[string]bool) []error {
 }
 
 func (h *Harbor) runCleanup(pc *pendingCleanup) error {
+	if pc.closeFailed {
+		return pc.closeErr
+	}
 	if pc.kb != nil {
 		if err := pc.kb.Close(); err != nil {
-			return fmt.Errorf("harbor: close kb %q: %w", pc.name, err)
+			pc.closeFailed = true
+			pc.closeErr = fmt.Errorf("harbor: close kb %q: %w", pc.name, err)
+			pc.kb = nil
+			return pc.closeErr
 		}
 		pc.kb = nil
 	}
@@ -555,9 +563,10 @@ func (h *Harbor) rollbackOpened(opened []openedKB) {
 			h.logger.Warn("harbor: failed to close rolled-back kb", "kb", item.name, "error", err)
 			if item.isNewFile {
 				h.pendingCleanups[item.name] = pendingCleanup{
-					name:   item.name,
-					kb:     item.kb,
-					dbPath: item.dbPath,
+					name:        item.name,
+					dbPath:      item.dbPath,
+					closeFailed: true,
+					closeErr:    fmt.Errorf("harbor: close kb %q: %w", item.name, err),
 				}
 			}
 			continue
