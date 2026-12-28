@@ -1115,7 +1115,7 @@ func TestSearch_SummaryOnlyDocExcludedFromHits(t *testing.T) {
 				IsSummary: true,
 				StartLine: 0,
 				EndLine:   0,
-				Text:      "orphan_summary_token shared_token",
+				Text:      "zqxsummaryonly sharedbodyprobe",
 			},
 			{
 				DocID:     2,
@@ -1123,14 +1123,14 @@ func TestSearch_SummaryOnlyDocExcludedFromHits(t *testing.T) {
 				Ordinal:   0,
 				StartLine: 1,
 				EndLine:   10,
-				Text:      "shared_token body content",
+				Text:      "sharedbodyprobe unrelatedbodyword content",
 			},
 		},
 	})
 
 	// Query matching only the summary-only doc -> excluded, 0 hits.
 	resOnly, err := retrieval.Search(context.Background(), data, retrieval.SearchRequest{
-		Question: "orphan_summary_token",
+		Question: "zqxsummaryonly",
 	}, nil, nil)
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
@@ -1141,7 +1141,7 @@ func TestSearch_SummaryOnlyDocExcludedFromHits(t *testing.T) {
 
 	// Query matching both -> only has_body.md is returned.
 	resBoth, err := retrieval.Search(context.Background(), data, retrieval.SearchRequest{
-		Question: "shared_token",
+		Question: "sharedbodyprobe",
 	}, nil, nil)
 	if err != nil {
 		t.Fatalf("Search error: %v", err)
