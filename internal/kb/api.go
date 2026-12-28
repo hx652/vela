@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/hx652/vela/internal/config"
@@ -308,7 +309,47 @@ type UpdateResult struct {
 // The caller that opens a KB via Open is responsible for calling Close when
 // shutting down or taking the KB offline.
 type KB struct {
-	impl any
+	mu        sync.RWMutex
+	closed    bool
+	closeCh   chan struct{}
+	closeOnce sync.Once
+	closeDone chan struct{}
+	closeErr  error
+	inFlight  sync.WaitGroup
+
+	// cfg holds the current validated KBConfig (MetaFiles defensively copied).
+	// Protected by mu.
+	cfg config.KBConfig
+
+	// scopeFP is the ContentScopeFingerprint of the last validated scope.
+	// scopeGen increments whenever UpdateConfig changes content scope so an
+	// in-flight Sync running on a superseded scope cannot commit.
+	// Protected by mu.
+	scopeFP  string
+	scopeGen uint64
+
+	// syncMu enforces single-writer, no-piggyback serialization for Sync.
+	syncMu sync.Mutex
+
+	// commitMu serializes Sync commit verification/application with
+	// UpdateConfig write-authority handoff.
+	commitMu sync.RWMutex
+
+	// syncCancelMu guards activeSyncCancel so Close can cancel an in-flight Sync.
+	syncCancelMu     sync.Mutex
+	activeSyncCancel context.CancelFunc
+
+	store    *store
+	embedder infer.Embedder
+	reranker infer.Reranker
+	mapper   config.HostPathMapper
+	logger   *slog.Logger
+
+	// Lazy-on-Search snapshot cache (Wave 3). Guarded by searchMu.
+	searchMu     sync.Mutex
+	searchData   *retrieval.SearchData
+	searchLoaded bool
+	searchVer    uint64
 }
 
 // Open initializes a single KB handle, validates its scope (.velaignore vs
@@ -331,14 +372,14 @@ type KB struct {
 //   - Returns an error if SQLite cannot be opened or migrated, or if Embedder
 //     or Reranker is nil.
 func Open(ctx context.Context, opts OpenOptions) (*KB, error) {
-	panic("not implemented: kb.Open")
+	return open(ctx, opts)
 }
 
 // Config returns an independent defensive copy of the KB's current KBConfig
 // (callers may mutate returned slices safely).
 // Safe for concurrent calls (even after Close, returns last known config).
 func (k *KB) Config() config.KBConfig {
-	panic("not implemented: KB.Config")
+	return k.getConfig()
 }
 
 // DocCount returns the number of indexed content documents in SQLite without
@@ -347,7 +388,7 @@ func (k *KB) Config() config.KBConfig {
 // Failure:
 //   - Returns ErrClosed if the KB has been closed.
 func (k *KB) DocCount(ctx context.Context) (int, error) {
-	panic("not implemented: KB.DocCount")
+	return k.docCount(ctx)
 }
 
 // GetMeta reads all declared meta_files live from disk in their configured
@@ -367,7 +408,7 @@ func (k *KB) DocCount(ctx context.Context) (int, error) {
 //     errors if .velaignore is invalid or conflicts with meta_files, or an OS
 //     error if a declared meta file cannot be read.
 func (k *KB) GetMeta(ctx context.Context) (MetaResult, error) {
-	panic("not implemented: KB.GetMeta")
+	return k.getMeta(ctx)
 }
 
 // List returns content documents from the last synced SQLite snapshot.
@@ -383,7 +424,7 @@ func (k *KB) GetMeta(ctx context.Context) (MetaResult, error) {
 //   - Returns ErrClosed if closed, or ErrInvalidArgument if Sort is unknown or
 //     Limit is non-nil and < 1.
 func (k *KB) List(ctx context.Context, req ListRequest) (ListResult, error) {
-	panic("not implemented: KB.List")
+	return k.list(ctx, req)
 }
 
 // Search executes hybrid retrieval against the KB's cached *retrieval.SearchData.
@@ -446,7 +487,7 @@ func (k *KB) Search(ctx context.Context, req retrieval.SearchRequest) (retrieval
 //   - Returns ErrClosed, ErrInvalidArgument, ErrPathEscape, ErrMetaFile,
 //     ErrIgnored, ErrNotFound, ErrInvalidRange, or scope errors as appropriate.
 func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
-	panic("not implemented: KB.Get")
+	return k.get(ctx, req)
 }
 
 // Status reports indexing counts, lightweight stat-based pending disk changes,
@@ -465,7 +506,7 @@ func (k *KB) Get(ctx context.Context, req GetRequest) (GetResult, error) {
 //   - Returns ErrClosed if closed, or an error on scope/filesystem/SQLite
 //     failure.
 func (k *KB) Status(ctx context.Context) (StatusResult, error) {
-	panic("not implemented: KB.Status")
+	return k.status(ctx)
 }
 
 // Sync reconciles the SQLite index with the current KB filesystem content.
@@ -530,7 +571,7 @@ func (k *KB) Sync(ctx context.Context, opts SyncOptions) (SyncResult, error) {
 //   - Returns ErrClosed, ErrInvalidArgument, ErrRootMismatch, or scope
 //     validation errors while leaving the prior configuration intact.
 func (k *KB) UpdateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResult, error) {
-	panic("not implemented: KB.UpdateConfig")
+	return k.updateConfig(ctx, cfg)
 }
 
 // Close cancels any in-flight Sync, coordinates with and waits for any
@@ -544,5 +585,5 @@ func (k *KB) UpdateConfig(ctx context.Context, cfg config.KBConfig) (UpdateResul
 //     close completes.
 //   - Safe for concurrent calls.
 func (k *KB) Close() error {
-	panic("not implemented: KB.Close")
+	return k.close()
 }
