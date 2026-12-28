@@ -39,7 +39,8 @@ var ErrInvalidConfig = errors.New("config: invalid configuration")
 // Changes to ServerConfig require a process restart.
 type ServerConfig struct {
 	// Listen is the TCP address the HTTP/MCP server binds to (e.g. ":8180").
-	// Empty defaults to DefaultListenAddr.
+	// Empty defaults to DefaultListenAddr. Invalid host:port values fail
+	// validation.
 	Listen string `yaml:"listen" json:"listen"`
 
 	// IndexDir is the directory where per-KB SQLite index files (<kb>.db) are
@@ -146,12 +147,13 @@ type KBConfig struct {
 	// list_kbs.
 	Summary string `yaml:"summary" json:"summary"`
 
-	// MetaFiles is an ordered list of KB-relative slash-separated file paths
-	// declaring metadata and convention documents (e.g. rules, structure guides).
-	// Duplicates, empty entries, leading "/", and ".." traversal segments are
-	// rejected. MetaFiles governs live access immediately (served exclusively
-	// via get_meta and rejected by get) and takes effect on synced content
-	// snapshots (list, search) after the next successful Sync.
+	// MetaFiles is an ordered list of KB-relative slash-separated .md file
+	// paths declaring metadata and convention documents (e.g. rules, structure
+	// guides). Duplicates, empty entries, non-.md entries (case-insensitive),
+	// leading "/", and ".." traversal segments are rejected. MetaFiles governs
+	// live access immediately (served exclusively via get_meta and rejected by
+	// get) and takes effect on synced content snapshots (list, search) after
+	// the next successful Sync.
 	MetaFiles []string `yaml:"meta_files" json:"meta_files"`
 }
 
@@ -177,7 +179,7 @@ type HostPathMapper struct {
 //   - Returns an OS read error if the file cannot be read.
 //   - Returns an error wrapping ErrInvalidConfig on syntax or validation errors.
 func LoadServerConfig(path string) (ServerConfig, error) {
-	panic("not implemented: LoadServerConfig")
+	return loadServerConfig(path)
 }
 
 // ValidateServerConfig applies defaults, resolves relative paths (when baseDir
@@ -195,7 +197,7 @@ func LoadServerConfig(path string) (ServerConfig, error) {
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.
 func ValidateServerConfig(cfg ServerConfig, baseDir string) (ServerConfig, error) {
-	panic("not implemented: ValidateServerConfig")
+	return validateServerConfig(cfg, baseDir)
 }
 
 // LoadKBsConfig reads, parses, normalizes, and validates kbs.yaml at path.
@@ -210,7 +212,7 @@ func ValidateServerConfig(cfg ServerConfig, baseDir string) (ServerConfig, error
 //   - Returns an OS read error if the file cannot be read.
 //   - Returns an error wrapping ErrInvalidConfig on syntax or validation errors.
 func LoadKBsConfig(path string) (KBsConfig, error) {
-	panic("not implemented: LoadKBsConfig")
+	return loadKBsConfig(path)
 }
 
 // ValidateKBsConfig normalizes and validates cfg, resolving relative KB paths
@@ -222,13 +224,13 @@ func LoadKBsConfig(path string) (KBsConfig, error) {
 //     verifies it exists and is a directory.
 //   - Normalizes each MetaFiles entry to clean slash-separated relative paths
 //     while preserving declared order; rejects duplicates, empty entries,
-//     absolute paths, and ".." traversal.
+//     non-.md entries (case-insensitive), absolute paths, and ".." traversal.
 //   - Preserves an empty non-nil MetaFiles slice when none are declared.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig on any validation failure.
 func ValidateKBsConfig(cfg KBsConfig, baseDir string) (KBsConfig, error) {
-	panic("not implemented: ValidateKBsConfig")
+	return validateKBsConfig(cfg, baseDir)
 }
 
 // NewHostPathMapper validates mappings and builds an immutable HostPathMapper
@@ -239,12 +241,13 @@ func ValidateKBsConfig(cfg KBsConfig, baseDir string) (KBsConfig, error) {
 //     callers may mutate or reuse the input slice immediately after return.
 //   - Cleans ContainerPrefix and HostPrefix and strips trailing slashes (except
 //     root "/").
-//   - Rejects empty prefixes or duplicate ContainerPrefix entries.
+//   - Rejects empty prefixes, non-absolute ContainerPrefix entries, or
+//     duplicate ContainerPrefix entries.
 //
 // Failure:
 //   - Returns an error wrapping ErrInvalidConfig if any mapping is invalid.
 func NewHostPathMapper(mappings []PathMapping) (HostPathMapper, error) {
-	panic("not implemented: NewHostPathMapper")
+	return newHostPathMapper(mappings)
 }
 
 // Map translates path using the longest matching ContainerPrefix at a path
@@ -255,5 +258,5 @@ func NewHostPathMapper(mappings []PathMapping) (HostPathMapper, error) {
 //   - Returns path unchanged if no mapping matches or if m is the zero value.
 //   - Safe for concurrent calls.
 func (m HostPathMapper) Map(path string) string {
-	panic("not implemented: HostPathMapper.Map")
+	return m.mapPath(path)
 }
