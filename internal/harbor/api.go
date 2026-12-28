@@ -12,6 +12,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
+	"sync/atomic"
 
 	"github.com/hx652/vela/internal/config"
 	"github.com/hx652/vela/internal/infer"
@@ -104,7 +106,16 @@ type ReloadResult struct {
 // All exported methods are safe for concurrent use by multiple goroutines.
 // The caller that opens Harbor via Open must call Close on shutdown.
 type Harbor struct {
-	impl any
+	serverCfg      config.ServerConfig
+	kbsConfigPath  string
+	hostPathMapper config.HostPathMapper
+	embedder       infer.Embedder
+	reranker       infer.Reranker
+	logger         *slog.Logger
+
+	roster   atomic.Pointer[roster]
+	reloadMu sync.Mutex
+	closed   atomic.Bool
 }
 
 // Open validates options, loads KBsConfigPath, builds the HostPathMapper, and
@@ -120,7 +131,7 @@ type Harbor struct {
 //   - Returns config.ErrInvalidConfig on invalid kbs.yaml or HostPathMap.
 //   - Returns kb/scope/SQLite errors if any KB fails to open.
 func Open(ctx context.Context, opts Options) (*Harbor, error) {
-	panic("not implemented: harbor.Open")
+	return openHarbor(ctx, opts)
 }
 
 // ListKBs returns summaries, indexed document counts, and declared meta_files
@@ -129,7 +140,7 @@ func Open(ctx context.Context, opts Options) (*Harbor, error) {
 // Never loads SearchData. Safe for concurrent calls.
 // Returns ErrClosed if Harbor is closed.
 func (h *Harbor) ListKBs(ctx context.Context) (ListKBsResult, error) {
-	panic("not implemented: Harbor.ListKBs")
+	return h.listKBs(ctx)
 }
 
 // GetMeta routes to the named KB's GetMeta.
@@ -139,7 +150,7 @@ func (h *Harbor) ListKBs(ctx context.Context) (ListKBsResult, error) {
 //     list_kbs) if kbName is not in the active roster.
 //   - Returns ErrClosed if Harbor is closed.
 func (h *Harbor) GetMeta(ctx context.Context, kbName string) (kb.MetaResult, error) {
-	panic("not implemented: Harbor.GetMeta")
+	return h.getMeta(ctx, kbName)
 }
 
 // List routes to the named KB's List.
@@ -149,7 +160,7 @@ func (h *Harbor) GetMeta(ctx context.Context, kbName string) (kb.MetaResult, err
 //     list_kbs) if kbName is not in the active roster.
 //   - Returns ErrClosed if Harbor is closed.
 func (h *Harbor) List(ctx context.Context, kbName string, req kb.ListRequest) (kb.ListResult, error) {
-	panic("not implemented: Harbor.List")
+	return h.list(ctx, kbName, req)
 }
 
 // Search routes to the named KB's Search.
@@ -159,7 +170,7 @@ func (h *Harbor) List(ctx context.Context, kbName string, req kb.ListRequest) (k
 //     list_kbs) if kbName is not in the active roster.
 //   - Returns ErrClosed if Harbor is closed.
 func (h *Harbor) Search(ctx context.Context, kbName string, req retrieval.SearchRequest) (retrieval.SearchResult, error) {
-	panic("not implemented: Harbor.Search")
+	return h.search(ctx, kbName, req)
 }
 
 // Get routes to the named KB's Get.
@@ -169,7 +180,7 @@ func (h *Harbor) Search(ctx context.Context, kbName string, req retrieval.Search
 //     list_kbs) if kbName is not in the active roster.
 //   - Returns ErrClosed if Harbor is closed.
 func (h *Harbor) Get(ctx context.Context, kbName string, req kb.GetRequest) (kb.GetResult, error) {
-	panic("not implemented: Harbor.Get")
+	return h.get(ctx, kbName, req)
 }
 
 // Status routes to the named KB's Status.
@@ -179,7 +190,7 @@ func (h *Harbor) Get(ctx context.Context, kbName string, req kb.GetRequest) (kb.
 //     list_kbs) if kbName is not in the active roster.
 //   - Returns ErrClosed if Harbor is closed.
 func (h *Harbor) Status(ctx context.Context, kbName string) (kb.StatusResult, error) {
-	panic("not implemented: Harbor.Status")
+	return h.status(ctx, kbName)
 }
 
 // Sync routes to the named KB's Sync.
@@ -189,7 +200,7 @@ func (h *Harbor) Status(ctx context.Context, kbName string) (kb.StatusResult, er
 //     list_kbs) if kbName is not in the active roster.
 //   - Returns ErrClosed if Harbor is closed.
 func (h *Harbor) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (kb.SyncResult, error) {
-	panic("not implemented: Harbor.Sync")
+	return h.sync(ctx, kbName, opts)
 }
 
 // Reload re-reads and strictly validates KBsConfigPath and reconciles the
@@ -235,7 +246,7 @@ func (h *Harbor) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (
 //     replacement fails after taking the old KB offline.
 //   - Returns ReloadResult + ErrReloadCleanup on post-publish cleanup errors.
 func (h *Harbor) Reload(ctx context.Context) (ReloadResult, error) {
-	panic("not implemented: Harbor.Reload")
+	return h.reload(ctx)
 }
 
 // Close performs graceful shutdown of Harbor and closes all managed *kb.KB
@@ -249,5 +260,5 @@ func (h *Harbor) Reload(ctx context.Context) (ReloadResult, error) {
 //   - Idempotent: subsequent Close calls return nil.
 //   - Safe for concurrent calls.
 func (h *Harbor) Close() error {
-	panic("not implemented: Harbor.Close")
+	return h.close()
 }
