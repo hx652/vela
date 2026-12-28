@@ -48,9 +48,16 @@ type rootReplacement struct {
 	cfg config.KBConfig
 }
 
-type appliedUpdate struct {
-	entry *rosterEntry
-	old   config.KBConfig
+type preparedUpdate struct {
+	old      *rosterEntry
+	cfg      config.KBConfig
+	prepared *kb.PreparedConfigUpdate
+}
+
+type pendingCleanup struct {
+	name   string
+	kb     *kb.KB // nil once Close has succeeded
+	dbPath string
 }
 
 type openedKB struct {
@@ -97,12 +104,13 @@ func openHarbor(ctx context.Context, opts Options) (*Harbor, error) {
 	}
 
 	h := &Harbor{
-		serverCfg:      opts.ServerConfig,
-		kbsConfigPath:  opts.KBsConfigPath,
-		hostPathMapper: mapper,
-		embedder:       opts.Embedder,
-		reranker:       opts.Reranker,
-		logger:         logger,
+		serverCfg:       opts.ServerConfig,
+		kbsConfigPath:   opts.KBsConfigPath,
+		hostPathMapper:  mapper,
+		embedder:        opts.Embedder,
+		reranker:        opts.Reranker,
+		logger:          logger,
+		pendingCleanups: make(map[string]pendingCleanup),
 	}
 
 	entries := make(map[string]*rosterEntry, len(kbsCfg.KBs))
@@ -293,25 +301,53 @@ func (h *Harbor) reload(ctx context.Context) (ReloadResult, error) {
 		if !slices.Equal(oldRoster.order, plan.newOrder) {
 			h.roster.Store(buildRosterFromEntries(plan.newOrder, plan.unchanged))
 		}
+		if errs := h.retryPendingCleanups(nil); len(errs) > 0 {
+			return emptyReloadResult(), fmt.Errorf("%w: %w", ErrReloadCleanup, errors.Join(errs...))
+		}
 		return emptyReloadResult(), nil
 	}
 
-	// Validate .velaignore vs meta_files for all added, updated, and replaced
-	// KBs before opening any DBs or mutating any live KBs.
+	// Validate .velaignore vs meta_files for all added and replaced KBs and
+	// prepare all same-root updates before retrying cleanups, opening any DBs,
+	// or mutating any live KBs.
 	for _, cfg := range plan.added {
 		if _, err := scope.LoadClassifier(cfg.Path, cfg.MetaFiles); err != nil {
 			return ReloadResult{}, fmt.Errorf("harbor: validate kb %q scope: %w", cfg.Name, err)
 		}
 	}
+	preparedUpdates := make([]preparedUpdate, 0, len(plan.sameRootUpdated))
 	for _, upd := range plan.sameRootUpdated {
-		if _, err := scope.LoadClassifier(upd.cfg.Path, upd.cfg.MetaFiles); err != nil {
-			return ReloadResult{}, fmt.Errorf("harbor: validate kb %q scope: %w", upd.cfg.Name, err)
+		prepared, err := upd.old.kb.PrepareConfigUpdate(ctx, upd.cfg)
+		if err != nil {
+			return ReloadResult{}, fmt.Errorf("harbor: prepare kb %q update: %w", upd.cfg.Name, err)
 		}
+		preparedUpdates = append(preparedUpdates, preparedUpdate{
+			old:      upd.old,
+			cfg:      upd.cfg,
+			prepared: prepared,
+		})
 	}
 	for _, rep := range plan.replaced {
 		if _, err := scope.LoadClassifier(rep.cfg.Path, rep.cfg.MetaFiles); err != nil {
 			return ReloadResult{}, fmt.Errorf("harbor: validate kb %q scope: %w", rep.cfg.Name, err)
 		}
+	}
+
+	// Retry any pending cleanups for KBs being re-added before opening fresh
+	// DBs; if cleanup still fails, refuse to reuse the dirty storage location.
+	triedCleanups := make(map[string]bool)
+	var blockedCleanupErrs []error
+	for _, cfg := range plan.added {
+		if _, pending := h.pendingCleanups[cfg.Name]; !pending {
+			continue
+		}
+		triedCleanups[cfg.Name] = true
+		if err := h.retryPendingCleanup(cfg.Name); err != nil {
+			blockedCleanupErrs = append(blockedCleanupErrs, err)
+		}
+	}
+	if len(blockedCleanupErrs) > 0 {
+		return emptyReloadResult(), fmt.Errorf("%w: %w", ErrReloadCleanup, errors.Join(blockedCleanupErrs...))
 	}
 
 	if len(plan.added) > 0 {
@@ -339,37 +375,27 @@ func (h *Harbor) reload(ctx context.Context) (ReloadResult, error) {
 		addedEntries[cfg.Name] = newRosterEntry(cfg, handle)
 	}
 
-	applied := make([]appliedUpdate, 0, len(plan.sameRootUpdated))
-	updatedEntries := make(map[string]*rosterEntry, len(plan.sameRootUpdated))
-	scopeChangedSet := make(map[string]bool, len(plan.sameRootUpdated))
-	for _, upd := range plan.sameRootUpdated {
-		res, err := upd.old.kb.UpdateConfig(ctx, upd.cfg)
+	// Phase 2: apply prepared updates (infallible once KB is open), publish
+	// roster, and execute synchronous offline cleanup.
+	updatedEntries := make(map[string]*rosterEntry, len(preparedUpdates))
+	scopeChangedSet := make(map[string]bool, len(preparedUpdates))
+	for _, upd := range preparedUpdates {
+		res, err := upd.old.kb.ApplyConfigUpdate(upd.prepared)
 		if err != nil {
-			h.rollbackUpdates(ctx, applied)
-			h.rollbackOpened(openedAdded)
-			return ReloadResult{}, fmt.Errorf("harbor: update kb %q: %w", upd.cfg.Name, err)
+			h.logger.Warn("harbor: failed to apply prepared kb config update", "kb", upd.cfg.Name, "error", err)
+			continue
 		}
-		applied = append(applied, appliedUpdate{
-			entry: upd.old,
-			old: config.KBConfig{
-				Name:      upd.old.name,
-				Path:      upd.old.rootPath,
-				Summary:   upd.old.summary,
-				MetaFiles: cloneStrings(upd.old.metaFiles),
-			},
-		})
 		updatedEntries[upd.cfg.Name] = newRosterEntry(upd.cfg, upd.old.kb)
 		if res.ContentScopeChanged {
 			scopeChangedSet[upd.cfg.Name] = true
 		}
 	}
 
-	// Phase 2: publish roster and execute synchronous offline cleanup.
 	result := ReloadResult{
 		Added:               make([]string, 0, len(plan.added)),
 		Removed:             make([]string, 0, len(plan.removed)+len(plan.replaced)),
-		Updated:             make([]string, 0, len(plan.sameRootUpdated)+len(plan.replaced)),
-		ContentScopeChanged: make([]string, 0, len(plan.sameRootUpdated)+len(plan.replaced)),
+		Updated:             make([]string, 0, len(preparedUpdates)+len(plan.replaced)),
+		ContentScopeChanged: make([]string, 0, len(preparedUpdates)+len(plan.replaced)),
 	}
 
 	baseEntries := make(map[string]*rosterEntry, len(plan.newOrder))
@@ -392,6 +418,7 @@ func (h *Harbor) reload(ctx context.Context) (ReloadResult, error) {
 	var replaceErrs []error
 
 	for _, oldEntry := range plan.removed {
+		triedCleanups[oldEntry.name] = true
 		result.Removed = append(result.Removed, oldEntry.name)
 		if err := h.offlineAndDeleteKB(oldEntry); err != nil {
 			cleanupErrs = append(cleanupErrs, err)
@@ -401,6 +428,7 @@ func (h *Harbor) reload(ctx context.Context) (ReloadResult, error) {
 	replacedEntries := make(map[string]*rosterEntry, len(plan.replaced))
 	replacedSucceeded := make(map[string]bool, len(plan.replaced))
 	for _, rep := range plan.replaced {
+		triedCleanups[rep.old.name] = true
 		if err := h.offlineAndDeleteKB(rep.old); err != nil {
 			// Cleanup did not complete: do not reuse the storage location.
 			result.Removed = append(result.Removed, rep.old.name)
@@ -425,6 +453,9 @@ func (h *Harbor) reload(ctx context.Context) (ReloadResult, error) {
 		}
 		h.roster.Store(buildRosterFromEntries(plan.newOrder, baseEntries))
 	}
+
+	// Opportunistically retry any remaining tracked cleanups.
+	cleanupErrs = append(cleanupErrs, h.retryPendingCleanups(triedCleanups)...)
 
 	for _, cfg := range plan.added {
 		result.Added = append(result.Added, cfg.Name)
@@ -457,11 +488,62 @@ func (h *Harbor) reload(ctx context.Context) (ReloadResult, error) {
 }
 
 func (h *Harbor) offlineAndDeleteKB(entry *rosterEntry) error {
-	if err := entry.kb.Close(); err != nil {
-		return fmt.Errorf("harbor: close kb %q: %w", entry.name, err)
+	pc := pendingCleanup{
+		name:   entry.name,
+		kb:     entry.kb,
+		dbPath: h.dbPath(entry.name),
 	}
-	if err := removeDBFiles(h.dbPath(entry.name)); err != nil {
-		return fmt.Errorf("harbor: delete db files for kb %q: %w", entry.name, err)
+	if err := h.runCleanup(&pc); err != nil {
+		h.pendingCleanups[entry.name] = pc
+		return err
+	}
+	delete(h.pendingCleanups, entry.name)
+	return nil
+}
+
+func (h *Harbor) retryPendingCleanup(name string) error {
+	pc, ok := h.pendingCleanups[name]
+	if !ok {
+		return nil
+	}
+	if err := h.runCleanup(&pc); err != nil {
+		h.pendingCleanups[name] = pc
+		return err
+	}
+	delete(h.pendingCleanups, name)
+	return nil
+}
+
+func (h *Harbor) retryPendingCleanups(skip map[string]bool) []error {
+	if len(h.pendingCleanups) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(h.pendingCleanups))
+	for name := range h.pendingCleanups {
+		if !skip[name] {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+
+	var errs []error
+	for _, name := range names {
+		if err := h.retryPendingCleanup(name); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
+}
+
+func (h *Harbor) runCleanup(pc *pendingCleanup) error {
+	if pc.kb != nil {
+		if err := pc.kb.Close(); err != nil {
+			return fmt.Errorf("harbor: close kb %q: %w", pc.name, err)
+		}
+		pc.kb = nil
+	}
+	if err := removeDBFiles(pc.dbPath); err != nil {
+		return fmt.Errorf("harbor: delete db files for kb %q: %w", pc.name, err)
 	}
 	return nil
 }
@@ -471,22 +553,23 @@ func (h *Harbor) rollbackOpened(opened []openedKB) {
 		item := opened[i]
 		if err := item.kb.Close(); err != nil {
 			h.logger.Warn("harbor: failed to close rolled-back kb", "kb", item.name, "error", err)
+			if item.isNewFile {
+				h.pendingCleanups[item.name] = pendingCleanup{
+					name:   item.name,
+					kb:     item.kb,
+					dbPath: item.dbPath,
+				}
+			}
 			continue
 		}
 		if item.isNewFile {
 			if err := removeDBFiles(item.dbPath); err != nil {
 				h.logger.Warn("harbor: failed to remove rolled-back kb db files", "kb", item.name, "error", err)
+				h.pendingCleanups[item.name] = pendingCleanup{
+					name:   item.name,
+					dbPath: item.dbPath,
+				}
 			}
-		}
-	}
-}
-
-func (h *Harbor) rollbackUpdates(ctx context.Context, applied []appliedUpdate) {
-	revertCtx := context.WithoutCancel(ctx)
-	for i := len(applied) - 1; i >= 0; i-- {
-		u := applied[i]
-		if _, err := u.entry.kb.UpdateConfig(revertCtx, u.old); err != nil {
-			h.logger.Warn("harbor: failed to revert kb config update", "kb", u.old.Name, "error", err)
 		}
 	}
 }
@@ -510,6 +593,15 @@ func (h *Harbor) close() error {
 		entry := r.entries[name]
 		if err := entry.kb.Close(); err != nil {
 			errs = append(errs, fmt.Errorf("harbor: close kb %q: %w", name, err))
+		}
+	}
+	for name, pc := range h.pendingCleanups {
+		if pc.kb != nil {
+			if err := pc.kb.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("harbor: close pending cleanup kb %q: %w", name, err))
+			}
+			pc.kb = nil
+			h.pendingCleanups[name] = pc
 		}
 	}
 	return errors.Join(errs...)

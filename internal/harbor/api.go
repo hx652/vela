@@ -113,9 +113,10 @@ type Harbor struct {
 	reranker       infer.Reranker
 	logger         *slog.Logger
 
-	roster   atomic.Pointer[roster]
-	reloadMu sync.Mutex
-	closed   atomic.Bool
+	roster          atomic.Pointer[roster]
+	reloadMu        sync.Mutex
+	pendingCleanups map[string]pendingCleanup // guarded by reloadMu
+	closed          atomic.Bool
 }
 
 // Open validates options, loads KBsConfigPath, builds the HostPathMapper, and
@@ -211,11 +212,20 @@ func (h *Harbor) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (
 //   - Serialized against concurrent Reload and Close calls; a closed Harbor
 //     never publishes a new roster and returns ErrClosed.
 //   - Phase 1 (pre-publish validation & prep): reads and validates kbs.yaml
-//     fail-fast (including .velaignore vs meta_files conflicts on any added or
-//     updated KB). If pre-publish validation or preparation fails, the entire
-//     active roster remains completely untouched and an error NOT wrapping
-//     ErrReloadCleanup is returned.
+//     fail-fast (including .velaignore vs meta_files conflicts on any added,
+//     updated, or replaced KB), prepares same-root updates via
+//     KB.PrepareConfigUpdate without mutating live KBs, retries any pending
+//     cleanups for KBs being re-added, and opens added KBs. If pre-publish
+//     validation or preparation fails, the entire active roster and all live
+//     KBs remain completely untouched (returning an error NOT wrapping
+//     ErrReloadCleanup). If a KB being re-added still has a failed cleanup from
+//     an earlier Reload, its dirty storage location is not reused, the active
+//     roster remains untouched, and Reload returns an error wrapping
+//     ErrReloadCleanup.
 //   - Phase 2 (publish & synchronous offline cleanup):
+//     * Updated KBs with the same root path commit their prepared updates
+//       in-place via KB.ApplyConfigUpdate (recording ContentScopeChanged when
+//       applicable).
 //     * Removed KBs are unpublished from the active roster first (new requests
 //       immediately see ErrUnknownKB), then their in-flight Sync is cancelled,
 //       active operations drain, SQLite is closed, and <IndexDir>/<name>.db,
@@ -230,10 +240,12 @@ func (h *Harbor) Sync(ctx context.Context, kbName string, opts kb.SyncOptions) (
 //       (other active KBs remain available), Reload returns the actually
 //       applied ReloadResult together with an error wrapping ErrReloadReplace,
 //       and a subsequent Reload may retry.
-//     * Added KBs are opened and published to the active roster.
-//     * Updated KBs with the same root path update in-place via KB.UpdateConfig
-//       (recording ContentScopeChanged when applicable).
-//   - If post-publish cleanup fails after the new roster is already active,
+//     * Added KBs opened in Phase 1 are published to the active roster.
+//     * Any failed offline cleanup is tracked across subsequent Reload calls
+//       (retrying opportunistically even when no roster changes occur, and
+//       blocking re-add/reuse of that KB's storage location until cleanup
+//       succeeds).
+//   - If post-publish cleanup (or a tracked pending cleanup retry) fails,
 //     Reload returns the populated ReloadResult together with an error wrapping
 //     ErrReloadCleanup so callers know the new config is live while cleanup
 //     requires attention.
