@@ -205,7 +205,7 @@ type Reranker interface {
 //
 // Pure function; safe for concurrent calls.
 func CoordinateFingerprint(parts ...string) string {
-	panic("not implemented: CoordinateFingerprint")
+	return coordinateFingerprint(parts...)
 }
 
 // NewHTTPEmbedder constructs an Embedder from opts.
@@ -220,7 +220,7 @@ func CoordinateFingerprint(parts ...string) string {
 //   - Returns an error wrapping ErrInvalidConfig if opts.Enabled is true and any
 //     option is invalid.
 func NewHTTPEmbedder(opts EmbedderOptions) (Embedder, error) {
-	panic("not implemented: NewHTTPEmbedder")
+	return newHTTPEmbedder(opts)
 }
 
 // NewHTTPReranker constructs a Reranker from opts.
@@ -235,5 +235,5 @@ func NewHTTPEmbedder(opts EmbedderOptions) (Embedder, error) {
 //   - Returns an error wrapping ErrInvalidConfig if opts.Enabled is true and any
 //     option is invalid.
 func NewHTTPReranker(opts RerankerOptions) (Reranker, error) {
-	panic("not implemented: NewHTTPReranker")
+	return newHTTPReranker(opts)
 }
