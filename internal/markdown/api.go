@@ -169,7 +169,7 @@ type Attachment struct {
 //   - Empty input returns an empty slice (length 0).
 //   - Pure function; safe for concurrent calls.
 func SplitLines(data []byte) []string {
-	panic("not implemented: SplitLines")
+	return splitLines(data)
 }
 
 // Parse parses a Markdown document at KB-relative path docPath from raw bytes.
@@ -189,7 +189,7 @@ func SplitLines(data []byte) []string {
 //   - Pure function; never fails on malformed Markdown; safe for concurrent
 //     calls.
 func Parse(docPath string, data []byte) ParsedDoc {
-	panic("not implemented: Parse")
+	return parse(docPath, data)
 }
 
 // ExtractReferences extracts internal Markdown Links and local Attachments from
@@ -207,5 +207,5 @@ func Parse(docPath string, data []byte) ParsedDoc {
 //   - Produces rune-safe truncated ContextLine values.
 //   - Pure function; safe for concurrent calls.
 func ExtractReferences(docPath string, data []byte) ([]Link, []Attachment) {
-	panic("not implemented: ExtractReferences")
+	return extractReferences(docPath, data)
 }
