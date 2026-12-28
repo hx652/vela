@@ -116,9 +116,36 @@ type BuildInput struct {
 // SearchData holds no OS resources or goroutines (no Close required) and is
 // safe for lock-free concurrent reads by unlimited goroutines.
 type SearchData struct {
-	// All internal storage is unexported to guarantee immutability and compact
-	// memory layout.
-	impl any
+	// Immutable flat storage with pointer-free hot arrays for GC efficiency
+	// and cache locality. Body chunks occupy chunkIDs [0, numBody) and summary
+	// pseudo-chunks occupy [numBody, numChunks).
+	vectorDim int
+	numBody   int
+	numChunks int
+
+	docs     []docMeta
+	bodyMeta []bodyChunkMeta
+
+	// chunkDoc maps every chunkID in [0, numChunks) to its dense doc index.
+	chunkDoc []uint32
+
+	// metaArena stores copied Path, Title, and HeadingPath strings.
+	metaArena string
+
+	// textArena stores contiguous copied chunk texts indexed by textSpans.
+	textArena []byte
+	textSpans []textSpan
+
+	// vectors stores flat L2-normalized embeddings of length numChunks*vectorDim.
+	vectors []float32
+
+	// Flat CSR BM25 inverted index.
+	termArena string
+	vocab     map[string]uint32
+	termSpans []termSpan
+	postings  []posting
+	chunkLen  []uint32
+	avgDL     float64
 }
 
 // BuildSearchData constructs an immutable *SearchData snapshot from input.
@@ -145,25 +172,34 @@ type SearchData struct {
 //     * VectorDim > 0 and len(chunk.Vector) != VectorDim, or VectorDim == 0 and
 //       len(chunk.Vector) != 0, or any vector element is NaN/Inf.
 func BuildSearchData(input BuildInput) (*SearchData, error) {
-	panic("not implemented: BuildSearchData")
+	return buildSearchData(input)
 }
 
 // DocCount returns the number of documents indexed in d. Safe for concurrent
 // calls. Returns 0 if d is nil.
 func (d *SearchData) DocCount() int {
-	panic("not implemented: SearchData.DocCount")
+	if d == nil {
+		return 0
+	}
+	return len(d.docs)
 }
 
 // ChunkCount returns the total number of chunks (body + summary) indexed in d.
 // Safe for concurrent calls. Returns 0 if d is nil.
 func (d *SearchData) ChunkCount() int {
-	panic("not implemented: SearchData.ChunkCount")
+	if d == nil {
+		return 0
+	}
+	return d.numChunks
 }
 
 // VectorDim returns the dense vector dimension stored in d (0 if none).
 // Safe for concurrent calls. Returns 0 if d is nil.
 func (d *SearchData) VectorDim() int {
-	panic("not implemented: SearchData.VectorDim")
+	if d == nil {
+		return 0
+	}
+	return d.vectorDim
 }
 
 // SearchRequest specifies a document-level search query.
@@ -286,5 +322,5 @@ type SearchResult struct {
 //     ctx is cancelled/expires), preserves and returns that error rather than
 //     silently degrading.
 func Search(ctx context.Context, data *SearchData, req SearchRequest, embedder infer.Embedder, reranker infer.Reranker) (SearchResult, error) {
-	panic("not implemented: Search")
+	return search(ctx, data, req, embedder, reranker)
 }
