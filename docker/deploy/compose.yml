@@ -17,7 +17,7 @@ services:
       context: ../..
       dockerfile: docker/Dockerfile
       target: runtime
-    image: vela:v2
+    image: vela:v3
     restart: unless-stopped
     stop_grace_period: 25s
     ports:
@@ -31,9 +31,10 @@ services:
       - inference
     command:
       - serve
-      - --config=/config/server.yaml
+      - --server-config=/config/server.yaml
+      - --kbs-config=/config/kbs.yaml
     healthcheck:
-      test: ["CMD", "vela", "health", "--addr", "http://127.0.0.1:8180"]
+      test: ["CMD", "vela", "health", "--url", "http://127.0.0.1:8180"]
       interval: 30s
       timeout: 5s
       retries: 3
