@@ -23,7 +23,7 @@ const (
 	rerankPerDocBodyQuota = 3
 
 	minVectorTopK        = 200
-	minRerankCandidates  = 60
+	minRerankCandidates  = 30
 	maxSnippetRunes      = 240
 	maxOtherLocationsCap = 50
 )

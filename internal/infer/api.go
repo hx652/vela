@@ -78,6 +78,7 @@ type EmbedderOptions struct {
 	Enabled            bool
 	BaseURL            string
 	Model              string
+	QueryPrefix        string
 	APIKey             string
 	Timeout            time.Duration
 	MaxBatchSize       int

@@ -11,6 +11,7 @@ type httpEmbedder struct {
 	enabled            bool
 	http               httpClient
 	endpointURL        string
+	queryPrefix        string
 	fingerprint        string
 	maxBatchSize       int
 	maxSyncConcurrency int
@@ -61,6 +62,7 @@ func newHTTPEmbedder(opts EmbedderOptions) (Embedder, error) {
 		enabled:            true,
 		http:               hc,
 		endpointURL:        hc.v1Endpoint("/embeddings"),
+		queryPrefix:        opts.QueryPrefix,
 		fingerprint:        coordinateFingerprint("http", hc.baseURL, hc.model),
 		maxBatchSize:       maxBatchSize,
 		maxSyncConcurrency: maxSyncConcurrency,
@@ -88,7 +90,11 @@ func (e *httpEmbedder) EmbedQuery(ctx context.Context, text string) ([]float32, 
 	}
 
 	// Runs outside syncSem so live search queries are never starved by sync batches.
-	vecs, err := e.embedRequest(ctx, []string{text})
+	input := text
+	if e.queryPrefix != "" {
+		input = e.queryPrefix + text
+	}
+	vecs, err := e.embedRequest(ctx, []string{input})
 	if err != nil {
 		return nil, err
 	}

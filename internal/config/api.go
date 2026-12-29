@@ -76,6 +76,10 @@ type EmbedderConfig struct {
 	// Model is the embedding model identifier. Required when Enabled is true.
 	Model string `yaml:"model" json:"model,omitempty"`
 
+	// QueryPrefix is an optional instruction prefix prepended only to search
+	// query texts in EmbedQuery (never to document chunks in EmbedBatch).
+	QueryPrefix string `yaml:"query_prefix" json:"query_prefix,omitempty"`
+
 	// APIKey is an optional bearer token sent in the Authorization header.
 	APIKey string `yaml:"api_key" json:"-"`
 

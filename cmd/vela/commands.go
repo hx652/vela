@@ -180,6 +180,7 @@ func runServe(ctx context.Context, args []string, stderr io.Writer) error {
 		Enabled:            srvCfg.Inference.Embedder.Enabled,
 		BaseURL:            srvCfg.Inference.Embedder.BaseURL,
 		Model:              srvCfg.Inference.Embedder.Model,
+		QueryPrefix:        srvCfg.Inference.Embedder.QueryPrefix,
 		APIKey:             srvCfg.Inference.Embedder.APIKey,
 		Timeout:            srvCfg.Inference.Embedder.Timeout,
 		MaxBatchSize:       srvCfg.Inference.Embedder.MaxBatchSize,
